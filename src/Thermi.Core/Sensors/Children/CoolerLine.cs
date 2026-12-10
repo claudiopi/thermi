@@ -12,17 +12,16 @@ namespace Thermi.Core.Sensors.Children;
 public sealed record CoolerOffer(string Control, string Name, string Kind, double Minimum)
 {
     /// <summary>
-    /// A card ADLX tunes, whose first curve asks the person
+    /// A card ADLX tunes, whose first curve waits for the person's yes
     /// (docs/adr/0047-amd-gpus-fans-are-set-through-adlx.md); its floor is the card's lowest speed.
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
-    public bool Asks { get; init; }
+    public bool AsksYes { get; init; }
 
-    /// <summary>Whether AMD Software's automatic tuning is on, which the card's first curve resets to factory.</summary>
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
-    public bool AutoTuning { get; init; }
-
-    /// <summary>A card ADLX tunes's curve and Zero RPM state as the child finds them while it does not hold it.</summary>
+    /// <summary>
+    /// A card ADLX tunes's curve and Zero RPM state as the child finds them, while it does not hold the card and the host's
+    /// line asks for them; null otherwise.
+    /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public CardFans? Found { get; init; }
 }
@@ -66,11 +65,20 @@ public sealed record CoolerLine(IReadOnlyDictionary<string, double> Duties)
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<string>? Reset { get; init; }
+
+    /// <summary>
+    /// The cards ADLX tunes the host may hold soon, as the person said yes, whose found state the child reads for its next
+    /// offer; null for none, so no card is read each second for nothing.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<string>? Find { get; init; }
 }
 
 /// <summary>
 /// The host's cooler lines, which the child reads as untrusted input, as the host reads the child's: a line too long, which
-/// the child's <see cref="Pipe.LineBuffer"/> drops, or not a line counts as none, and a duty out of 0 to 100 makes none.
+/// the child's <see cref="Pipe.LineBuffer"/> drops, or not a line counts as none, and a duty out of 0 to 100 makes none. A
+/// found state no card could hold is left out alone, as a hand-edited <c>fans.json</c> may carry: that card goes back to its
+/// defaults, and every other is still set.
 /// </summary>
 public static class CoolerLines
 {
@@ -102,9 +110,9 @@ public static class CoolerLines
             return read is { Duties: not null, Adopt: not null }
                 && read.Duties.All(duty => duty is { Key.Length: > 0 and <= MaxControlLength, Value: >= 0 and <= 100 })
                 && read.Adopt.All(Named)
-                && (read.Found is null || (read.Found.Count <= MaxCards && read.Found.All(found => Named(found.Key) && CardFans.IsComplete(found.Value))))
-                && (read.Reset is null || (read.Reset.Count <= MaxCards && read.Reset.All(Named)))
-                ? read
+                && (read.Found is null || (read.Found.Count <= MaxCards && read.Found.Keys.All(Named)))
+                && Few(read.Reset) && Few(read.Find)
+                ? read with { Found = read.Found?.Where(found => CardFans.IsComplete(found.Value)).ToDictionary(StringComparer.Ordinal) }
                 : null;
         }
         catch (JsonException)
@@ -113,10 +121,14 @@ public static class CoolerLines
         }
     }
 
-    // The generated reader lets a missing string through as null, whatever the type says.
+    // The generated reader lets a missing string through as null, whatever the type says. A found state no card could hold
+    // leaves only that card's offer out, which the child's line drops alone.
     internal static bool IsComplete(CoolerOffer? offer) =>
-        offer is { Control.Length: > 0 and <= MaxControlLength, Name: not null, Kind: not null, Minimum: >= 0 and <= 100 }
-        && (offer.Found is null || CardFans.IsComplete(offer.Found));
+        offer is { Control.Length: > 0 and <= MaxControlLength, Name: not null, Kind: not null, Minimum: >= 0 and <= 100 };
+
+    internal static bool FoundComplete(CoolerOffer offer) => offer.Found is null || CardFans.IsComplete(offer.Found);
 
     private static bool Named(string? control) => control is { Length: > 0 and <= MaxControlLength };
+
+    private static bool Few(IReadOnlyList<string>? controls) => controls is null || (controls.Count <= MaxCards && controls.All(Named));
 }

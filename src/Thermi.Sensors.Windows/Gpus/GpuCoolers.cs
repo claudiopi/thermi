@@ -1,4 +1,6 @@
 using LibreHardwareMonitor.Hardware;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using Thermi.Core.Pipe;
 using Thermi.Core.Sensors.Children;
 
@@ -52,10 +54,12 @@ internal sealed class GpuCoolers : IDisposable
     /// <param name="end">Ends the process with its code, once every cooler went back.</param>
     /// <param name="givesBack">A give-back child's: it ends once the host's first line handed every cooler back.</param>
     /// <param name="adlx">The cards ADLX tunes, which LibreHardwareMonitor's control then never touches.</param>
-    public GpuCoolers(TimeProvider time, Func<IReadOnlyList<CoolerControl>> controls, Action<int> end, bool givesBack = false, IAdlxFans? adlx = null)
+    /// <param name="logger">Where what ADLX answered the cards is said.</param>
+    public GpuCoolers(
+        TimeProvider time, Func<IReadOnlyList<CoolerControl>> controls, Action<int> end, bool givesBack = false, IAdlxFans? adlx = null, ILogger? logger = null)
     {
         (_time, _controls, _end, _givesBack) = (time, controls, end, givesBack);
-        _adlx = new AdlxCoolers(adlx ?? NoAdlxFans.Instance);
+        _adlx = new AdlxCoolers(adlx ?? NoAdlxFans.Instance, logger ?? NullLogger.Instance);
         _heardAt = time.GetTimestamp();
         _ticks = time.CreateTimer(_ => Ticked(), null, Tick, Tick);
     }
@@ -90,8 +94,8 @@ internal sealed class GpuCoolers : IDisposable
     /// <summary>Every held cooler back to its card's own mode, as the process ends: what it writes later is not set.</summary>
     public void GiveBack() => GaveBack();
 
-    // Whether any cooler was held.
-    private bool GaveBack()
+    // Whether any cooler was held, and whether each card ADLX tunes read back what went back.
+    private (bool Held, bool Back) GaveBack()
     {
         lock (_lock)
         {
@@ -103,8 +107,7 @@ internal sealed class GpuCoolers : IDisposable
 
             var held = _held.Count > 0 || _adlx.Any;
             _held.Clear();
-            _adlx.GiveBack();
-            return held;
+            return (held, _adlx.GiveBack());
         }
     }
 
@@ -213,9 +216,9 @@ internal sealed class GpuCoolers : IDisposable
 
             _end(ChildExits.Unheard);
         }
-        else if (GaveBack())
+        else if (GaveBack() is { Held: true } gave)
         {
-            _end(ChildExits.Unheard);
+            _end(gave.Back ? ChildExits.Unheard : ChildExits.NotBack);
         }
     }
 }

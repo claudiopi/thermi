@@ -61,9 +61,11 @@ public sealed partial class FanControlTests
                 ("same", (FanMessageKind.Same, true)), ("full", (FanMessage.DefaultMinutes, false)), ("full-0", FanMessageRefusal.Malformed),
                 ("full-61", FanMessageRefusal.Malformed), ("pump", (FanMessageKind.Pump, true)), ("pump-unnamed", FanMessageRefusal.Malformed),
                 ("give-back", (FanMessageKind.GiveBack, false)),
-                ("eleven-at-once", (FanDoor.PerSecond, FanDoor.PerSecond + 1)), ("cooler", (1, 1)), ("cooler-adopt-null", null),
-                ("cooler-adopt-blank", null), ("cooler-duty-101", null), ("child", (1, 1)), ("child-offer-no-name", null),
-                ("child-offer-floor-101", null), ("child-holding-null", null),
+                ("eleven-at-once", (FanDoor.PerSecond, FanDoor.PerSecond + 1)), ("cooler", (1, 1, 0)), ("cooler-adopt-null", null),
+                ("cooler-adopt-blank", null), ("cooler-duty-101", null), ("cooler-found", (1, 1, 1)), ("cooler-found-17-points", (1, 1, 0)),
+                ("cooler-reset-blank", null), ("cooler-find-17", null), ("child", (1, 1)), ("child-offer-no-name", null),
+                ("child-offer-floor-101", null), ("child-holding-null", null), ("child-found", (1, 1)), ("child-found-hot", (0, 1)),
+                ("child-taken-null", null),
             ],
         };
         var chips = expected.Select(each => each.Item1).Where(name => !name.StartsWith("page", StringComparison.Ordinal)).ToList();
@@ -185,11 +187,30 @@ public sealed partial class FanControlTests
         {
             "child-offer-no-name" => """{"control":"/gpu-nvidia/0/control/1","kind":"GpuNvidia","minimum":30}""",
             "child-offer-floor-101" => """{"control":"/gpu-nvidia/0/control/1","name":"GPU Fan","kind":"GpuNvidia","minimum":101}""",
+            "child-found" => AmdOffer(40),
+            "child-found-hot" => AmdOffer(200),
             _ => """{"control":"/gpu-nvidia/0/control/1","name":"GPU Fan","kind":"GpuNvidia","minimum":30}""",
         };
         var holding = name == "child-holding-null" ? "[null]" : """["/gpu-nvidia/0/control/1"]""";
-        var text = $$"""{"sensors":[],"read":{},"slow":[],"coolers":[{{offer}}],"holding":{{holding}}}""";
+        var taken = name == "child-taken-null" ? ",\"taken\":[null]" : "";
+        var text = $$"""{"sensors":[],"read":{},"slow":[],"coolers":[{{offer}}],"holding":{{holding}}{{taken}}}""";
         return ChildLines.Read(Encoding.UTF8.GetBytes(text)) is { } child ? (child.Coolers!.Count, child.Holding!.Count) : null;
+    }
+
+    // A card ADLX tunes, offered with its found curve of one point at a temperature.
+    private static string AmdOffer(int temperature) =>
+        """{"control":"/gpu-amd/0/control/1","name":"GPU Fan","kind":"GpuAmd","minimum":20,"asksYes":true,"found":"""
+        + $$$"""{"curve":[{"temperature":{{{temperature}}},"duty":50}],"zeroRpm":true}}""";
+
+    // A line to a card ADLX tunes: its duty, its adoption, its found curve of so many points, the reset it names, and so many
+    // cards to find.
+    private static string Tuned(int points, string reset, int find)
+    {
+        const string Card = "/gpu-amd/0/control/1";
+        var curve = string.Join(',', Enumerable.Range(0, points).Select(point => $$"""{"temperature":{{30 + point}},"duty":50}"""));
+        var cards = string.Join(',', Enumerable.Range(0, find).Select(card => $"\"/gpu-amd/{card}/control/1\""));
+        return $$"""{"duties":{"{{Card}}":40},"adopt":["{{Card}}"],"found":"""
+            + $$$"""{"{{{Card}}}":{"curve":[{{{curve}}}],"zeroRpm":true}},"reset":["{{{reset}}}"],"find":[{{{cards}}}]}""";
     }
 
     // The host's lines to the GPUs' child, which reads them as untrusted input.
@@ -200,9 +221,13 @@ public sealed partial class FanControlTests
             "cooler-adopt-null" => """{"duties":{},"adopt":null}""",
             "cooler-adopt-blank" => """{"duties":{},"adopt":[""]}""",
             "cooler-duty-101" => """{"duties":{"/gpu-nvidia/0/control/1":101}}""",
+            "cooler-found" => Tuned(1, "/gpu-amd/0/control/1", 1),
+            "cooler-found-17-points" => Tuned(17, "/gpu-amd/0/control/1", 1),
+            "cooler-reset-blank" => Tuned(1, "", 1),
+            "cooler-find-17" => Tuned(1, "/gpu-amd/0/control/1", 17),
             _ => """{"duties":{"/gpu-nvidia/0/control/1":40},"adopt":["/gpu-nvidia/0/control/1"]}""",
         };
-        return CoolerLines.Read(Encoding.UTF8.GetBytes(line)) is { } read ? (read.Duties.Count, read.Adopt.Count) : null;
+        return CoolerLines.Read(Encoding.UTF8.GetBytes(line)) is { } read ? (read.Duties.Count, read.Adopt.Count, read.Found?.Count ?? 0) : null;
     }
 
     private static async Task<object?> MessageAsync(string name)

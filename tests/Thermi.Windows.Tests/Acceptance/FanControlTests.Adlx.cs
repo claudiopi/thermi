@@ -11,12 +11,13 @@ namespace Thermi.Windows.Tests.Acceptance;
 /// <summary>AMD's cards whose fan ADLX tunes, which the service holds through the GPUs' child over a fake of ADLX.</summary>
 public sealed partial class FanControlTests
 {
-    // A card ADLX tunes, its fan at 60 %: first, under AMD Software's automatic tuning, it is offered but held only once the
-    // person said yes, which an agent's full speed is not, and reset to factory once before its first curve; later, each
-    // duty goes out as a curve never under the safety ramp, Zero RPM off, written only as it changes; died, the give-back
-    // child writes back the curve thermi found, and after the host's death and a restart of the PC the mark still stands,
-    // and the card's defaults go back where the found curve is no longer valid; taken, AMD Software's edit of the curve, or
-    // its automatic tuning on again, lets the card go, writing nothing, and its next curve asks again.
+    // A card ADLX tunes, its fan at 60 %, never touched through Overdrive 5: first, under AMD Software's automatic tuning, it
+    // is offered but held only once the person said yes, which an agent's full speed is not, and only once its found curve
+    // reads, then reset to factory once before its first curve; later, each duty goes out as a curve never under the safety
+    // ramp, Zero RPM off, written only as it changes, and a give-back that does not read back keeps the card held until one
+    // does; died, the give-back child writes back the curve thermi found, and after the host's death and a restart of the
+    // PC the mark still stands, and the card's defaults go back where the found curve is no longer valid; taken, AMD
+    // Software's edit of the curve, or its automatic tuning on again, lets the card go, writing nothing, and its next curve asks again.
     [Theory]
     [InlineData("first")]
     [InlineData("later")]
@@ -41,8 +42,9 @@ public sealed partial class FanControlTests
         Assert.Equal(60, pc.Store.Read()!.Find(GpuControl)?.Choice.Duty);
         Assert.Equal((0, 0), (card.Writes, card.Resets));
         Assert.Null(CardMark(pc));
+        card.ReadFails = row == "first" ? 1 : 0;
         Agree(pc);
-        Steps(pc, gpus, 3);
+        Steps(pc, gpus, 4);
         Assert.False(card.Fans.ZeroRpm);
         Assert.True(CardMark(pc)?.Card?.Same(AdlxCard.Person));
         Assert.Equal(autoTuned ? 1 : 0, card.Resets);
@@ -58,19 +60,30 @@ public sealed partial class FanControlTests
         {
             AdlxTaken(pc, gpus, card);
         }
+
+        Assert.Equal((0, 0), (gpus.Card.Sets, gpus.Card.Defaults));
     }
 
     private static void Later(Pc pc, GpusChild gpus, AdlxCard card)
     {
         Cooler(pc, 40);
         Steps(pc, gpus, 8);
-        Assert.Equal(40, card.Fans.Curve[0].Speed, 0.5);
-        Assert.All(card.Fans.Curve, point =>
-            Assert.True(point.Speed >= Math.Max(40, FanCurves.Ramp(card.Ranges.MinSpeed, point.Temperature, PartLimits.Card("GpuAmd"))) - 0.01));
-        Assert.True(card.Fans.Curve[^1].Speed < 100);
+        var curve = card.Fans.Curve;
+        Assert.Equal(40, curve[0].Duty, 0.5);
+        Assert.All(curve.Zip(curve.Skip(1)), pair =>
+            Assert.True(pair.First.Duty >= FanCurves.Ramp(card.Ranges.MinSpeed, pair.Second.Temperature, PartLimits.Card("GpuAmd")) - 0.01));
+        Assert.Equal(100, curve[^1].Duty);
         var writes = card.Writes;
         Steps(pc, gpus, 5);
         Assert.Equal(writes, card.Writes);
+
+        card.WriteFails = 1;
+        Cooler(pc, 0);
+        Steps(pc, gpus, 2);
+        Assert.NotNull(CardMark(pc));
+        Steps(pc, gpus, 2);
+        Assert.True(card.Fans.Same(AdlxCard.Person));
+        Assert.Null(CardMark(pc));
     }
 
     // The give-back child writes the found curve back, never a reset; held again after the rest, then the host dies and the
@@ -85,7 +98,7 @@ public sealed partial class FanControlTests
         Assert.Null(CardMark(pc));
         Steps(pc, gpus, 160);
         Assert.False(card.Fans.ZeroRpm);
-        gpus.HostDies(pc, () => (pc.Boot, card.Ranges) = ("the next boot", card.Ranges with { MinTemperature = 35 }));
+        gpus.HostDies(pc, () => (pc.Boot, card.Ranges) = ("the next boot", card.Ranges with { MaxSpeed = 95 }));
         Assert.NotNull(CardMark(pc));
         Steps(pc, gpus, 2);
         Assert.True(gpus.Last.GivesBack);
@@ -110,7 +123,7 @@ public sealed partial class FanControlTests
         Agree(pc);
         Steps(pc, gpus, 3);
         var held = card.Fans;
-        Assert.Equal(70, held.Curve[0].Speed, 0.5);
+        Assert.Equal(70, held.Curve[0].Duty, 0.5);
         card.AutoTuning = true;
         Cooler(pc, 80);
         Steps(pc, gpus, 4);
@@ -139,8 +152,9 @@ public sealed partial class FanControlTests
     }
 
     /// <summary>
-    /// An AMD card's fan as ADLX tunes it: a curve and Zero RPM within its ranges, which outlive the process that set them,
-    /// and a write AMD Software's automatic tuning refuses until a reset to factory, which resets the curve too.
+    /// An AMD card's fan as ADLX tunes it: a curve and Zero RPM within its ranges, kept in whole degrees and percents, which
+    /// outlive the process that set them; a write AMD Software's automatic tuning refuses until a reset to factory, which
+    /// resets the curve too; and reads and writes that fail when told to.
     /// </summary>
     private sealed class AdlxCard : IAdlxFans, IAdlxCard
     {
@@ -161,9 +175,15 @@ public sealed partial class FanControlTests
             set => Locked(() => _autoTuning = value);
         }
 
-        public CardRanges Ranges { get; set; } = new(20, 100, 25, 100);
+        public CardRanges Ranges { get; set; } = new(20, 100);
 
-        public CardFans Defaults { get; } = Curve(zeroRpm: true, (40, 20), (55, 30), (70, 45), (85, 70), (95, 100));
+        public CardFans Defaults { get; } = Curve(zeroRpm: true, (40, 20), (55, 30), (70, 45), (85, 70), (95, 90));
+
+        /// <summary>How many of the next reads fail.</summary>
+        public int ReadFails { get; set; }
+
+        /// <summary>How many of the next writes fail, writing nothing.</summary>
+        public int WriteFails { get; set; }
 
         public CardFans Fans => Locked(() => _fans);
 
@@ -173,11 +193,9 @@ public sealed partial class FanControlTests
 
         public IReadOnlyList<IAdlxCard> Cards() => [this];
 
-        public CardRead Read() => Locked(() => new CardRead(AdlxResult.Ok, _fans));
+        public CardRead Read() => Locked(() => ReadFails-- > 0 ? new CardRead(AdlxResult.Failed, null) : new CardRead(AdlxResult.Ok, _fans));
 
-        public bool IsValid(CardFans fans) =>
-            fans.Curve.All(point => point.Temperature >= Ranges.MinTemperature && point.Temperature <= Ranges.MaxTemperature
-                && point.Speed >= Ranges.MinSpeed && point.Speed <= Ranges.MaxSpeed);
+        public bool IsValid(CardFans fans) => fans.Curve.All(point => point.Duty >= Ranges.MinSpeed && point.Duty <= Ranges.MaxSpeed);
 
         public AdlxResult Write(CardFans fans) => Locked(() =>
         {
@@ -186,12 +204,13 @@ public sealed partial class FanControlTests
                 return AdlxResult.ResetNeeded;
             }
 
-            if (!IsValid(fans))
+            if (!IsValid(fans) || WriteFails-- > 0)
             {
                 return AdlxResult.Failed;
             }
 
-            (_fans, Writes) = (fans, Writes + 1);
+            var whole = fans.Curve.Select(point => new CurvePoint(Math.Round(point.Temperature), Math.Round(point.Duty)));
+            (_fans, Writes) = (fans with { Curve = [.. whole] }, Writes + 1);
             return AdlxResult.Ok;
         });
 
@@ -207,12 +226,12 @@ public sealed partial class FanControlTests
         /// <summary>The card's control reads its coolest point's speed, and its fan follows; Zero RPM stops it.</summary>
         public void Reading(Dictionary<string, double?> read)
         {
-            var speed = Fans.ZeroRpm ? 0 : Fans.Curve[0].Speed;
+            var speed = Fans.ZeroRpm ? 0 : Fans.Curve[0].Duty;
             (read[GpuControl], read[GpuFan]) = (speed, 30 * speed);
         }
 
         private static CardFans Curve(bool zeroRpm, params (double Temperature, double Speed)[] points) =>
-            new([.. points.Select(point => new CardPoint(point.Temperature, point.Speed))], zeroRpm);
+            new([.. points.Select(point => new CurvePoint(point.Temperature, point.Speed))], zeroRpm);
 
         private T Locked<T>(Func<T> read)
         {

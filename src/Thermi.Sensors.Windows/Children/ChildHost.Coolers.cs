@@ -324,8 +324,8 @@ internal sealed partial class ChildHost
         }
     }
 
-    // A give-back child that exits of its own handed back the coolers it was to; one that dies, or never says it opened,
-    // leaves them to the next child, after the rest.
+    // A give-back child that exits with 0 handed back the coolers it was to; one that dies, never says it opened, or says a
+    // card ADLX tunes did not read back what went back, leaves them to the next child, after the rest.
     private void GivingBack()
     {
         if (_givingBack is not { } child)

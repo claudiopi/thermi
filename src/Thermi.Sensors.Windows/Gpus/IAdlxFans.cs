@@ -15,7 +15,7 @@ internal enum AdlxResult
     Failed,
 }
 
-internal sealed record CardRanges(double MinSpeed, double MaxSpeed, double MinTemperature, double MaxTemperature);
+internal sealed record CardRanges(double MinSpeed, double MaxSpeed);
 
 /// <summary>What a read of a card's fan tuning gave: its tuning, where the result is <see cref="AdlxResult.Ok"/>.</summary>
 internal sealed record CardRead(AdlxResult Result, CardFans? Fans);

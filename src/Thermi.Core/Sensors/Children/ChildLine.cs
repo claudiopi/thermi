@@ -99,7 +99,7 @@ public static class ChildLines
                 && (read.Coolers is null || read.Coolers.All(CoolerLines.IsComplete))
                 && (read.Holding is null || read.Holding.All(control => control is not null))
                 && (read.Taken is null || read.Taken.All(control => control is not null))
-                ? read
+                ? read with { Coolers = read.Coolers?.Where(CoolerLines.FoundComplete).ToList() }
                 : null;
         }
         catch (JsonException)

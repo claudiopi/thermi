@@ -32,17 +32,22 @@ public static class FanCurves
         Math.Clamp(floor + ((temperature - (limit - RampFrom)) / (RampFrom - RampTo) * (100 - floor)), floor, 100);
 
     /// <summary>
-    /// The curve a card's firmware runs for a duty (docs/adr/0047-amd-gpus-fans-are-set-through-adlx.md): at each of
-    /// <paramref name="points"/>' temperatures, at least the duty and the ramp from the card's lowest speed to its limit,
-    /// rounded up to the whole percent ADLX takes and kept within the card's speeds, and Zero RPM off, as thermi never stops a fan.
+    /// The curve a card's firmware runs for a duty (docs/adr/0047-amd-gpus-fans-are-set-through-adlx.md), on
+    /// <paramref name="points"/>' temperatures, Zero RPM off, as thermi never stops a fan. Each point holds at least the duty
+    /// and the ramp from the card's lowest speed to its limit at the next point's temperature, as a firmware that steps holds
+    /// a point's speed up to the next; the hottest is at 100 %, as nothing follows it up to the limit. Each speed is rounded
+    /// up to the whole percent ADLX takes, within the card's speeds.
     /// </summary>
     public static CardFans CardCurve(double duty, CardFans points, double lowest, double highest, double limit)
     {
         ArgumentNullException.ThrowIfNull(points);
+        var curve = points.Curve;
         return new CardFans(
-            [.. points.Curve.Select(point => point with
+            [.. curve.Select((point, index) =>
             {
-                Speed = Math.Min(highest, Math.Max(lowest, Math.Ceiling(Math.Max(duty, Ramp(lowest, point.Temperature, limit)) - 1e-9))),
+                var next = index + 1 < curve.Count ? Ramp(lowest, curve[index + 1].Temperature, limit) : 100;
+                var ramp = Math.Max(Ramp(lowest, point.Temperature, limit), next);
+                return point with { Duty = Math.Min(highest, Math.Max(lowest, Math.Ceiling(Math.Max(duty, ramp) - 1e-9))) };
             })],
             ZeroRpm: false);
     }

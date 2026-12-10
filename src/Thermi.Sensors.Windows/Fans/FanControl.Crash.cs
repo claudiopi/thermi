@@ -80,7 +80,7 @@ internal sealed partial class FanControl
         else if (coolers.Count > 0 && parts.Coolers is { } gpus)
         {
             coolers.ForEach(control => _unmarked[control] = CrashedRun);
-            gpus.Tune(FoundCards(), []);
+            gpus.Tune(FoundCards(), [], []);
             gpus.GiveBack(coolers);
         }
 
