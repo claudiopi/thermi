@@ -307,6 +307,9 @@ function installLateReplies(): void {
   for (const method of ['settings', 'view', 'snapshot', 'texts', 'status', 'steps', 'problem', 'startWithWindows', 'chart', 'catalog', 'presets']) {
     hold(method, { answered: () => fake.state.lateReplies });
   }
+  for (const method of ['fans', 'processes']) {
+    hold(method, { answered: () => fake.state.lateTabs });
+  }
   // Whether the page has heard of the last change: a chart it asks as it hears, with the change's own reads, comes, and one
   // asked after, as the change's render asks, is held while the state holds charts late. This listener is the first.
   let heard = false;
@@ -321,6 +324,7 @@ function installLateReplies(): void {
   }
   fake.release = () => {
     fake.state.lateReplies = false;
+    fake.state.lateTabs = false;
     held.splice(0).reverse().forEach((answer) => answer());
   };
 }

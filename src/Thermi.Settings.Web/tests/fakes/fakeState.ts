@@ -106,6 +106,7 @@ export function fakeState(change: Partial<FakeState> = {}): FakeState {
     start: null,
     editing: null,
     lateReplies: false,
+    lateTabs: false,
     lateCharts: false,
     startLate: false,
     lateDesktop: false,
