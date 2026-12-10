@@ -102,9 +102,12 @@ internal sealed partial class AdlxFans(Func<AdlxExports?> load, Func<IReadOnlyLi
             return;
         }
 
-        if (Get(_system, GetGpuTuningServices, out _services) != AdlxResult.Ok || Get(_system, GetGpus, out var list) != AdlxResult.Ok)
+        var list = (nint)0;
+        var services = Get(_system, GetGpuTuningServices, out _services);
+        var listed = services == AdlxResult.Ok ? Get(_system, GetGpus, out list) : services;
+        if (listed != AdlxResult.Ok)
         {
-            Stop(release: true);
+            Stop(release: listed != AdlxResult.Orphan);
             Failed(code);
             return;
         }
@@ -151,7 +154,7 @@ internal sealed partial class AdlxFans(Func<AdlxExports?> load, Func<IReadOnlyLi
     private TunedCard? Card(nint gpu, IReadOnlyList<AmdControl> named)
     {
         var fan = (nint)0;
-        var control = Text(gpu, PnpString, out var pnp) == AdlxResult.Ok ? named.FirstOrDefault(each => Same(each.DeviceId, pnp)) : null;
+        var control = Text(gpu, PnpString, out var pnp) == AdlxResult.Ok ? Named(named, pnp) : null;
         if (control is not null && Flag(_services, IsSupportedManualFanTuning, gpu, out var supported) == AdlxResult.Ok && supported
             && Get(_services, GetManualFanTuning, gpu, out var tuning) == AdlxResult.Ok)
         {
@@ -168,6 +171,15 @@ internal sealed partial class AdlxFans(Func<AdlxExports?> load, Func<IReadOnlyLi
         Drop(fan);
         Drop(gpu);
         return null;
+    }
+
+    // The library's GPU of a PnP string: the one whose string either holds, or of several, the one it equals; none where two
+    // are alike, as twin cards whose strings stop short of their instance would be, so no card takes its twin's control.
+    private static AmdControl? Named(IReadOnlyList<AmdControl> named, string pnp)
+    {
+        var matches = named.Where(each => Same(each.DeviceId, pnp)).ToList();
+        var equal = matches.Where(each => string.Equals(each.DeviceId, pnp, StringComparison.OrdinalIgnoreCase)).ToList();
+        return matches.Count == 1 ? matches[0] : equal.Count == 1 ? equal[0] : null;
     }
 
     // As LibreHardwareMonitor matches its D3D device to ADL's PnP string: either holds the other, whatever the case.
