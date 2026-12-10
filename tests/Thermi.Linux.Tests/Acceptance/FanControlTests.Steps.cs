@@ -186,15 +186,17 @@ public sealed partial class FanControlTests
     {
         using var fans = run.Control();
         using var stepped = new SemaphoreSlim(0);
+        using var advanced = new SemaphoreSlim(0);
         using var gaveUp = new SemaphoreSlim(0);
         var failing = new StrongBox<bool>();
-        using (new FanLoop(run.Time, () => Step(fans, failing, stepped), _ => stepped.Release(), () => GaveUp(fans, gaveUp)))
+        using (new FanLoop(run.Time, () => Step(fans, failing, stepped, advanced), _ => stepped.Release(), () => { fans.Unstepped(); gaveUp.Release(); }))
         {
             async Task Seconds(int count, string? until = null)
             {
                 for (var second = 0; second < count && run.Modes() != until; second++)
                 {
                     run.Time.Advance(TimeSpan.FromSeconds(1));
+                    advanced.Release();
                     Assert.True(await stepped.WaitAsync(Bound.Line, cancel));
                 }
             }
@@ -208,6 +210,7 @@ public sealed partial class FanControlTests
             failing.Value = false;
             await Seconds(30, Held);
             Assert.Equal(Held, run.Modes());
+            advanced.Release();
         }
 
         fans.Failed(new InvalidOperationException("A test's failure."));
@@ -216,7 +219,8 @@ public sealed partial class FanControlTests
         Assert.Equal(Back, run.Modes());
     }
 
-    private static void Step(FanControl fans, StrongBox<bool> failing, SemaphoreSlim stepped)
+    // A step that completes returns only once the test's clock moved on, as a slow runner's thread may.
+    private static void Step(FanControl fans, StrongBox<bool> failing, SemaphoreSlim stepped, SemaphoreSlim advanced)
     {
         if (Volatile.Read(ref failing.Value))
         {
@@ -225,12 +229,7 @@ public sealed partial class FanControlTests
 
         fans.Step();
         stepped.Release();
-    }
-
-    private static void GaveUp(FanControl fans, SemaphoreSlim gaveUp)
-    {
-        fans.Unstepped();
-        gaveUp.Release();
+        _ = advanced.Wait(Bound.Line);
     }
 
     // A run that held dies with no stop: the unit's stop, thermi-sensors --give-back, gives back from the marks; one whose
