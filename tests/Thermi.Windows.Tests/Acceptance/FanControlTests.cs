@@ -16,10 +16,11 @@ public sealed partial class FanControlTests
 {
     private static readonly FanChoice Fixed60 = new() { Mode = FanMode.Fixed, Duty = 60 };
 
-    // Each row lists the board's CPU fan on Auto, never written, once a client asked while control is off; then holds it at
-    // 60 % for 3 s, control turned on as an administrator does, then leaves as it says, the service's stop and a failure while another program holds the bus: each gives the fan back to the board's mode and
-    // logs it, but a resume, after which the chip woke in its own mode, which sets it again once 5 s passed, and a sleep
-    // during a calibration, whose fan goes to 100 % before the PC sleeps and never back to the calibration's duty.
+    // Each row lists the board's CPU fan on Auto, never written, once a client asked while control is off; then holds
+    // it at 60 % for 3 s, control turned on as an administrator does, then leaves as it says, the service's stop and a
+    // failure while another program holds the bus: each gives the fan back to the board's mode and logs it, but a
+    // resume, after which the chip woke in its own mode, which sets it again once 5 s passed, and a sleep during a
+    // calibration, whose fan goes to 100 % before the PC sleeps and never back to the calibration's duty.
     [Theory]
     [InlineData("stop")]
     [InlineData("switch")]
