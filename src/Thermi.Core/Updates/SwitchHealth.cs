@@ -135,10 +135,15 @@ public static class SwitchHealth
 
     /// <summary>
     /// The version ready that <paramref name="self"/> switches to at a quiet moment or About's restart, or null: only a
-    /// later one, while <paramref name="self"/> is the version installed and no hold stops the switch.
+    /// later one, made ready on <paramref name="channel"/>, the one followed now, while <paramref name="self"/> is the
+    /// version installed and no hold stops the switch.
     /// </summary>
-    public static ReleaseVersion? ReadyFor(UpdateState state, ReleaseVersion self, DateTimeOffset now) =>
-        state.Installed == self && state.Ready is { } ready && ready > self && MaySwitch(state, now) ? ready : null;
+    public static ReleaseVersion? ReadyFor(UpdateState state, ReleaseVersion self, string channel, DateTimeOffset now) =>
+        state.Installed == self && ReadyOn(state, channel) is { } ready && ready > self && MaySwitch(state, now) ? ready : null;
+
+    /// <summary>The version ready, where <paramref name="channel"/> made it so: another channel's waits for this one's next check.</summary>
+    public static ReleaseVersion? ReadyOn(UpdateState state, string channel) =>
+        string.Equals(state.ReadyChannel ?? channel, channel, StringComparison.Ordinal) ? state.Ready : null;
 
     private static UpdateState Cut(UpdateState state) => Cut(state, state.Switch ?? throw new InvalidOperationException("No switch was written down."));
 

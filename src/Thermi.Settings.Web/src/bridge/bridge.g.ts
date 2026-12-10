@@ -8,9 +8,9 @@ export interface About {
   windows: string;
   updates: string;
   restart: boolean;
-  turnOn: boolean;
   repository: boolean;
   release: boolean;
+  autoUpdates: AutoUpdates | null;
 }
 
 export type AgentAccess = 'change' | 'read';
@@ -25,6 +25,13 @@ export interface AgentsView {
   command: string;
   file: string;
   changes: AgentChangeView[];
+}
+
+export interface AutoUpdates {
+  on: boolean;
+  lock: UpdatesLock | null;
+  noticeOnly: boolean;
+  channel: UpdatesChannel | null;
 }
 
 export type BarEdge = 'bottom' | 'top';
@@ -531,6 +538,15 @@ export interface Undone {
   overlay: number | null;
 }
 
+export type UpdatesChange = 'done' | 'cancelled' | 'refused' | 'failed';
+
+export interface UpdatesChannel {
+  beta: boolean;
+  lock: UpdatesLock | null;
+}
+
+export type UpdatesLock = 'not-built' | 'policy' | 'not-owner' | 'aur' | 'no-repository' | 'switch-off';
+
 export type Visibility = 'always' | 'hide-in-fullscreen' | 'only-in-fullscreen';
 
 export interface WarnBy {
@@ -624,7 +640,8 @@ export interface Bridge {
   about(): Promise<About>;
   checkUpdates(): Promise<void>;
   restartToUpdate(at: DesktopPick): Promise<void>;
-  turnUpdatesOn(): Promise<void>;
+  setAutoUpdates(on: boolean): Promise<UpdatesChange>;
+  setUpdateChannel(beta: boolean): Promise<UpdatesChange>;
   open(what: Opened): Promise<void>;
   agents(): Promise<AgentsView>;
   copy(text: string): Promise<boolean>;

@@ -47,6 +47,12 @@ public sealed record UpdateState
 
     public ReleaseVersion? Ready { get; init; }
 
+    /// <summary>
+    /// The channel whose check made <see cref="Ready"/> ready, which alone may switch to it: one made ready on beta waits
+    /// for stable's check once the person picks stable. A state written before it knew the channel follows the one chosen now.
+    /// </summary>
+    public string? ReadyChannel { get; init; }
+
     public bool ReadyUrgent { get; init; }
 
     /// <summary>

@@ -34,7 +34,7 @@ public sealed class UpdaterTests
         bool keys, string updates, string? channel, bool fresh, bool metered, bool urgent, string asked)
     {
         var values = updates.Split(' ').Select(value => value == "-" ? null : (object)int.Parse(value, CultureInfo.InvariantCulture)).ToList();
-        await using var pc = new UpdatePc(fresh) { Policy = (values[0], channel, values[1]), Metered = metered };
+        await using var pc = new UpdatePc(fresh) { Policy = (values[0], channel, values[1], null), Metered = metered };
         var zip = pc.Zip(UpdatePc.Built);
         pc.Publish(pc.Offer(UpdatePc.Built, zip) with { Urgent = urgent });
         pc.Publish(pc.Offer(UpdatePc.Built, zip) with { Channel = Manifest.Beta, Urgent = urgent });
@@ -51,7 +51,7 @@ public sealed class UpdaterTests
             await pc.Clock.SettledAsync();
         }
 
-        Assert.Equal(asked, Asked(pc));
+        Assert.Equal(asked, pc.Asked);
         Assert.Equal(urgent && asked.Contains("zip", StringComparison.Ordinal), pc.Watchdogs.Count > 0);
 
         // Every hour after; a resume as the hourly check ends asks nothing more, and a PC that slept past a check asks once as it wakes.
@@ -289,9 +289,6 @@ public sealed class UpdaterTests
         await (minutes ? pc.Clock.PassAsync(step) : pc.Clock.StepAsync(step));
         await pc.Clock.SettledAsync();
     }
-
-    private static string Asked(UpdatePc pc) => string.Join(' ', pc.Channel.Paths.Select(path =>
-        path.StartsWith("/v1/zips/", StringComparison.Ordinal) ? "zip" : Path.GetFileNameWithoutExtension(path)));
 
     private static int Manifests(UpdatePc pc) => pc.Channel.Paths.Count(path => path.EndsWith(".json", StringComparison.Ordinal));
 }

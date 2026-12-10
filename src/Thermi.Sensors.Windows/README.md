@@ -14,7 +14,7 @@ Fewer dependencies in a SYSTEM process is a security property, so its only loggi
 | `Fans` | The fans the service sets in a machine install, when an administrator turned fan control on: Core's rules each second on their own thread, a second thread that gives them back when the first stalls, every way out, the marks in `fans.json` and the way back after a crash (`docs/adr/0044-fans-are-set-by-the-sensor-service-within-limits-it-keeps.md`). |
 | `Fans/Host` | How the service runs its fans: its two threads, the pipe beside them, this boot's id, and the fan programs it looks for. |
 | `Fans/Board` | The board's headers as LibreHardwareMonitor controls them, its bus mutex, and a Gigabyte board's saved state, read and written back by reflection. |
-| `Service` | The command line, what the service reaches outside its code (which tests replace), and the `thermi-elevated` service that runs the window's two fixes and About's "Turn on updates". |
+| `Service` | The command line, what the service reaches outside its code (which tests replace), and the `thermi-elevated` service that runs the window's two fixes and each change of General's updates switch and channel. |
 | `Frames` | The frames games present, from ETW (`docs/adr/0014-frames-from-etw.md`). |
 | `Updates` | The updater and the watchdog that switches versions and rolls back (`docs/adr/0008-updates.md`). |
 | `Install` | `--adopt` and `--remove`: lay a version down or take thermi off, for the MSI and `scripts/install.ps1`; and the setup of `%ProgramData%\thermi`, where the services keep their logs and the service's dumps (`docs/adr/0028-the-services-log-to-files-and-keep-their-crashes.md`). |
