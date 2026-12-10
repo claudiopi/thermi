@@ -24,6 +24,9 @@ internal interface IChild : IDisposable
 
     void Kill();
 
+    /// <summary>Whether it exited, waiting up to <paramref name="within"/> for it.</summary>
+    bool Exited(TimeSpan within) => Exit is not null;
+
     /// <summary>Writes a line on the child's own pipe, the coolers' duties; nothing for a child that reads none, or has left.</summary>
     void Send(ReadOnlySpan<byte> line)
     {
@@ -108,6 +111,9 @@ internal sealed class ChildProcess : IChild
     }
 
     public void Kill() => SensorPInvoke.TerminateProcess(_process, ChildExits.Ended);
+
+    // A kernel wait on the process, as a stop that lets a child hand its coolers back waits for nothing else.
+    public bool Exited(TimeSpan within) => SensorPInvoke.WaitForSingleObject(_process, (uint)within.TotalMilliseconds) == WAIT_EVENT.WAIT_OBJECT_0;
 
     public void Send(ReadOnlySpan<byte> line)
     {

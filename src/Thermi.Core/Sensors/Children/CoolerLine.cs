@@ -1,5 +1,6 @@
 using System.Buffers;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace Thermi.Core.Sensors.Children;
 
@@ -15,7 +16,19 @@ public sealed record CoolerOffer(string Control, string Name, string Kind, doubl
 /// its own: each held cooler's duty, by its control's id. A cooler the child holds that a line leaves out goes back to its
 /// card's own mode.
 /// </summary>
-public sealed record CoolerLine(IReadOnlyDictionary<string, double> Duties);
+public sealed record CoolerLine(IReadOnlyDictionary<string, double> Duties)
+{
+    /// <summary>
+    /// Coolers another child left in their manual mode, which this one takes as its own before the duties: the ones a
+    /// replaced child kept for it, or a dead one's, which a line without their duty hands back to their card.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public IReadOnlyList<string> Adopt { get; init; } = [];
+
+    /// <summary>To a replaced child: leave every cooler as it is, and set nothing more, as its successor takes them.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Keep { get; init; }
+}
 
 /// <summary>
 /// The host's cooler lines, which the child reads as untrusted input, as the host reads the child's: a line too long, which
@@ -45,7 +58,9 @@ public static class CoolerLines
         try
         {
             var read = JsonSerializer.Deserialize(line, CoreJson.Default.CoolerLine);
-            return read is { Duties: not null } && read.Duties.All(duty => duty is { Key.Length: > 0 and <= MaxControlLength, Value: >= 0 and <= 100 })
+            return read is { Duties: not null, Adopt: not null }
+                && read.Duties.All(duty => duty is { Key.Length: > 0 and <= MaxControlLength, Value: >= 0 and <= 100 })
+                && read.Adopt.All(control => control is { Length: > 0 and <= MaxControlLength })
                 ? read
                 : null;
         }

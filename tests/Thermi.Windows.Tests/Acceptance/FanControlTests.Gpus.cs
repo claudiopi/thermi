@@ -18,44 +18,108 @@ public sealed partial class FanControlTests
 
     private const string GpuFan = "/gpu-nvidia/0/fan/1";
 
+    // A crash's exit code, as an access violation's.
+    private const int Fault = unchecked((int)0xC0000005);
+
     // A cooler held through the GPUs' child: a fixed 20 %, under the driver's 30 %, which the card refuses, runs at the
-    // minimum; 0 % hands it to the card's own mode, its mark cleared once the child's line says so; then, held at 60 %, the
-    // host falls silent, and 5 s later
-    // the child hands it back to its card and ends, as NVIDIA's manual mode would otherwise outlive it.
+    // minimum; 0 % hands it to the card's own mode, its mark cleared once the child's line says so; then, held at 60 %:
+    // silent, the host writes nothing for 5 s, and the child hands it back to its card and ends; replaced, the old child
+    // keeps it as it is until it exits, and only then does its successor write; died, a give-back child hands it back at
+    // once, the rest holding the next child back, and after the host's own death the restarted service does the same.
     [Theory]
     [InlineData("silent")]
+    [InlineData("replaced")]
+    [InlineData("died")]
     public void TheGpusFansGoBackToTheirCard(string row)
     {
         using var pc = Pc.Intel();
         using var gpus = new GpusChild(pc.Time);
-        (pc.Coolers, pc.Reading) = (gpus.Host, gpus.Read);
+        (pc.Coolers, pc.Reading, pc.Unread) = (gpus.Host, gpus.Read, gpus.Unread);
         pc.Run();
         Assert.Equal(0, FanVerbs.Run(FanVerbs.On, pc.Elevated));
         Cooler(pc, 20);
         pc.Seconds(3);
         gpus.Card.Until(() => gpus.Card is { Manual: true, Duty: NvidiaCard.Minimum });
-        Assert.NotNull(pc.Store.Read()!.Find(GpuControl)!.Held);
+        Assert.NotNull(Mark(pc));
 
         Cooler(pc, 0);
         pc.Seconds(1);
         gpus.Card.Until(() => !gpus.Card.Manual);
-        Assert.NotNull(pc.Store.Read()!.Find(GpuControl)!.Held);
+        Assert.NotNull(Mark(pc));
         pc.Seconds(1);
-        Assert.Null(pc.Store.Read()!.Find(GpuControl)!.Held);
+        Assert.Null(Mark(pc));
 
-        Cooler(pc, 60);
-        pc.Seconds(2);
-        gpus.Card.Until(() => gpus.Card is { Manual: true, Duty: 60 } && gpus.Card.Sets == gpus.Sent);
+        Held(pc, gpus, 60);
         if (row == "silent")
         {
             pc.Time.Advance(TimeSpan.FromSeconds(4));
             Assert.True(gpus.Card.Manual);
-            Assert.Null(gpus.Exit);
+            Assert.Null(gpus.Last.Exit);
             pc.Time.Advance(Second);
             Assert.False(gpus.Card.Manual);
-            Assert.Equal(ChildExits.Unheard, gpus.Exit);
+            Assert.Equal(ChildExits.Unheard, gpus.Last.Exit);
+        }
+        else if (row == "replaced")
+        {
+            Replaced(pc, gpus);
+        }
+        else
+        {
+            Died(pc, gpus);
         }
     }
+
+    private static void Replaced(Pc pc, GpusChild gpus)
+    {
+        var old = gpus.Last;
+        var defaults = gpus.Card.Defaults;
+        old.Successor = true;
+        for (var second = 0; second < 10 && old.Exit is null; second++)
+        {
+            pc.Seconds(1);
+        }
+
+        var next = gpus.Last;
+        Assert.NotSame(old, next);
+        Assert.Equal(0, old.Exit);
+        Assert.Equal(defaults, gpus.Card.Defaults);
+        Cooler(pc, 70);
+        pc.Seconds(2);
+        gpus.Card.Until(() => gpus.Card is { Manual: true, Duty: 70 });
+        Assert.Equal(defaults, gpus.Card.Defaults);
+        Assert.Equal([GpuControl], next.Holding);
+        Assert.NotNull(Mark(pc));
+    }
+
+    private static void Died(Pc pc, GpusChild gpus)
+    {
+        gpus.Last.Crash();
+        pc.Seconds(2);
+        gpus.Card.Until(() => !gpus.Card.Manual);
+        Assert.True(gpus.Last.GivesBack);
+        Assert.Equal(0, gpus.Last.Exit);
+        pc.Seconds(30);
+        Assert.True(gpus.Last.GivesBack);
+        pc.Seconds(65);
+        gpus.Card.Until(() => gpus.Card.Manual && gpus.Card.Sets == gpus.Sent);
+        gpus.HostDies(pc);
+        Assert.True(gpus.Card.Manual);
+        Assert.NotNull(Mark(pc));
+        pc.Seconds(2);
+        gpus.Card.Until(() => !gpus.Card.Manual);
+        Assert.True(gpus.Last.GivesBack);
+        pc.Seconds(1);
+        Assert.Null(Mark(pc));
+    }
+
+    private static void Held(Pc pc, GpusChild gpus, double duty)
+    {
+        Cooler(pc, duty);
+        pc.Seconds(2);
+        gpus.Card.Until(() => gpus.Card.Manual && Math.Abs(gpus.Card.Duty - duty) < 0.5 && gpus.Card.Sets == gpus.Sent);
+    }
+
+    private static FanMark? Mark(Pc pc) => pc.Store.Read()!.Find(GpuControl)!.Held;
 
     private static void Cooler(Pc pc, double duty) =>
         pc.Service.Answer(new FanMessage(FanMessageKind.Set) { Control = GpuControl, Choice = new FanChoice { Mode = FanMode.Fixed, Duty = duty } });
@@ -74,6 +138,8 @@ public sealed partial class FanControlTests
 
         public double Duty { get; private set; }
 
+        public int Defaults { get; private set; }
+
         /// <summary>How many manual duties were asked, refused ones too.</summary>
         public int Sets { get; private set; }
 
@@ -91,6 +157,7 @@ public sealed partial class FanControlTests
         public void Default()
         {
             Manual = false;
+            Defaults++;
             _changed.Set();
         }
 
@@ -105,9 +172,11 @@ public sealed partial class FanControlTests
         public void Dispose() => _changed.Dispose();
     }
 
-    /// <summary>The library's control of the card's cooler, as NVAPI's: its lowest value the driver's minimum.</summary>
+    /// <summary>A process's handle on the card, through the library's control: nothing once the process is gone.</summary>
     private sealed class CardControl(NvidiaCard card) : IControl
     {
+        public bool Gone { get; set; }
+
         public ControlMode ControlMode => card.Manual ? ControlMode.Software : ControlMode.Default;
 
         public Identifier Identifier => throw new NotSupportedException();
@@ -120,104 +189,176 @@ public sealed partial class FanControlTests
 
         public float SoftwareValue => (float)card.Duty;
 
-        public void SetDefault() => card.Default();
+        public void SetDefault()
+        {
+            if (!Gone)
+            {
+                card.Default();
+            }
+        }
 
-        public void SetSoftware(float value) => card.Set(value);
+        public void SetSoftware(float value)
+        {
+            if (!Gone)
+            {
+                card.Set(value);
+            }
+        }
     }
 
     /// <summary>
-    /// The host's GPUs' child, in the test's own process: the host's <see cref="ChildHost"/>, and a child that writes a line
-    /// offering the card's cooler at each of the service's reads and reads the coolers' duties through
-    /// <see cref="GpuCoolers"/> from a real anonymous pipe.
+    /// The host's GPUs' children, in the test's own process: the host's <see cref="ChildHost"/>, and children that each write
+    /// a line offering the card's cooler at each of the service's reads, and read the coolers' duties through
+    /// <see cref="GpuCoolers"/> from a real anonymous pipe; give-back children too.
     /// </summary>
     private sealed class GpusChild : IDisposable
     {
         private readonly FakeTimeProvider _time;
-        private Child? _child;
+        private readonly List<Child> _children = [];
 
         public GpusChild(FakeTimeProvider time)
         {
             _time = time;
-            Host = new ChildHost(time, ChildCommand.Gpus, Start, new ChildLogs(_ => { }, _ => { }, (_, _, _) => { }));
+            Host = NewHost();
             _ = Host.BeginAsync();
-            _child!.Line();
+            Last.Line();
             Host.End();
         }
 
-        public ChildHost Host { get; }
+        public ChildHost Host { get; private set; }
 
         public NvidiaCard Card { get; } = new();
 
-        /// <summary>How many lines the host sent with a duty in them.</summary>
-        public int Sent => _child!.Sent;
+        /// <summary>The GPUs' sensors read nothing while no GPUs' child reads them, a give-back child aside.</summary>
+        public Func<string, bool> Unread => id =>
+            id.StartsWith("/gpu-", StringComparison.Ordinal) && !_children.Exists(child => child.Exit is null && !child.GivesBack);
 
-        public int? Exit => _child!.Exit;
+        /// <summary>How many lines with a duty in them the host wrote to a child alive.</summary>
+        public int Sent => _children.Sum(child => child.Sent);
 
-        /// <summary>A read of the service's: the child writes its line, and the card reads its duty and its fan's speed.</summary>
+        /// <summary>The child started last.</summary>
+        public Child Last => _children[^1];
+
+        /// <summary>A read of the service's: each child alive writes its line, and the card reads its duty and its fan's speed.</summary>
         public void Read(Dictionary<string, double?> read)
         {
-            _child!.Line();
+            _ = Host.BeginAsync();
+            foreach (var child in _children.Where(child => child.Exit is null).ToList())
+            {
+                child.Line();
+            }
+
+            Host.End();
             (read[GpuControl], read[GpuFan]) = Card.Manual ? (Card.Duty, 30 * Card.Duty) : (0, 0);
+        }
+
+        /// <summary>The service's process dies, its children with it in their job; then Windows starts the service again.</summary>
+        public void HostDies(Pc pc)
+        {
+            _children.ForEach(child => child.Kill());
+            pc.Crash();
+            Host.Dispose();
+            Host = NewHost();
+            pc.Coolers = Host;
+            pc.Run();
         }
 
         public void Dispose()
         {
             Host.Dispose();
-            _child?.Dispose();
+            _children.ForEach(child => child.Dispose());
             Card.Dispose();
         }
 
-        private IChild Start(Action<IChild, ChildLine> line, Action<IChild> dropped) =>
-            _child = new Child(_time, new CoolerControl(new CoolerOffer(GpuControl, "GPU Fan", "GpuNvidia", NvidiaCard.Minimum), new CardControl(Card)), line);
+        private ChildHost NewHost() =>
+            new(
+                _time,
+                ChildCommand.Gpus,
+                (line, _) => Start(line, givesBack: false),
+                new ChildLogs(_ => { }, _ => { }, (_, _, _) => { }),
+                (line, _) => Start(line, givesBack: true));
 
-        private sealed class Child : IChild
+        private Child Start(Action<IChild, ChildLine> line, bool givesBack)
         {
-            private readonly AnonymousPipeServerStream _input = new(PipeDirection.Out);
-            private readonly AnonymousPipeClientStream _read;
-            private readonly GpuCoolers _coolers;
-            private readonly Thread _listens;
-            private readonly CoolerOffer _offer;
-            private readonly Action<IChild, ChildLine> _line;
+            var offer = new CoolerOffer(GpuControl, "GPU Fan", "GpuNvidia", NvidiaCard.Minimum);
+            _children.Add(new Child(_time, new CoolerControl(offer, new CardControl(Card)), line, givesBack));
+            return Last;
+        }
+    }
 
-            public Child(TimeProvider time, CoolerControl cooler, Action<IChild, ChildLine> line)
-            {
-                (_offer, _line) = (cooler.Offer, line);
-                _read = new AnonymousPipeClientStream(PipeDirection.In, _input.ClientSafePipeHandle);
-                _coolers = new GpuCoolers(time, () => [cooler], code => Exit ??= code);
-                _listens = new Thread(() => _coolers.Listen(_read)) { IsBackground = true };
-                _listens.Start();
-            }
+    /// <summary>A GPUs' child: a crash or a kill leaves the card as it was, and a closed pipe ends it at its next line.</summary>
+    private sealed class Child : IChild
+    {
+        private readonly AnonymousPipeServerStream _input = new(PipeDirection.Out);
+        private readonly AnonymousPipeClientStream _read;
+        private readonly GpuCoolers _coolers;
+        private readonly Thread _listens;
+        private readonly CoolerControl _cooler;
+        private readonly Action<IChild, ChildLine> _line;
 
-            public int Id => 1;
+        public Child(TimeProvider time, CoolerControl cooler, Action<IChild, ChildLine> line, bool givesBack)
+        {
+            (_cooler, _line, GivesBack) = (cooler, line, givesBack);
+            _read = new AnonymousPipeClientStream(PipeDirection.In, _input.ClientSafePipeHandle);
+            _coolers = new GpuCoolers(time, () => [cooler], code => Exit ??= code, givesBack);
+            _listens = new Thread(() => _coolers.Listen(_read)) { IsBackground = true };
+            _listens.Start();
+        }
 
-            public int? Exit { get; private set; }
+        public int Id => 1;
 
-            public int Sent { get; private set; }
+        public bool GivesBack { get; }
 
-            public void Line() => _line(this, new ChildLine([])
-            {
-                NvidiaLoopStopped = true,
-                Coolers = [_offer],
-                Holding = _coolers.Holding is { Count: > 0 } held ? held : null,
-            });
+        public int? Exit { get; private set; }
 
-            public void Send(ReadOnlySpan<byte> line)
+        public bool Successor { get; set; }
+
+        public IReadOnlyList<string> Holding => _coolers.Holding;
+
+        public void Line() => _line(this, new ChildLine([])
+        {
+            Successor = Successor,
+            NvidiaLoopStopped = true,
+            Coolers = [_cooler.Offer],
+            Holding = _coolers.Holding is { Count: > 0 } held ? held : null,
+            Kept = _coolers.Kept,
+        });
+
+        public int Sent { get; private set; }
+
+        public void Send(ReadOnlySpan<byte> line)
+        {
+            if (Exit is null)
             {
                 Sent += CoolerLines.Read(line.TrimEnd("\n"u8))!.Duties.Count > 0 ? 1 : 0;
                 _input.Write(line);
             }
+        }
 
-            public void Close() => _input.Dispose();
+        // Its next line then finds its output broken, and it exits.
+        public void Close()
+        {
+            _input.Dispose();
+            Assert.True(_listens.Join(TimeSpan.FromSeconds(10)));
+            Exit ??= 0;
+        }
 
-            public void Kill() => Exit ??= ChildExits.Ended;
+        public void Kill() => Gone(ChildExits.Ended);
 
-            public void Dispose()
-            {
-                _input.Dispose();
-                Assert.True(_listens.Join(TimeSpan.FromSeconds(10)));
-                _read.Dispose();
-                _coolers.Dispose();
-            }
+        public void Crash() => Gone(Fault);
+
+        public void Dispose()
+        {
+            _input.Dispose();
+            Assert.True(_listens.Join(TimeSpan.FromSeconds(10)));
+            _read.Dispose();
+            _coolers.Dispose();
+        }
+
+        private void Gone(int code)
+        {
+            ((CardControl)_cooler.Control).Gone = true;
+            Exit ??= code;
         }
     }
 }

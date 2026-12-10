@@ -60,7 +60,7 @@ internal static class Program
         if (request is SensorChild child)
         {
             return (child.Kind == ChildKind.Cpu ? environment.OpenCpu : environment.OpenGpus) is { } open
-                ? await ChildRun.RunAsync(open, environment.Time, stop)
+                ? await ChildRun.RunAsync(open, environment.Time, stop, child.GivesBack)
                 : 2;
         }
 

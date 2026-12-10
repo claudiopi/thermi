@@ -16,9 +16,9 @@ internal interface IChildSource : IDisposable
 
     /// <summary>
     /// What sets the coolers the host writes on the child's own pipe, which <paramref name="end"/> ends with them back; none
-    /// for a child that sets none.
+    /// for a child that sets none. A give-back child's ends once its first line from the host handed its coolers back.
     /// </summary>
-    GpuCoolers? Coolers(TimeProvider time, Action<int> end) => null;
+    GpuCoolers? Coolers(TimeProvider time, Action<int> end, bool givesBack) => null;
 }
 
 /// <summary>
@@ -44,11 +44,11 @@ internal static class ChildRun
     /// ends the process with no dialog, under the user's host too, once Windows wrote its report and the event that names
     /// the faulting module.
     /// </summary>
-    public static async Task<int> RunAsync(Func<IChildSource> open, TimeProvider time, CancellationToken stop)
+    public static async Task<int> RunAsync(Func<IChildSource> open, TimeProvider time, CancellationToken stop, bool givesBack = false)
     {
         _ = SensorPInvoke.WerSetFlags((WER_FAULT_REPORTING)SensorPInvoke.WER_FAULT_REPORTING_NO_UI);
         using var source = open();
-        using var coolers = source.Coolers(time, EndNow);
+        using var coolers = source.Coolers(time, EndNow, givesBack);
         if (coolers is not null)
         {
             Listen(coolers);

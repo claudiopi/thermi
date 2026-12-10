@@ -19,6 +19,7 @@ public sealed partial class RepoRulesTests
         ["Thermi.Sensors.Windows/Install/ISystemSetup.cs"] = "what an install changes in Windows: the services, sc.exe, Installed apps",
         ["Thermi.Sensors.Windows/Children/ChildHost.cs"] = "the sensor host's side of its children: when each starts, is read, replaced or ended",
         ["Thermi.Sensors.Windows/Children/ChildHost.Said.cs"] = "what ChildHost logs of its children's lines, beside it",
+        ["Thermi.Sensors.Windows/Children/ChildHost.Coolers.cs"] = "ChildHost's handing of the GPUs' coolers between its children, beside it",
         ["Thermi.Sensors.Windows/Children/HostedChild.cs"] = "a child ChildHost started: its silence, its first line's wait and what the host said of it",
         ["Thermi.Sensors.Windows/Children/ChildCommand.cs"] = "what ChildHost starts for each child: thermi-sensors.exe beside it, its argument and periods",
         ["Thermi.Sensors.Windows/Service/ProcessText.cs"] = "the command line and environment block CreateProcess takes, as Windows' rules write them",
@@ -189,8 +190,7 @@ public sealed partial class RepoRulesTests
             "Mach's counters, sysctl, launchd's launch_activate_socket, geteuid, lstat's owner of a file, realpath, "
             + "proc_pidpath and proc_pidpath_audittoken's programs of a link's ends, setsid, kill's end of thermi's other processes "
             + "and of a process the person ends, proc_listallpids and proc_pidinfo's processes with mach_timebase_info's unit of their "
-            + "CPU time, "
-            + "clock_gettime_nsec_np's clock that counts the time asleep, and for an update renamex_np's swap of two folders and "
+            + "CPU time, clock_gettime_nsec_np's clock that counts the time asleep, and for an update renamex_np's swap of two folders and "
             + "access, which .NET does not wrap",
     };
 

@@ -51,6 +51,10 @@ public sealed record ChildLine(IReadOnlyList<RawSensor> Sensors)
     /// <summary>From the GPUs' child, the coolers it holds in their manual mode, by control; null for none.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<string>? Holding { get; init; }
+
+    /// <summary>From a replaced GPUs' child, told to keep its coolers: it left them as they were, and sets nothing more.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Kept { get; init; }
 }
 
 /// <summary>

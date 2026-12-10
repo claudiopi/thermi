@@ -1,4 +1,3 @@
-using System.Buffers;
 using System.ComponentModel;
 using System.Globalization;
 using Thermi.Core.Sensors;
@@ -40,9 +39,10 @@ internal sealed partial class ChildHost : IGpuCoolers, IDisposable
     private ITimer? _ticks;
     private bool _disposed;
 
-    public ChildHost(TimeProvider time, ChildCommand command, ChildStart start, ChildLogs logs)
+    // giveBack starts the GPUs' give-back child; none for the CPU's host.
+    public ChildHost(TimeProvider time, ChildCommand command, ChildStart start, ChildLogs logs, ChildStart? giveBack = null)
     {
-        (_time, _command, _start, _periods, _logs) = (time, command, start, command.Periods, logs);
+        (_time, _command, _start, _periods, _logs, _giveBack) = (time, command, start, command.Periods, logs, giveBack);
         _rests = new ChildRests(time, _periods.Rest, command.Kind.SilenceRests);
     }
 
@@ -118,51 +118,14 @@ internal sealed partial class ChildHost : IGpuCoolers, IDisposable
         }
     }
 
-    /// <summary>
-    /// The coolers the child read offers (docs/adr/0044-fans-are-set-by-the-sensor-service-within-limits-it-keeps.md); none
-    /// while it has not stopped the library's NVIDIA loop, which would set NVAPI's coolers beside it.
-    /// </summary>
-    public IReadOnlyList<CoolerOffer> Coolers
-    {
-        get
-        {
-            var stopped = NvidiaLoopStopped;
-            lock (_lock)
-            {
-                return stopped && _read is not null && _last?.Coolers is { } coolers ? coolers : [];
-            }
-        }
-    }
-
-    public bool Holds(string control)
-    {
-        lock (_lock)
-        {
-            return _read is null || _last?.Holding?.Contains(control, StringComparer.Ordinal) == true;
-        }
-    }
-
-    /// <summary>
-    /// To the child read alone: one that replaces it gets the duties from its first line on, as the one it replaces gives
-    /// its coolers back once its pipes close.
-    /// </summary>
-    public void Send(IReadOnlyDictionary<string, double> duties)
-    {
-        var line = new ArrayBufferWriter<byte>();
-        CoolerLines.WriteLine(new CoolerLine(duties), line);
-        lock (_lock)
-        {
-            _read?.Process.Send(line.WrittenSpan);
-        }
-    }
-
     public void Dispose()
     {
         lock (_lock)
         {
             _disposed = true;
             _ticks?.Dispose();
-            var children = new[] { _read?.Process, _starting?.Process }
+            LetHoldersGo();
+            var children = new[] { _read?.Process, _starting?.Process, _keeping?.Process, _givingBack?.Process }
                 .Concat(_ending.Select(each => each.Process))
                 .Concat(_retiring.Select(each => each.Child));
             foreach (var child in children.OfType<IChild>())
@@ -171,14 +134,14 @@ internal sealed partial class ChildHost : IGpuCoolers, IDisposable
                 child.Dispose();
             }
 
-            (_read, _starting) = (null, null);
+            (_read, _starting, _keeping, _givingBack) = (null, null, null, null);
             _ending.Clear();
             _retiring.Clear();
         }
     }
 
     // A new child pins what the one ended or retired may still be in, as a driver's call, beside it: none starts while one is.
-    private bool MayStart => _ending.Count == 0 && _retiring.Count == 0 && _rests.Left == TimeSpan.Zero;
+    private bool MayStart => _ending.Count == 0 && _retiring.Count == 0 && _givingBack is null && _rests.Left == TimeSpan.Zero;
 
     private void Ticked()
     {
@@ -201,12 +164,13 @@ internal sealed partial class ChildHost : IGpuCoolers, IDisposable
             Check(_starting);
             Ended();
             EndRetired();
+            Handing();
             if (reading && _starting is null && MayStart && (_read is null || Replaced(_read)))
             {
                 Start();
             }
 
-            if (!reading && _retiring.Count == 0 && _ending.Count == 0)
+            if (!reading && _retiring.Count == 0 && _ending.Count == 0 && _givingBack is null && _keeping is null)
             {
                 _ticks?.Dispose();
                 _ticks = null;
@@ -221,6 +185,7 @@ internal sealed partial class ChildHost : IGpuCoolers, IDisposable
     // A child that could not start is a death too, so a PC where it never can tries once a rest.
     private HostedChild? Start()
     {
+        AdoptLeft();
         try
         {
             var silence = new ChildSilence(_time, _command.Kind, _periods.FirstLine, _periods.Quiet);
@@ -287,6 +252,7 @@ internal sealed partial class ChildHost : IGpuCoolers, IDisposable
     private void Died(HostedChild child, int code)
     {
         Forget(child);
+        DiedHolding(child, code);
         _rests.Died(fault: !ChildExits.IsSilence(code));
         child.Process.Dispose();
         child.First.TrySetResult();
@@ -342,7 +308,7 @@ internal sealed partial class ChildHost : IGpuCoolers, IDisposable
     {
         lock (_lock)
         {
-            if (Of(process) is not { } child)
+            if (CoolersHeard(process, line) || Of(process) is not { } child)
             {
                 return;
             }
@@ -356,6 +322,7 @@ internal sealed partial class ChildHost : IGpuCoolers, IDisposable
             }
 
             _last = heard;
+            Holding(child, line);
             _rests.Read();
             if (line.Successor && !child.Asked && _periods.Rescan is not null)
             {
@@ -383,7 +350,7 @@ internal sealed partial class ChildHost : IGpuCoolers, IDisposable
                     + $"later than the {_periods.FirstWait.TotalSeconds:0} s a first read waits for it."));
         }
 
-        Retire(_read);
+        Replace(_read);
         (_read, _starting) = (child, null);
         child.First.TrySetResult();
     }

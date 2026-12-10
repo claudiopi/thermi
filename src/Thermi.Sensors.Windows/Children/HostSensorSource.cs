@@ -78,5 +78,12 @@ internal sealed class HostSensorSource(ISensorSource own, ChildHost? cpu, ChildH
 
     // The source returned owns each child's host, and disposes it with the host's own devices.
     private static ChildHost? Host(SensorHostEnvironment environment, ChildCommand? command, ChildLogs logs) =>
-        command is null ? null : new ChildHost(environment.Time, command, ChildProcess.Starter(command.Exe, command.Args, command.Kind), logs);
+        command is null
+            ? null
+            : new ChildHost(
+                environment.Time,
+                command,
+                ChildProcess.Starter(command.Exe, command.Args, command.Kind),
+                logs,
+                command.Kind == ChildKind.Gpus ? ChildProcess.Starter(command.Exe, [.. command.Args, "--give-back"], command.Kind) : null);
 }

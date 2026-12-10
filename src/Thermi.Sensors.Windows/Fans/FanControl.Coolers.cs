@@ -22,10 +22,13 @@ internal sealed partial class FanControl
     // Whether a cooler went back since the child was last told, which it learns from the next line.
     private bool _coolerBack;
 
-    // Each step runs the coolers the child offered as it began, and the door takes a choice for one it offers now.
+    // Each step runs the coolers the child offered as it began, and the door takes a choice for one it offers now; one held
+    // that no child offers now, as its child died, still runs, so the rules find its card reading nothing and send it back.
     private IEnumerable<FanSetup> CoolerSetups(bool on, bool full)
     {
-        _coolerOffers = OfferedCoolers();
+        var offered = OfferedCoolers();
+        var gone = _coolerOffers.Where(cooler => _coolers.ContainsKey(cooler.Control) && !offered.Exists(each => each.Control == cooler.Control));
+        _coolerOffers = [.. offered, .. gone];
         return _coolerOffers.Select(cooler =>
             FanSetup.Of(_file.Find(cooler.Control) ?? new FanEntry(cooler.Control), on, null, null, full, cooler.Minimum));
     }
@@ -119,4 +122,7 @@ internal interface IGpuCoolers
 
     /// <summary>Whether the child may still hold a cooler: its last line says so, or no child is read to say otherwise.</summary>
     bool Holds(string control);
+
+    /// <summary>Hands back the coolers a run that ended marked held, at once, past any rest of the GPUs' child.</summary>
+    void GiveBack(IReadOnlyCollection<string> controls);
 }

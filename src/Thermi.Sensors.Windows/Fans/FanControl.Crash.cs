@@ -27,6 +27,9 @@ internal sealed partial class FanControl
     // Headers this run wrote, which the library then holds in its own mode, writing them again only on a change.
     private readonly HashSet<string> _written = new(StringComparer.Ordinal);
 
+    // Why a cooler a crashed run held went back.
+    private const string CrashedRun = "the run that held it ended";
+
     private bool _broken;
     private long? _gaveBackAt;
 
@@ -63,15 +66,24 @@ internal sealed partial class FanControl
     }
 
     // Every marked fan counts as crashed before anything is written, whether or not its write lands, or the board is found.
-    // A GPU's cooler is not the board's: its card's own mode is its way back, which the GPUs' child sets.
+    // A GPU's cooler is not the board's: its card's own mode is its way back, which a give-back child of the GPUs' sets at
+    // once, its mark cleared once it did.
     private void Marked(bool broken)
     {
         _broken = broken;
-        _crashed.UnionWith(_file.Fans
-            .Where(fan => fan.Held is not null && !fan.Control.StartsWith("/gpu-", StringComparison.Ordinal))
-            .Select(fan => fan.Control));
+        var marked = _file.Fans.Where(fan => fan.Held is not null).Select(fan => fan.Control).ToList();
+        _crashed.UnionWith(marked.Where(control => !IsGpu(control)));
+        var coolers = marked.Where(IsGpu).ToList();
+        if (coolers.Count > 0 && parts.Coolers is { } gpus)
+        {
+            coolers.ForEach(control => _unmarked[control] = CrashedRun);
+            gpus.GiveBack(coolers);
+        }
+
         Counted();
     }
+
+    private static bool IsGpu(string control) => control.StartsWith("/gpu-", StringComparison.Ordinal);
 
     // Before anything else is written: each Gigabyte chip marked gets its saved state back, then every other header marked
     // goes to 100 %. A file that cannot be read says nothing of which fans were held, or of what a Gigabyte board saved, so

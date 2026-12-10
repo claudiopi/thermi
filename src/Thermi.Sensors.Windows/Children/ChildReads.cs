@@ -84,12 +84,13 @@ internal sealed class ChildReads : IChildSource
             NvidiaLoopStopped = _source.NvidiaLoopStopped,
             Coolers = _source.Coolers is { Count: > 0 } coolers ? [.. coolers.Select(cooler => cooler.Offer)] : null,
             Holding = _coolers?.Holding is { Count: > 0 } holding ? holding : null,
+            Kept = _coolers?.Kept == true,
         };
     }
 
     /// <summary>The GPUs' child's coolers, which set what its host writes on its own pipe; none for the CPU's child.</summary>
-    public GpuCoolers? Coolers(TimeProvider time, Action<int> end) =>
-        _coolers = _listens ? new GpuCoolers(time, () => _source.Coolers, end) : null;
+    public GpuCoolers? Coolers(TimeProvider time, Action<int> end, bool givesBack) =>
+        _coolers = _listens ? new GpuCoolers(time, () => _source.Coolers, end, givesBack) : null;
 
     public void Dispose()
     {
