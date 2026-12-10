@@ -18,6 +18,7 @@ export * from './bridgeTypes';
 export * from './fakes/fakeState';
 export { test } from './oracle';
 export * from './pageChecks';
+export * from './pageFaults';
 
 // The page's tests fake the C# side behind the bridge, from the recorded snapshots, and check what
 // the settings hold afterwards: never a text, the DOM's shape, or that a call was made.
