@@ -42,7 +42,6 @@ internal static unsafe class AdlxLibrary
             return null;
         }
 
-        // Its major and minor numbers, whatever follows them.
         var parts = (Marshal.PtrToStringUTF8(text[0]) ?? "").Split('.');
         return parts.Length >= 2
             && int.TryParse(parts[0], NumberStyles.None, CultureInfo.InvariantCulture, out var major)

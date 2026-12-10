@@ -126,7 +126,6 @@ internal sealed partial class AdlxFans(Func<AdlxExports?> load, Func<IReadOnlyLi
         Started(logger, _cards.Length);
     }
 
-    // The exports, loaded once; none, or a driver whose ADLX is older than 1.4, never offers a card.
     private AdlxExports? Exports()
     {
         if (_exports is null && load() is { } loaded)
@@ -150,7 +149,6 @@ internal sealed partial class AdlxFans(Func<AdlxExports?> load, Func<IReadOnlyLi
         return _exports;
     }
 
-    // A GPU the library names whose manual fan tuning ADLX supports and reads; any other is released at once.
     private TunedCard? Card(nint gpu, IReadOnlyList<AmdControl> named)
     {
         var fan = (nint)0;
@@ -197,7 +195,6 @@ internal sealed partial class AdlxFans(Func<AdlxExports?> load, Func<IReadOnlyLi
         (_failure, _failedAt) = (code, time.GetTimestamp());
     }
 
-    // Each card and the services let go, released while ADLX holds them, and ADLX terminated.
     private void Stop(bool release)
     {
         foreach (var card in _cards)

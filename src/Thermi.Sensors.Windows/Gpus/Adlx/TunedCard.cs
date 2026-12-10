@@ -88,7 +88,6 @@ internal sealed class TunedCard(AdlxFans owner, nint services, nint gpu, nint fa
         Gone = true;
     }
 
-    // The orphan result of any call tells the owner, which lets every object go.
     private AdlxResult Told(AdlxResult result)
     {
         if (result == AdlxResult.Orphan)
