@@ -40,6 +40,7 @@ function useProcesses(sort: ProgramSort): { view: ProcessView | null | undefined
       if (document.hidden) {
         faces.clear();
         setView(undefined);
+        setFailed(false);
         void from.processes(null);
       } else read();
     };
