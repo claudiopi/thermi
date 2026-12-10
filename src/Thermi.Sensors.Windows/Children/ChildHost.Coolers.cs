@@ -7,12 +7,13 @@ using Thermi.Sensors.Windows.Gpus;
 namespace Thermi.Sensors.Windows.Children;
 
 /// <summary>
-/// The GPUs' coolers (docs/adr/0044-fans-are-set-by-the-sensor-service-within-limits-it-keeps.md), one writer at a time. A
-/// replaced child that holds one is told to keep them as they are, and its pipe closes only once it says it did, so its
-/// exit gives nothing back; its successor gets no duty until it exited, then adopts them. A child that dies holding one
-/// leaves it in its manual mode, which NVIDIA's outlives the process in: a give-back child starts at once, past any rest,
-/// adopts them with no duty, which hands them to their card, and exits, after which the rest holds. One that dies too
-/// leaves them to the next child, after the rest, which adopts them the same way.
+/// The GPUs' coolers (docs/adr/0044-fans-are-set-by-the-sensor-service-within-limits-it-keeps.md), one writer at a time. Each
+/// line to a child is numbered, and each of its lines says the last it read, so the host knows what it may hold before it
+/// says so. A replaced child that holds one is told to keep them as they are, and its pipe closes only once it says it did,
+/// so its exit gives nothing back; its successor gets no line until it exited, then adopts them. A child that dies, or is
+/// ended, holding one leaves it in its manual mode, which NVIDIA's outlives the process in: a give-back child starts at once,
+/// past any rest, with no other child left to write, hands every cooler it opens to its card, and exits, after which the
+/// rest holds. One that dies too leaves them to the next child, after the rest, which adopts them the same way.
 /// </summary>
 internal sealed partial class ChildHost
 {
@@ -21,19 +22,27 @@ internal sealed partial class ChildHost
 
     private readonly ChildStart? _giveBack;
 
-    // Coolers another child left in their manual mode, which the child read takes with the next line it is sent.
+    // Coolers another child left in their manual mode, which the child read takes with the next line it is sent, and
+    // those of them the last line to it carried, which it took once a line of its says it read that one.
     private readonly HashSet<string> _adopt = new(StringComparer.Ordinal);
+    private IReadOnlyList<string> _adoptSent = [];
+    private (HostedChild Child, long Seq)? _adoptLine;
 
     // A dead child's coolers, which a give-back child hands back; and those it did, until a child reads again.
     private readonly HashSet<string> _toGiveBack = new(StringComparer.Ordinal);
     private readonly HashSet<string> _givenBack = new(StringComparer.Ordinal);
 
+    // Retired children that may hold coolers no successor adopts: one that exits other than on its own gave none back.
+    private readonly Dictionary<IChild, IReadOnlyList<string>> _retiredHolding = [];
+
+    private IReadOnlyDictionary<string, double> _duties = new Dictionary<string, double>(StringComparer.Ordinal);
+    private long _seq;
     private HostedChild? _keeping;
     private IChild? _keptBy;
     private HostedChild? _givingBack;
-    private IReadOnlyList<string> _giving = [];
-    private IReadOnlyDictionary<string, double>? _pending;
-    private bool _adoptSent;
+
+    // A run of the service that ended with fans.json unread held coolers it cannot name: every one goes back.
+    private bool _giveBackAll;
 
     /// <summary>
     /// The coolers the child read offers (docs/adr/0044-fans-are-set-by-the-sensor-service-within-limits-it-keeps.md); none
@@ -55,12 +64,12 @@ internal sealed partial class ChildHost
     {
         lock (_lock)
         {
-            if (_toGiveBack.Contains(control) || _adopt.Contains(control))
+            if (_giveBackAll || _toGiveBack.Contains(control) || _adopt.Contains(control))
             {
                 return true;
             }
 
-            return !_givenBack.Contains(control) && (_read is null || _read.Holding.Contains(control, StringComparer.Ordinal));
+            return !_givenBack.Contains(control) && (_read is null || _read.Manual.Contains(control, StringComparer.Ordinal));
         }
     }
 
@@ -72,13 +81,11 @@ internal sealed partial class ChildHost
     {
         lock (_lock)
         {
-            if (_keeping is not null || _keptBy is not null)
+            _duties = duties;
+            if (_keeping is null && _keptBy is null)
             {
-                _pending = duties;
-                return;
+                SendTo();
             }
-
-            SendTo(duties);
         }
     }
 
@@ -96,24 +103,52 @@ internal sealed partial class ChildHost
                 return;
             }
 
-            // The host's death is its child's too: the rest holds after the give-back.
-            _rests.Died(fault: false);
             _toGiveBack.UnionWith(controls);
-            _ticks ??= _time.CreateTimer(_ => Ticked(), null, Tick, Tick);
-            StartGivingBack();
+            GiveBackNow();
         }
     }
 
-    private void SendTo(IReadOnlyDictionary<string, double> duties)
+    /// <summary>Every cooler, as a run of the service that ended with fans.json unread may have held any.</summary>
+    public void GiveEveryCoolerBack()
     {
-        var line = new ArrayBufferWriter<byte>();
-        CoolerLines.WriteLine(new CoolerLine(duties) { Adopt = [.. _adopt] }, line);
-        _adoptSent |= _adopt.Count > 0;
-        if (_read is { } child)
+        lock (_lock)
         {
-            child.Sent = [.. duties.Keys];
-            child.Process.Send(line.WrittenSpan);
+            if (_read is not null)
+            {
+                _adopt.UnionWith(Coolers.Select(cooler => cooler.Control));
+                return;
+            }
+
+            _giveBackAll = true;
+            GiveBackNow();
         }
+    }
+
+    // The host's death is its child's too: the rest holds after the give-back.
+    private void GiveBackNow()
+    {
+        _rests.Died(fault: false);
+        _ticks ??= _time.CreateTimer(_ => Ticked(), null, Tick, Tick);
+        StartGivingBack();
+    }
+
+    private void SendTo()
+    {
+        if (_read is not { } child)
+        {
+            return;
+        }
+
+        var seq = ++_seq;
+        var line = new ArrayBufferWriter<byte>();
+        CoolerLines.WriteLine(new CoolerLine(_duties) { Adopt = [.. _adopt], Seq = seq }, line);
+        child.Unheard.Add((seq, [.. _duties.Keys, .. _adopt]));
+        if (_adopt.Count > 0)
+        {
+            (_adoptSent, _adoptLine) = ([.. _adopt], (child, seq));
+        }
+
+        child.Process.Send(line.WrittenSpan);
     }
 
     // The first line of a new child: the one it replaces keeps its coolers for it, or, holding none, leaves.
@@ -127,7 +162,7 @@ internal sealed partial class ChildHost
         }
 
         var line = new ArrayBufferWriter<byte>();
-        CoolerLines.WriteLine(new CoolerLine(new Dictionary<string, double>()) { Keep = true }, line);
+        CoolerLines.WriteLine(new CoolerLine(new Dictionary<string, double>()) { Keep = true, Seq = ++_seq }, line);
         old.Process.Send(line.WrittenSpan);
         old.Ended = _time.GetTimestamp();
         _adopt.UnionWith(old.Manual);
@@ -155,23 +190,30 @@ internal sealed partial class ChildHost
         if (!_givingBack.Heard)
         {
             _givingBack.Heard = true;
-            _giving = [.. _toGiveBack];
             var sent = new ArrayBufferWriter<byte>();
-            CoolerLines.WriteLine(new CoolerLine(new Dictionary<string, double>()) { Adopt = _giving }, sent);
+            CoolerLines.WriteLine(new CoolerLine(new Dictionary<string, double>()) { Seq = ++_seq }, sent);
             process.Send(sent.WrittenSpan);
         }
 
         return true;
     }
 
-    // Each line of the child read tells what it holds; once one came after it was sent what to adopt, it holds those itself.
+    // Each line of the child read tells what it holds once it read the lines it says it did; once it read the one that
+    // gave it coolers to adopt, it holds those itself.
     private void Holding(HostedChild child, ChildLine line)
     {
         child.Holding = line.Holding ?? [];
-        if (_adoptSent && child == _read)
+        child.Unheard.RemoveAll(sent => sent.Seq <= line.HeardLine);
+        if (_adoptLine is { } adopted && adopted.Child == child && line.HeardLine >= adopted.Seq)
         {
-            _adopt.Clear();
-            _adoptSent = false;
+            _adopt.ExceptWith(_adoptSent);
+            (_adoptSent, _adoptLine) = ([], null);
+        }
+
+        if (_giveBackAll && child == _read && line.Coolers is { } coolers)
+        {
+            _adopt.UnionWith(coolers.Select(cooler => cooler.Control));
+            _giveBackAll = false;
         }
     }
 
@@ -184,7 +226,7 @@ internal sealed partial class ChildHost
     }
 
     // Each tick: a replaced child that does not say it kept its coolers is retired all the same, as it then hands them back as
-    // its pipe breaks; and once it exited, its successor gets the duties held back meanwhile.
+    // its pipe breaks; once it exited, its successor gets its line; and coolers to adopt go to the child read on their own.
     private void Handing()
     {
         if (_keeping is { } keeping && (keeping.Process.Exit is not null || _time.GetElapsedTime(keeping.Ended) >= _periods.Retire))
@@ -195,26 +237,58 @@ internal sealed partial class ChildHost
         if (_keptBy is { } kept && (!_retiring.Exists(each => each.Child == kept) || kept.Exit is not null))
         {
             _keptBy = null;
-            SendTo(_pending ?? new Dictionary<string, double>());
-            _pending = null;
+            SendTo();
+        }
+        else if (_keeping is null && _keptBy is null && _read is { } read && _adopt.Count > 0
+            && (_adoptLine?.Child != read || !_adopt.IsSubsetOf(_adoptSent)))
+        {
+            SendTo();
         }
 
         GivingBack();
     }
 
     // A child that died with coolers in their manual mode, as one ended or crashed; one that left of its own gave them back.
+    // No other child writes while the give-back child runs: one starting is ended first.
     private void DiedHolding(HostedChild child, int code)
     {
-        if (child.Manual.Any() && code != 0 && code != ChildExits.Unheard)
+        if (!child.Manual.Any() || code == 0 || code == ChildExits.Unheard)
         {
-            _toGiveBack.UnionWith(child.Manual);
+            return;
+        }
+
+        if (_starting is { } starting)
+        {
+            starting.Process.Kill();
+            Retire(starting);
+            _starting = null;
+        }
+
+        _toGiveBack.UnionWith(child.Manual);
+        StartGivingBack();
+    }
+
+    // A child retired with coolers no successor adopts, as one no one reads any more.
+    private void Retiring(HostedChild child)
+    {
+        if (child != _keeping && child.Manual.Any())
+        {
+            _retiredHolding[child.Process] = [.. child.Manual];
+        }
+    }
+
+    private void RetiredExited(IChild child, int code)
+    {
+        if (_retiredHolding.Remove(child, out var held) && code != 0 && code != ChildExits.Unheard)
+        {
+            _toGiveBack.UnionWith(held);
             StartGivingBack();
         }
     }
 
     private void StartGivingBack()
     {
-        if (_giveBack is null || _givingBack is not null || _toGiveBack.Count == 0)
+        if (_giveBack is null || _givingBack is not null || (_toGiveBack.Count == 0 && !_giveBackAll))
         {
             return;
         }
@@ -231,8 +305,8 @@ internal sealed partial class ChildHost
         }
     }
 
-    // A give-back child that exits of its own handed back what it was sent; one that dies, or never says it opened, leaves
-    // them to the next child, after the rest.
+    // A give-back child that exits of its own handed back every cooler it opened; one that dies, or never says it opened,
+    // leaves them to the next child, after the rest.
     private void GivingBack()
     {
         if (_givingBack is not { } child)
@@ -244,8 +318,9 @@ internal sealed partial class ChildHost
         {
             if (code == 0 && child.Heard)
             {
-                _givenBack.UnionWith(_giving);
-                _toGiveBack.ExceptWith(_giving);
+                _givenBack.UnionWith(_toGiveBack);
+                _toGiveBack.Clear();
+                _giveBackAll = false;
             }
             else
             {
@@ -253,11 +328,11 @@ internal sealed partial class ChildHost
                 _logs.Warn(string.Create(
                     CultureInfo.InvariantCulture,
                     $"The GPUs' give-back process {child.Process.Id} ended with exit code 0x{code:X8}, "
-                    + $"so the next GPUs' process hands back {string.Join(", ", _toGiveBack)}."));
+                    + $"so the next GPUs' process hands back {(_giveBackAll ? "every cooler" : string.Join(", ", _toGiveBack))}."));
             }
 
             child.Process.Dispose();
-            (_givingBack, _giving) = (null, []);
+            _givingBack = null;
         }
         else if (_time.GetElapsedTime(child.Started) >= _periods.FirstLine + GpuCoolers.Silence)
         {

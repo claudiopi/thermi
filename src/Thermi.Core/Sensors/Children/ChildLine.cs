@@ -55,6 +55,10 @@ public sealed record ChildLine(IReadOnlyList<RawSensor> Sensors)
     /// <summary>From a replaced GPUs' child, told to keep its coolers: it left them as they were, and sets nothing more.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool Kept { get; init; }
+
+    /// <summary>From the GPUs' child, the number of the host's last cooler line it read, with what it holds since.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public long HeardLine { get; init; }
 }
 
 /// <summary>

@@ -137,4 +137,7 @@ internal interface IGpuCoolers
 
     /// <summary>Hands back the coolers a run that ended marked held, at once, past any rest of the GPUs' child.</summary>
     void GiveBack(IReadOnlyCollection<string> controls);
+
+    /// <summary>Hands back every cooler, as a run that ended with <c>fans.json</c> unread may have held any.</summary>
+    void GiveEveryCoolerBack();
 }

@@ -43,6 +43,7 @@ internal sealed class ChildReads : IChildSource
     private readonly TimeSpan _rest;
     private readonly bool _listens;
     private GpuCoolers? _coolers;
+    private bool _givesBack;
     private List<SlowRead> _slow = [];
     private IReadOnlyList<ChildDevice>? _devices;
 
@@ -62,6 +63,13 @@ internal sealed class ChildReads : IChildSource
     public async Task<ChildLine> ReadAsync(CancellationToken stop)
     {
         _devices ??= await _source.OpenAsync();
+        var said = _coolers?.Said();
+        if (_givesBack)
+        {
+            // A give-back child reads no device, which may be what a driver's fault left stuck: it only says it opened.
+            return new ChildLine([]) { NvidiaLoopStopped = _source.NvidiaLoopStopped, HeardLine = said?.Heard ?? 0 };
+        }
+
         var updates = _devices.Select(device => new DeviceUpdate(device.Id, device.Name, device.Update, Due: true) { Rest = _rest });
         var read = await _updates.UpdateAsync([.. updates], stop);
         var stamps = new Dictionary<string, long>(StringComparer.Ordinal);
@@ -83,14 +91,18 @@ internal sealed class ChildReads : IChildSource
             Joined = _source.Joined,
             NvidiaLoopStopped = _source.NvidiaLoopStopped,
             Coolers = _source.Coolers is { Count: > 0 } coolers ? [.. coolers.Select(cooler => cooler.Offer)] : null,
-            Holding = _coolers?.Holding is { Count: > 0 } holding ? holding : null,
-            Kept = _coolers?.Kept == true,
+            Holding = said?.Holding is { Count: > 0 } holding ? holding : null,
+            Kept = said?.Kept == true,
+            HeardLine = said?.Heard ?? 0,
         };
     }
 
     /// <summary>The GPUs' child's coolers, which set what its host writes on its own pipe; none for the CPU's child.</summary>
-    public GpuCoolers? Coolers(TimeProvider time, Action<int> end, bool givesBack) =>
-        _coolers = _listens ? new GpuCoolers(time, () => _source.Coolers, end, givesBack) : null;
+    public GpuCoolers? Coolers(TimeProvider time, Action<int> end, bool givesBack)
+    {
+        _givesBack = givesBack;
+        return _coolers = _listens ? new GpuCoolers(time, () => _source.Coolers, end, givesBack) : null;
+    }
 
     public void Dispose()
     {
