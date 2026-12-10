@@ -44,7 +44,10 @@ internal sealed partial class FanControl
         return _coolerOffers.Where(cooler => cooler.Control != calibrating).Select(cooler =>
         {
             var entry = _file.Find(cooler.Control) ?? new FanEntry(cooler.Control);
-            return FanSetup.Of(entry, on && (!cooler.AsksYes || entry.Agreed), null, null, full, CoolerFloor(cooler, entry));
+            return FanSetup.Of(entry, on && (!cooler.AsksYes || entry.Agreed), null, null, full, CoolerFloor(cooler, entry)) with
+            {
+                Written = _coolers.ContainsKey(cooler.Control),
+            };
         });
     }
 
