@@ -43,12 +43,17 @@ internal static class WindowPage
 
     // Whether the app of a pid's front window shows a text that is the one given, looked at every tenth of a second until it
     // does, as the page draws what the app answered a moment after, for as many seconds as given: one look at a whole page
-    // takes seconds of its own, so a count of looks would far outlast them.
+    // takes seconds of its own, so a count of looks would far outlast them. A look meets what the page took away while it
+    // read, as a dialog closing, which System Events can no longer get: that look found nothing, and the next one reads again.
     private const string Shows = """
         function run([pid, text, seconds]) {
           const app = Application('System Events').processes.whose({ unixId: Number(pid) })[0];
+          const shown = () => {
+            try { return app.windows[0].entireContents().some(each => each.role() === 'AXStaticText' && each.value() === text); }
+            catch (gone) { return false; }
+          };
           for (const end = Date.now() + 1000 * Number(seconds); Date.now() < end;) {
-            if (app.windows[0].entireContents().some(each => each.role() === 'AXStaticText' && each.value() === text)) { return 'shown'; }
+            if (shown()) { return 'shown'; }
             delay(0.1);
           }
           return 'not shown';
