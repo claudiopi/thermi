@@ -44,7 +44,8 @@
     <ProjectReference Include="..\..\src\Thermi.Client\Thermi.Client.csproj" />
     <ProjectReference Include="..\..\src\Thermi.Core\Thermi.Core.csproj" />
     <ProjectReference Include="..\..\src\Thermi.MacOS.Cli\Thermi.MacOS.Cli.csproj" />
-    <ProjectReference Include="..\..\src\Thermi.Sensors.MacOS\Thermi.Sensors.MacOS.csproj" />
+    <!-- Under an alias of its own: thermi-cli builds in the service's state and updates' files too, for status's updates switch. -->
+    <ProjectReference Include="..\..\src\Thermi.Sensors.MacOS\Thermi.Sensors.MacOS.csproj" Aliases="sensors" />
   </ItemGroup>
 
 </Project>

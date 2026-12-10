@@ -149,7 +149,7 @@ public sealed class ReleaseNoticeTests : IDisposable
     private static ReleaseWatch Watch(FakeTimeProvider time, FakeGitHub github, string file, bool asks = true) =>
         new(new ReleaseAsk(ReleaseNotice.Latest, () => github, file, "0.9.4", () => asks), time, NullLogger.Instance);
 
-    private sealed class FakeGitHub(string answer) : HttpMessageHandler
+    internal sealed class FakeGitHub(string answer) : HttpMessageHandler
     {
         public List<HttpRequestMessage> Asked { get; } = [];
 

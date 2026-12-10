@@ -1,8 +1,10 @@
+extern alias sensors;
+
 using Thermi.Core.Settings;
 using Thermi.Core.Translations;
 using Thermi.MacOS.Tests.Desktop;
-using AppSwap = Thermi.Sensors.MacOS.Updates.AppSwap;
-using UpdateFolder = Thermi.Sensors.MacOS.Updates.UpdateFolder;
+using AppSwap = sensors::Thermi.Sensors.MacOS.Updates.AppSwap;
+using UpdateFolder = sensors::Thermi.Sensors.MacOS.Updates.UpdateFolder;
 
 namespace Thermi.MacOS.Tests.Acceptance;
 

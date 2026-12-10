@@ -16,6 +16,7 @@ using Thermi.Core.Privacy;
 using Thermi.Core.Sensors;
 using Thermi.Core.Settings;
 using Thermi.Core.Updates;
+using Thermi.Core.Updates.Choice;
 using Thermi.Windows.Commands;
 using Thermi.Windows.Install;
 using Thermi.Windows.Overlay;
@@ -60,6 +61,8 @@ internal sealed record AgentEnvironment(string SettingsPath, Func<ISensorFeed> S
 
     /// <summary>Whether this process runs with a token UAC raised, as from an elevated terminal, which only reads.</summary>
     public Func<bool> Raised { get; init; } = Elevation.Raised;
+
+    public Func<UpdatesSwitch?> Updates { get; init; } = () => UpdatesSwitch.OnWindows(UpdatesHere.Policy());
 
     /// <summary>Whether this process runs in a network logon, as SSH's, WinRM's and PsExec's, which only reads.</summary>
     public Func<bool> Remote { get; init; } = NetworkLogon;
@@ -120,6 +123,8 @@ internal sealed record AgentEnvironment(string SettingsPath, Func<ISensorFeed> S
     bool IAgentEnvironment.Remote() => Remote();
 
     bool IAgentEnvironment.RunsInstalled() => RunsInstalled();
+
+    UpdatesSwitch? IAgentEnvironment.Updates() => Updates();
 
     IReadOnlyList<Screen> IAgentEnvironment.Screens() => Screens();
 

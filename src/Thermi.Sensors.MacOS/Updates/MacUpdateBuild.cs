@@ -1,6 +1,7 @@
 using System.Reflection;
 using Thermi.Core.Install;
 using Thermi.Core.Updates;
+using Thermi.Core.Updates.Choice;
 
 namespace Thermi.Sensors.MacOS.Updates;
 
@@ -32,6 +33,15 @@ internal sealed record MacUpdateBuild(Uri? From, byte[]? Release, byte[] Backup,
             ? new MacUpdateBuild(null, null, [], null, released ?? new ReleaseVersion(0, 0, 0))
             : new MacUpdateBuild(from, release, backup, team, released);
     }
+
+    /// <summary>
+    /// The person's choices in <paramref name="state"/>, as the window and the notice of a new version read them: in a build
+    /// that <paramref name="tells"/> of releases with no channel, the switch holds that notice alone.
+    /// </summary>
+    public UpdatePolicy Policy(UpdateState state, bool tells) => UpdatePolicy.OnMac(Built, state) with { Tells = tells };
+
+    /// <summary>General's switch and channel.</summary>
+    public UpdatesSwitch Switch(UpdateState state, bool tells, bool replaceable) => UpdatesSwitch.OnMac(Policy(state, tells), replaceable);
 
     public Uri ManifestOf(string channel) => UpdateCheck.ManifestOf(From!, channel);
 

@@ -160,7 +160,7 @@ internal sealed class WindowUpdates(TimeProvider time, ILogger log, UpdatesReach
     private UpdateLine Line(DateTimeOffset now, DateTimeOffset? asked)
     {
         var (policy, state) = (reach.Policy(), reach.State());
-        var newer = ReleaseAsk.Newer(policy.Built, policy.TurnedOff || policy.OffByChoice);
+        var newer = ReleaseAsk.Newer(policy.Built, policy.Off);
         // The overlay is what hands over: one left behind beside a newer window still waits.
         var running = reach.Overlay() is { } overlay && overlay != state.Installed ? overlay : reach.Own;
         return ReleaseNotice.Line(UpdateStatus.Installed(UpdateStatus.Of(policy, state, now, asked), running, state.Installed), newer);
