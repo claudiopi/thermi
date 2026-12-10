@@ -32,11 +32,12 @@ internal sealed partial class FanControl
         List<CoolerOffer> offered = [.. (parts.Coolers?.Coolers ?? []).Where(cooler => cooler.Control == calibrating || CoolerOffer(cooler).Offered)];
         var gone = _coolerOffers.Where(cooler => _coolers.ContainsKey(cooler.Control) && !offered.Exists(each => each.Control == cooler.Control));
         _coolerOffers = [.. offered, .. gone];
-        // A checked cooler's floor is where its calibration saw it spin from too, as Overdrive 5's minimum may be none.
+        // A checked cooler's floor is its calibration's too, as a board fan's, since Overdrive 5's minimum may be none.
         return _coolerOffers.Where(cooler => cooler.Control != calibrating).Select(cooler =>
         {
             var entry = _file.Find(cooler.Control) ?? new FanEntry(cooler.Control);
-            return FanSetup.Of(entry, on, null, null, full, Math.Max(cooler.Minimum, entry.Calibration?.Start ?? 0));
+            var floor = entry.Calibration is { } checkedOn ? Math.Max(cooler.Minimum, FanCurves.Floor(checkedOn)) : cooler.Minimum;
+            return FanSetup.Of(entry, on, null, null, full, floor);
         });
     }
 
@@ -49,7 +50,7 @@ internal sealed partial class FanControl
         {
             Library = parts.Library,
             ReadBack = _file.Find(cooler.Control)?.Calibration is not { } checkedOn ? null
-                : checkedOn.Fan is not null && (_latest is null || !checkedOn.Outdated(_latest, checkedOn.Board)),
+                : checkedOn.Fan is not null && Volatile.Read(ref _shown) is { } shown && !checkedOn.Outdated(shown, checkedOn.Board),
         });
 
     // The coolers a calibration checks before they are offered.
@@ -122,9 +123,13 @@ internal sealed partial class FanControl
         }
     }
 
-    private FanViewFan ViewedCooler(CoolerOffer cooler) =>
-        FanViewFan.Of(
-            cooler.Control, cooler.Name, _file.Find(cooler.Control), CoolerOffer(cooler), _shown, _states.GetValueOrDefault(cooler.Control, FanState.Auto));
+    // A cooler no calibration checked yet shows as a board's fan waiting for one, which the page asks for.
+    private FanViewFan ViewedCooler(CoolerOffer cooler)
+    {
+        var entry = _file.Find(cooler.Control);
+        var offer = CoolerOffer(cooler) is { Refusal: FanRefusal.IgnoresItsDuty } && entry?.Calibration is null ? new FanOffer(null) : CoolerOffer(cooler);
+        return FanViewFan.Of(cooler.Control, cooler.Name, entry, offer, _shown, _states.GetValueOrDefault(cooler.Control, FanState.Auto));
+    }
 }
 
 /// <summary>

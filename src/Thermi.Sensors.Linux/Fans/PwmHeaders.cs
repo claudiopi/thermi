@@ -97,16 +97,16 @@ internal static class PwmHeaders
             : null;
 
     /// <summary>
-    /// Sets a header to a duty in percent, in its manual mode; false where the chip refused either write, or its folder is
-    /// gone or now another chip's.
-    /// </summary>
-    /// <summary>
     /// Where nothing tells a fan's way back: a board's header at 100 %, and an AMD card on its own curve, <c>pwm1_enable</c> 2,
     /// as RX 7000 ignores a manual duty.
     /// </summary>
     public static bool Safe(IKernel kernel, PwmHeader header) =>
         header.Card ? There(kernel, header) && kernel.Write(header.Enable, Text(2)) : Set(kernel, header, 100, manual: false);
 
+    /// <summary>
+    /// Sets a header to a duty in percent, in its manual mode; false where the chip refused either write, or its folder is
+    /// gone or now another chip's.
+    /// </summary>
     public static bool Set(IKernel kernel, PwmHeader header, double duty, bool manual)
     {
         var pwm = (int)Math.Round(Math.Clamp(duty, 0, 100) * FoundMode.MaxPwm / 100);

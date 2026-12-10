@@ -123,13 +123,25 @@ public sealed partial class FanControlTests
         Assert.Null(Mark(pc));
     }
 
-    // The recorded card's sensors, offered as an AMD card's: refused until a calibration pairs its fan, then held, and
+    // The recorded card's sensors, offered as an AMD card's: refused until a calibration pairs its fan, at 100 % as the PC
+    // sleeps mid-calibration, then held, and
     // handed back by the give-back child, which the host tells to, once its child died.
     private static void Checked(Pc pc, GpusChild gpus)
     {
         Cooler(pc, 60);
         pc.Seconds(3);
         Assert.Equal(0, gpus.Card.Sets);
+        Assert.Equal(0, FanVerbs.Run(FanVerbs.Calibrate, pc.Elevated));
+        for (var second = 0; second < 900 && !(gpus.Card.Manual && gpus.Card.Duty < 99.5); second++)
+        {
+            pc.Seconds(1);
+            gpus.Card.Until(() => gpus.Card.Sets == gpus.Sent);
+        }
+
+        Assert.True(gpus.Card is { Manual: true, Duty: < 99.5 });
+        pc.Service.Suspended();
+        gpus.Card.Until(() => gpus.Card.Duty > 99.5);
+        pc.Service.Resumed();
         Assert.Equal(0, FanVerbs.Run(FanVerbs.Calibrate, pc.Elevated));
         for (var second = 0; second < 900 && pc.Store.Read()!.Find(GpuControl)?.Calibration is null; second++)
         {

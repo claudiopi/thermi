@@ -91,7 +91,7 @@ internal static class FoundBack
         var headers = PwmHeaders.Find(kernel);
         if (store.Read() is not { } file)
         {
-            Say($"{store.Path} cannot be read, so every fan thermi may set runs at 100 %.");
+            Say($"{store.Path} cannot be read, so every fan thermi may set runs at 100 %, and an AMD card on its own curve.");
             foreach (var header in headers.Where(header => header.Offer.Offered))
             {
                 _ = PwmHeaders.Safe(kernel, header);
