@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { FanChoice, FanSwitchAsk, FansBlocked, FansPageView } from '../bridge/bridge.g';
 import { bridge } from '../bridge/useWindow';
 import { Button, Card, CardRow, CardStack, InfoBar, Progress, Segmented, Switch } from '../kit';
@@ -119,16 +119,26 @@ export function FansPage({ version, open = null }: FansPageProps) {
   const [said, setSaid] = useState<TextKey | null>(null);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
+  // Each second's readings ask again, and an answer slower than a second is overtaken by the next ask: it still shows
+  // unless a later ask's came first, or the page would show nothing for as long as the service is that slow.
+  const reads = useRef({ asked: 0, shown: 0 });
   useEffect(() => {
-    let live = true;
+    const mine = ++reads.current.asked;
     void bridge()
       ?.fans()
-      .then((next) => live && setView(next))
-      .catch(() => live && setFailed(true));
-    return () => {
-      live = false;
-    };
+      .then((next) => {
+        if (mine <= reads.current.shown) return;
+        reads.current.shown = mine;
+        setView(next);
+      })
+      .catch(() => setFailed(true));
   }, [version]);
+  useEffect(() => {
+    const all = reads.current;
+    return () => {
+      all.shown = Number.POSITIVE_INFINITY;
+    };
+  }, []);
   if (view === null) return <PageLoading failed={failed} />;
   // A change C# refused says so until the person's next change, as a prompt refused does: the fans read again each
   // second come back unrefused.
