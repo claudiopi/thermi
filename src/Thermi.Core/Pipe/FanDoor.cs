@@ -16,10 +16,10 @@ public static class FanDoor
 {
     public const int PerSecond = 10;
 
-    /// <summary>The Windows service's pipe.</summary>
+    /// <summary>Windows' pipe of the fans' door.</summary>
     public const string PipeName = "thermi-fans";
 
-    /// <summary>The Linux service's socket, in the unit's runtime folder.</summary>
+    /// <summary>Linux's socket of the fans' door, beside the sensors' in the folder the socket unit makes.</summary>
     public const string SocketPath = "/run/thermi/fans.sock";
 
     // Every fan of a PC, each with a curve of 8 points from 8 temperatures, is far under this.

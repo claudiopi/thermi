@@ -3381,6 +3381,9 @@
   <data name="MenuEntry.Busiest" xml:space="preserve">
     <value>Processes…</value>
   </data>
+  <data name="MenuEntry.Fans" xml:space="preserve">
+    <value>Fan speed…</value>
+  </data>
   <data name="ProcessText.ProcessesPage" xml:space="preserve">
     <value>Busiest processes</value>
   </data>
@@ -3479,5 +3482,242 @@
   </data>
   <data name="ProcessText.ProcessesKeptHint" xml:space="preserve">
     <value>These are the system's, another user's or thermi's own: ending them could break the system or someone's work, so thermi doesn't offer it.</value>
+  </data>
+  <data name="FanText.FansTab" xml:space="preserve">
+    <value>Fans</value>
+  </data>
+  <data name="FanText.Switch" xml:space="preserve">
+    <value>thermi controls the fans</value>
+  </data>
+  <data name="FanText.SwitchOff" xml:space="preserve">
+    <value>Turn on to choose how fast each fan runs. thermi never lets a fan run too slow for the heat, and gives every fan back to the board when it stops or you turn this off.</value>
+  </data>
+  <data name="FanText.SwitchOnAuto" xml:space="preserve">
+    <value>On. Every fan is on Auto, the board's or the card's own, until you choose for it.</value>
+  </data>
+  <data name="FanText.SwitchOn" xml:space="preserve">
+    <value>On. thermi runs the fans you chose for, and never lets one run too slow for the heat.</value>
+  </data>
+  <data name="FanText.SwitchProgram" xml:space="preserve">
+    <value>On, but {0} is running, so thermi left the fans to it.</value>
+  </data>
+  <data name="FanText.SwitchCrash" xml:space="preserve">
+    <value>The fans are at full speed: loud, but safe, until the board has them back. If giving them back fails again, they stay at full speed until the PC restarts.</value>
+  </data>
+  <data name="FanText.On" xml:space="preserve">
+    <value>On</value>
+  </data>
+  <data name="FanText.Off" xml:space="preserve">
+    <value>Off</value>
+  </data>
+  <data name="FanText.Refused" xml:space="preserve">
+    <value>The change was not allowed, so nothing changed.</value>
+  </data>
+  <data name="FanText.Failed" xml:space="preserve">
+    <value>thermi could not make the change. thermi's log says why.</value>
+  </data>
+  <data name="FanText.ProgramRunning" xml:space="preserve">
+    <value>{0} is running, so thermi left the fans to it. thermi takes them back when it closes, or turn this off.</value>
+  </data>
+  <data name="FanText.Uncalibrated" xml:space="preserve">
+    <value>The board's fans need a calibration before thermi sets them. Your fans will get loud and quiet for about 40 s, and go to full if the CPU warms 5 °C.</value>
+  </data>
+  <data name="FanText.Calibrate" xml:space="preserve">
+    <value>Calibrate fans</value>
+  </data>
+  <data name="FanText.Crashed" xml:space="preserve">
+    <value>thermi closed unexpectedly and could not give the fans back to the board.</value>
+  </data>
+  <data name="FanText.GiveBack" xml:space="preserve">
+    <value>Give control back to the board</value>
+  </data>
+  <data name="FanText.All" xml:space="preserve">
+    <value>All fans</value>
+  </data>
+  <data name="FanText.AllHint" xml:space="preserve">
+    <value>Each fan set to "Same as all" runs this.</value>
+  </data>
+  <data name="FanText.Auto" xml:space="preserve">
+    <value>Auto</value>
+  </data>
+  <data name="FanText.Quiet" xml:space="preserve">
+    <value>Quiet</value>
+  </data>
+  <data name="FanText.Balanced" xml:space="preserve">
+    <value>Balanced</value>
+  </data>
+  <data name="FanText.Max" xml:space="preserve">
+    <value>Max</value>
+  </data>
+  <data name="FanText.SameAsAll" xml:space="preserve">
+    <value>Same as all · {0}</value>
+  </data>
+  <data name="FanText.CustomCurve" xml:space="preserve">
+    <value>Custom curve</value>
+  </data>
+  <data name="FanText.FixedSpeed" xml:space="preserve">
+    <value>Fixed speed, {0} %</value>
+  </data>
+  <data name="FanText.DropTitle" xml:space="preserve">
+    <value>Drop {0}'s curve?</value>
+  </data>
+  <data name="FanText.DropText" xml:space="preserve">
+    <value>Its points are lost: there is no undo.</value>
+  </data>
+  <data name="FanText.Drop" xml:space="preserve">
+    <value>Drop</value>
+  </data>
+  <data name="FanText.Keep" xml:space="preserve">
+    <value>Keep</value>
+  </data>
+  <data name="FanText.FanSpeed" xml:space="preserve">
+    <value>{0}'s speed</value>
+  </data>
+  <data name="FanText.FollowsCpu" xml:space="preserve">
+    <value>follows the CPU {0} · speed {1} %</value>
+  </data>
+  <data name="FanText.FollowsGpu" xml:space="preserve">
+    <value>follows the GPU {0} · speed {1} %</value>
+  </data>
+  <data name="FanText.FollowsBoard" xml:space="preserve">
+    <value>follows the board {0} · speed {1} %</value>
+  </data>
+  <data name="FanText.AutoHeld" xml:space="preserve">
+    <value>Auto · speed {0} %</value>
+  </data>
+  <data name="FanText.BoardRuns" xml:space="preserve">
+    <value>The board runs it</value>
+  </data>
+  <data name="FanText.BoardUntilCalibrated" xml:space="preserve">
+    <value>The board runs it until it is calibrated</value>
+  </data>
+  <data name="FanText.ProgramRuns" xml:space="preserve">
+    <value>{0} runs it</value>
+  </data>
+  <data name="FanText.FullUntilBack" xml:space="preserve">
+    <value>At full speed until the board has it back</value>
+  </data>
+  <data name="FanText.StalledLine" xml:space="preserve">
+    <value>Stalled · running at full until it spins again</value>
+  </data>
+  <data name="FanText.Stalled" xml:space="preserve">
+    <value>{0} reads 0 RPM, so thermi runs it at full until it spins again. Check its cable, then calibrate.</value>
+  </data>
+  <data name="FanText.TakenLine" xml:space="preserve">
+    <value>Another program set it, so thermi gave it back</value>
+  </data>
+  <data name="FanText.LostLine" xml:space="preserve">
+    <value>Back with the board · its temperature reads nothing</value>
+  </data>
+  <data name="FanText.GoneLine" xml:space="preserve">
+    <value>The board no longer shows it · restart the PC to give it back</value>
+  </data>
+  <data name="FanText.New" xml:space="preserve">
+    <value>New</value>
+  </data>
+  <data name="FanText.Pump" xml:space="preserve">
+    <value>Pump</value>
+  </data>
+  <data name="FanText.PumpHint" xml:space="preserve">
+    <value>Mark it if it pumps water: then it never runs under 50 %.</value>
+  </data>
+  <data name="FanText.PumpMarked" xml:space="preserve">
+    <value>Never under 50 %. Only a calibration unmarks it.</value>
+  </data>
+  <data name="FanText.Open" xml:space="preserve">
+    <value>{0}, its curve and options</value>
+  </data>
+  <data name="FanText.DragHint" xml:space="preserve">
+    <value>Drag a point to give this fan its own curve.</value>
+  </data>
+  <data name="FanText.DragLeavesAll" xml:space="preserve">
+    <value>It then stops following All fans.</value>
+  </data>
+  <data name="FanText.Faded" xml:space="preserve">
+    <value>Faded: Balanced's curve.</value>
+  </data>
+  <data name="FanText.AutoSays" xml:space="preserve">
+    <value>On Auto, the board runs it with its own curve.</value>
+  </data>
+  <data name="FanText.GiveFanBack" xml:space="preserve">
+    <value>Give back to the board</value>
+  </data>
+  <data name="FanText.Advanced" xml:space="preserve">
+    <value>Advanced</value>
+  </data>
+  <data name="FanText.Fixed" xml:space="preserve">
+    <value>Fixed speed</value>
+  </data>
+  <data name="FanText.FixedHint" xml:space="preserve">
+    <value>The same speed at any temperature, never under its lowest, {0} %.</value>
+  </data>
+  <data name="FanText.Points" xml:space="preserve">
+    <value>Points</value>
+  </data>
+  <data name="FanText.PointsHint" xml:space="preserve">
+    <value>Up to 8. Each is at least the lowest speed and the point before it; near the limit, the safe limit may raise it.</value>
+  </data>
+  <data name="FanText.PointTemperature" xml:space="preserve">
+    <value>Point {0}, temperature</value>
+  </data>
+  <data name="FanText.PointSpeed" xml:space="preserve">
+    <value>Point {0}, speed</value>
+  </data>
+  <data name="FanText.RemovePoint" xml:space="preserve">
+    <value>Remove point {0}</value>
+  </data>
+  <data name="FanText.AddPoint" xml:space="preserve">
+    <value>Add point</value>
+  </data>
+  <data name="FanText.Curve" xml:space="preserve">
+    <value>{0}'s curve</value>
+  </data>
+  <data name="FanText.Lowest" xml:space="preserve">
+    <value>lowest {0} %</value>
+  </data>
+  <data name="FanText.SafeLimit" xml:space="preserve">
+    <value>safe limit</value>
+  </data>
+  <data name="FanText.Calibration" xml:space="preserve">
+    <value>Calibration</value>
+  </data>
+  <data name="FanText.CalibrationHint" xml:space="preserve">
+    <value>Its lowest speed is {0} %.</value>
+  </data>
+  <data name="FanText.Board" xml:space="preserve">
+    <value>Board</value>
+  </data>
+  <data name="FanText.BlockedServiceStopped" xml:space="preserve">
+    <value>The sensor service is not running, so thermi cannot set the fans.</value>
+  </data>
+  <data name="FanText.BlockedPerUser" xml:space="preserve">
+    <value>thermi is installed for you alone, and only an install for everyone sets fans.</value>
+  </data>
+  <data name="FanText.BlockedDriver" xml:space="preserve">
+    <value>thermi's driver is missing, and the board's fans need it.</value>
+  </data>
+  <data name="FanText.BlockedLaptop" xml:space="preserve">
+    <value>A laptop's fans are its own: thermi never sets them.</value>
+  </data>
+  <data name="FanText.BlockedMac" xml:space="preserve">
+    <value>thermi does not set a Mac's fans.</value>
+  </data>
+  <data name="FanText.BlockedNoFan" xml:space="preserve">
+    <value>No fan of this PC is one thermi knows how to give back to the board, so it sets none.</value>
+  </data>
+  <data name="FanText.CalibratingFan" xml:space="preserve">
+    <value>Calibrating {0} · {1} of {2}</value>
+  </data>
+  <data name="FanText.CalibratingText" xml:space="preserve">
+    <value>Your fans will get loud and quiet for about 40 s, and go to full if the CPU warms 5 °C.</value>
+  </data>
+  <data name="FanText.Temperature" xml:space="preserve">
+    <value>Temperature it follows</value>
+  </data>
+  <data name="FanText.TemperatureHint" xml:space="preserve">
+    <value>Its curve follows this. The safe limit always watches the CPU and the GPU.</value>
+  </data>
+  <data name="FanText.Rpm" xml:space="preserve">
+    <value>RPM</value>
   </data>
 </root>

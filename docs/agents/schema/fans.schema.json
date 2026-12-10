@@ -17,6 +17,12 @@
           "name": {
             "type": "string"
           },
+          "fan": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "speed": {
             "type": [
               "number",
@@ -79,6 +85,9 @@
                 }
               }
             }
+          },
+          "own": {
+            "type": "boolean"
           },
           "curve": {
             "type": [

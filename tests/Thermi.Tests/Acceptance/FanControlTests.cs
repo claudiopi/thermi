@@ -1,4 +1,5 @@
 using Thermi.Core.Fans;
+using Thermi.Core.Fans.Page;
 using Thermi.Core.Sensors;
 
 namespace Thermi.Tests.Acceptance;
@@ -96,7 +97,59 @@ public sealed partial class FanControlTests
             Assert.Equal(FanChoice.Auto, FanSetup.Of(entry, on: false, chip, TestBoard, full: true).Choice);
             Assert.Equal(FanChoice.Auto, FanSetup.Of(entry with { Choice = FanChoice.Auto }, on: true, chip, TestBoard, full: true).Choice);
         });
+
+        // The page draws each fan's curve as the rules hold it, never under its floor nor falling as it warms; the held fan
+        // follows the hottest of its temperatures, or the CPU's, which before any snapshot reads nothing against the limit
+        // of a CPU not known.
+        var page = Page(held.Fans, steps[^1], shown);
+        Assert.All(page.Fans, fan =>
+        {
+            var duties = (fan.Curve ?? fan.Shape).Select(point => point.Duty).ToList();
+            Assert.Equal(duties.Order(), duties);
+            Assert.InRange(duties.Min(), fan.Floor, 100);
+        });
+        var sources = held.Fans[0].Choice.Sources ?? [gigabyte ? RyzenCpu : IntelCpu];
+        var hottest = sources.MaxBy(id => Value(shown, id));
+        Assert.Equal(sources, page.Fans[0].Sources);
+        Assert.Equal((true, Value(shown, hottest!), PartOf(hottest!)), (page.Fans[0].Settable, page.Fans[0].Temperature, page.Fans[0].Follows));
+        Assert.All(
+            Page(held.Fans, steps[^1], null).Fans,
+            fan => Assert.Equal((PartLimits.Default - FanCurves.RampTo, null), (fan.Least[^1].Temperature, fan.Temperature)));
     }
+
+    // The part a curve's temperature is of, as the page names what the fan follows.
+    private static Part PartOf(string sensor) => sensor switch
+    {
+        GpuCore => Part.GpuCore,
+        IntelCpu or RyzenCpu => Part.Cpu,
+        _ => Part.Board,
+    };
+
+    // The settings window's Fans page for the fans held, each offered, as a service answers them at a second's decisions:
+    // fans.json marks a fan's stall as it stalls, and a known fan program is named while it runs.
+    private static FansPageView Page(IReadOnlyList<FanSetup> fans, IReadOnlyList<FanDecision> decisions, Snapshot? shown) =>
+        FansPage.Of(
+            new FanView(On: true)
+            {
+                Program = decisions.Any(decision => decision.State == FanState.FanProgram) ? "FanControl.exe" : null,
+                Fans =
+                [
+                    .. fans.Zip(decisions, (fan, decision) => FanViewFan.Of(
+                        fan.Control,
+                        fan.Control,
+                        new FanEntry(fan.Control)
+                        {
+                            Choice = fan.Choice,
+                            Calibration = fan.Calibration,
+                            Stalled = fan.Stalled || decision.State == FanState.Stalled,
+                        },
+                        new FanOffer(null),
+                        shown,
+                        decision.State)),
+                ],
+            },
+            null,
+            shown);
 
     // A fan as fans.json keeps it, calibrated on this board's chip, with fan control on.
     private static FanSetup Kept(Board board, string control, FanChoice choice, CalibratedFan? calibration) =>

@@ -82,6 +82,9 @@ public sealed record FanCalibrationStep(IReadOnlyList<FanDecision> Decisions)
     public FanCalibrationEnd? Ended { get; init; }
 }
 
+/// <summary>A calibration under way: the control it calibrates, or starts next, its place from 1, and how many were asked.</summary>
+public sealed record FanCalibrating(string Control, int At, int Of);
+
 /// <summary>
 /// "Calibrate fans" in each OS's service: every offered control, one at a time, by a <see cref="FanCalibration"/>. Meanwhile
 /// no fan held when a control started falls under the duty it held then, so the others carry the cooling while it is low.
@@ -90,12 +93,19 @@ public sealed class FanCalibrations
 {
     private readonly Queue<string> _waiting = new();
     private Dictionary<string, double> _notUnder = new(StringComparer.Ordinal);
+    private int _asked;
 
     /// <summary>The control calibrating now and its run, or null.</summary>
     public (string Control, FanCalibration Run)? Current { get; private set; }
 
     /// <summary>Whether no control calibrates or waits to.</summary>
     public bool Idle => Current is null && _waiting.Count == 0;
+
+    /// <summary>The control calibrating, or the next to, and where it stands among those asked; null while idle.</summary>
+    public FanCalibrating? Progress =>
+        Current is { } now ? new FanCalibrating(now.Control, _asked - _waiting.Count, _asked)
+        : _waiting.TryPeek(out var next) ? new FanCalibrating(next, _asked - _waiting.Count + 1, _asked)
+        : null;
 
     /// <summary>Queues each control, only while <see cref="Idle"/>: false when a calibration already runs or waits.</summary>
     public bool Ask(IEnumerable<string> controls)
@@ -111,6 +121,7 @@ public sealed class FanCalibrations
             _waiting.Enqueue(control);
         }
 
+        _asked = _waiting.Count;
         return true;
     }
 

@@ -232,10 +232,13 @@ public sealed partial class FanControlTests
         }
     }
 
-    // A calibration's header runs at 50 % after its 5 s at 100 %; the PC goes to sleep, and wakes.
+    // Fan control turned off, a calibration turns it on again, as the page's one prompt does; its header runs at 50 % after
+    // its 5 s at 100 %; the PC goes to sleep, and wakes.
     private static void SleptCalibrating(Pc pc)
     {
+        Assert.Equal(0, FanVerbs.Run(FanVerbs.Off, pc.Elevated));
         Assert.Equal(0, FanVerbs.Run(FanVerbs.Calibrate, pc.Elevated));
+        Assert.Equal<object?>(1, pc.Values[FanSwitch.On]);
         pc.Seconds(7);
         Assert.Equal(50, pc.Duty(0));
         pc.Service.Suspended();

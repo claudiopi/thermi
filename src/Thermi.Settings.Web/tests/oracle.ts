@@ -76,6 +76,8 @@ function startOf(state: FakeState): OracleStart {
     service: state.service,
     texts: languageOf(state.texts),
     problem: state.problem,
+    // Only where a test gives fans, so every other start keeps its id.
+    ...(state.fans === undefined ? {} : { fans: state.fans }),
   };
 }
 

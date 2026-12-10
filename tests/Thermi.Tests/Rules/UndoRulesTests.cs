@@ -105,7 +105,7 @@ public sealed class UndoRulesTests
     }
 
     // A property no field of ConfigFields tracks makes no undo step: the window could change it and never take it back. That
-    // the tips showed is none of the person's choices, so no undo takes it back.
+    // the tips showed, or the Fans tab opened, is none of the person's choices, so no undo takes it back.
     [Fact]
     public void EverySettingCanBeUndone()
     {
@@ -139,7 +139,7 @@ public sealed class UndoRulesTests
         AssertNone(
             Untracked(new ThermiConfig { Overlays = [overlay] }, everything with { History = HistoryMode.Off, AgentsEnd = true },
                 config => config,
-                ["Version", "Overlays", "TipsSeen"])
+                ["Version", "Overlays", "TipsSeen", "FansSeen"])
             .Concat(Untracked(
                 overlay,
                 everything.Overlays[0] with { Position = everything.Overlays[1].Position },

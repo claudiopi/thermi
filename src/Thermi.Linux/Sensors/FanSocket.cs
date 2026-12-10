@@ -22,7 +22,7 @@ internal sealed class FanSocket(string path = FanDoor.SocketPath)
         try
         {
             await socket.ConnectAsync(new UnixDomainSocketEndPoint(path), asking.Token);
-            if (!SocketFeed.ServesAsService(PeerCredentials.UserOf(socket)))
+            if (!SocketFeed.IsService(PeerCredentials.UserOf(socket)))
             {
                 return null;
             }

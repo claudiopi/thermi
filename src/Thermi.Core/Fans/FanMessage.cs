@@ -20,6 +20,12 @@ public enum FanMessageKind
 
     /// <summary>A Gigabyte board's "Give control back to the board": tries again to give its controller and every header back.</summary>
     GiveBack,
+
+    /// <summary>The choice of every fan with none of its own, "All fans" on the page: Auto or a preset.</summary>
+    All,
+
+    /// <summary>A fan back to the choice of all, its own dropped.</summary>
+    Same,
 }
 
 /// <summary>Why a fans' message changes nothing.</summary>
@@ -54,7 +60,10 @@ public sealed record FanMessage(FanMessageKind Kind)
 
     private const int MaxControlLength = 256;
 
-    /// <summary>The fan's control, by its sensor's id, for <see cref="FanMessageKind.Set"/> and <see cref="FanMessageKind.Pump"/>.</summary>
+    /// <summary>
+    /// The fan's control, by its sensor's id, for <see cref="FanMessageKind.Set"/>, <see cref="FanMessageKind.Same"/>
+    /// and <see cref="FanMessageKind.Pump"/>.
+    /// </summary>
     public string? Control { get; init; }
 
     public FanChoice? Choice { get; init; }
@@ -97,6 +106,8 @@ public sealed record FanMessage(FanMessageKind Kind)
         FanMessageKind.Pump => Named,
         FanMessageKind.Full => Minutes is null or (>= 1 and <= MostMinutes),
         FanMessageKind.GiveBack => true,
+        FanMessageKind.All => Choice is { Mode: FanMode.Auto or FanMode.Quiet or FanMode.Balanced or FanMode.Max },
+        FanMessageKind.Same => Named,
         _ => false,
     };
 

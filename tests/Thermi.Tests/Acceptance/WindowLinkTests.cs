@@ -55,6 +55,7 @@ public sealed class WindowLinkTests : IDisposable
         end.Selected(new Select(2, null, SelectHow.Click));
         end.Gestured(moved);
         end.OpenSize(1);
+        end.OpenFans(0, Metrics.CpuFan.Id);
 
         (WindowMessage, bool)[] told =
         [
@@ -64,6 +65,7 @@ public sealed class WindowLinkTests : IDisposable
             (new Select(2, null, SelectHow.Click), true),
             (moved, false),
             (new Select(2, null, SelectHow.Size), true),
+            (new Select(1, Metrics.CpuFan.Id, SelectHow.Fans), true),
         ];
         Assert.Equal(told, channel.Sent);
         Assert.Single(channel.Opened);

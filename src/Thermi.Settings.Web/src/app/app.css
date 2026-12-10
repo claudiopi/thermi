@@ -180,8 +180,14 @@ body:has([data-modal]) .t-title.t-lights::after {
   display: inline-block;
 }
 
+/* Three tabs' icons and the narrow list's button still fit beside the tools at 600 px: the row closes up. */
 .t-compact .t-tab {
-  padding: 0 8px;
+  padding: 0 6px;
+}
+
+.t-compact .t-tabs,
+.t-narrow .t-compact .t-app {
+  margin-inline-start: 0;
 }
 
 .t-tab {
@@ -209,6 +215,33 @@ body:has([data-modal]) .t-title.t-lights::after {
 
 .t-tab-name {
   display: inline-grid;
+}
+
+/* A tab's "New", until it is first opened: a small badge in the accent, beside its name. */
+.t-tab-new {
+  margin-inline-start: 6px;
+  padding: 0 5px;
+  border-radius: 8px;
+  background: var(--colorBrandBackground);
+  color: var(--colorNeutralForegroundOnBrand);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 16px;
+  vertical-align: 1px;
+}
+
+/* With the tabs' icons alone, "New" is a dot on its icon, still read. */
+.t-compact .t-tab-new {
+  position: absolute;
+  top: 6px;
+  inset-inline-end: 4px;
+  width: 6px;
+  height: 6px;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 50%;
+  font-size: 0;
 }
 
 .t-tab-name::after {

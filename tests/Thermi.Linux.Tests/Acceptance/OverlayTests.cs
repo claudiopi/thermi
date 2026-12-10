@@ -262,7 +262,7 @@ public sealed partial class OverlayTests
         var notices = await NoticeWatch.StartAsync(desktop, cancel);
         var config = ThermiConfig.New with { Overlays = [Scene.Overlay with { Position = Scene.OnWindow }] };
         await desktop.WriteSettingsAsync(config, cancel);
-        await SensorFeed.ServeSteadyAsync(desktop.Session, SensorFeed.Desktop, cancel);
+        var feed = await SensorFeed.ServeSteadyAsync(desktop.Session, SensorFeed.Desktop, cancel);
         var before = await desktop.ScreenshotAsync(cancel);
         var running = await units.StartShownAsync(cancel);
         // Each shot of the overlay waits for thermi's next second after it showed, so it shows the screen settled.
@@ -270,7 +270,7 @@ public sealed partial class OverlayTests
         var shownFirst = await desktop.ScreenshotAsync(cancel);
         var pill = config.Overlays[0].Items[0].Id;
         // The overlay shows the feed's readings, so its menu offers Copy as image, as Windows' does on a painted overlay.
-        var rows = Menus.OfOverlay(config, 0, new MenuState(false, false, ServiceState.Running, null, []), pill);
+        var rows = Menus.OfOverlay(config, 0, MenuStates.Reading(feed.Snapshot), pill);
 
         Assert.Equal((shows, rows.Count), await OpenMenuAsync(desktop, cancel));
         // Open, the menu takes the keys, and Esc closes it, as a click outside it does.
