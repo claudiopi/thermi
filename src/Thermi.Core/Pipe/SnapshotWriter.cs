@@ -78,7 +78,8 @@ public sealed class SnapshotWriter
         for (var at = 0; at < now.Sensors.Count; at++)
         {
             var (was, @is) = (before.Sensors[at], now.Sensors[at]);
-            if (was.Id != @is.Id || was.Name != @is.Name || was.Type != @is.Type || was.Hardware != @is.Hardware || was.HardwareType != @is.HardwareType)
+            if (was.Id != @is.Id || was.Name != @is.Name || was.Type != @is.Type || was.Hardware != @is.Hardware || was.HardwareType != @is.HardwareType
+                || was.Board != @is.Board)
             {
                 return false;
             }

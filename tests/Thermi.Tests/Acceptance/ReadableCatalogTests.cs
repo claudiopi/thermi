@@ -37,7 +37,8 @@ public sealed class ReadableCatalogTests
             new RawSensor(Nuvoton, "SuperIO", "Nuvoton NCT6798D", "Temperature", "Temperature #1", 41),
             gpu with { Id = "/gpu-nvidia/0/voltage/0", Type = "Voltage", Value = 0.9 },
         ]);
-        var devices = SensorCatalog.Build(withNuvoton);
+        // Read back as the pipe carries it, the board's model with it.
+        var devices = SensorCatalog.Build(SnapshotJson.Read(SnapshotJson.Write(withNuvoton))!);
         var rows = devices.SelectMany(device => device.Sensors).ToList();
         var spanish = Texts.Of("es");
 

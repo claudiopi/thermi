@@ -3,7 +3,7 @@ using Thermi.Core.Translations;
 
 namespace Thermi.Core.Sensors;
 
-/// <summary>What an input of a board's Super I/O chip likely reads, where the chip's usual wiring says it.</summary>
+/// <summary>What an input of a board's Super I/O chip likely reads, where the chip's usual wiring or its board's measured one says it.</summary>
 [Translated]
 public enum LikelyName
 {
@@ -56,9 +56,9 @@ public static class SensorNames
     // Boards whose inputs the library only numbers, as it knows only an earlier model of the same name, by what was measured
     // on each. On a B650 GAMING X AX V2, fans on CPU_FAN and CPU_OPT alone read on its first and fifth fan inputs; the
     // library wires the first model's fifth to a system fan, its sixth to CPU_OPT.
-    private static readonly Dictionary<(string Board, int Input), LikelyName> BoardFans = new()
+    private static readonly Dictionary<(string Board, string Chip, int Input), LikelyName> BoardFans = new()
     {
-        [("Gigabyte B650 GAMING X AX V2", 5)] = LikelyName.CpuOptionalFan,
+        [("Gigabyte B650 GAMING X AX V2", "IT8689E", 5)] = LikelyName.CpuOptionalFan,
     };
 
     private static readonly string[] Numbered = ["Temperature #", "Fan #"];
@@ -77,7 +77,7 @@ public static class SensorNames
             : new SensorName(DutyOf(sensor, sensor.Name, texts ?? Texts.English), NameFrom.Library, sensor.Name, chip, input);
     }
 
-    /// <summary>The probable name of a board's input, or null where the chip's usual wiring does not say it.</summary>
+    /// <summary>The probable name of a board's input, or null where neither the chip's usual wiring nor its board's says it.</summary>
     public static LikelyName? LikelyOf(RawSensor sensor) => InputOf(sensor) is { } input ? Likely(sensor, input) : null;
 
     /// <summary>
@@ -152,7 +152,7 @@ public static class SensorNames
         }
 
         var kind = read == SensorKind.Control ? SensorKind.Fan : read;
-        return kind == SensorKind.Fan && sensor.Board is { } board && BoardFans.TryGetValue((board, input), out var fan) ? fan
+        return kind == SensorKind.Fan && sensor.Board is { } board && BoardFans.TryGetValue((board, sensor.Hardware.Split(' ')[^1], input), out var fan) ? fan
             : Array.Exists(GigabyteChips, chip => sensor.Hardware.EndsWith(chip, StringComparison.Ordinal))
                 && GigabyteWiring.TryGetValue((kind, input), out var name) ? name
             : null;
