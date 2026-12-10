@@ -107,7 +107,7 @@ const shows: { name: string; fans: FansScene; then: (main: Locator, page: Page) 
       await first.fill(String(next + 10));
       await first.press('Enter');
       await expect(first).toHaveAttribute('aria-valuenow', String(next - 1));
-      expect((await fakeOf(page)).fansSet).toBe(2);
+      expect((await fakeOf(page)).fansSet).toBe(3);
 
       // A change C# refuses, as a speed past 100 % would be, says so still once the fans are read again, which C#
       // answers unrefused.
@@ -147,11 +147,16 @@ const shows: { name: string; fans: FansScene; then: (main: Locator, page: Page) 
         await page.getByRole('option', { name: text('FanText.Quiet') }).click();
       };
       await pick();
-      const ask = page.getByRole('dialog', { name: text('FanText.AskTitle', 'GPU Fan') });
+      const ask = page.getByRole('alertdialog', { name: text('FanText.AskTitle', 'GPU Fan') });
       await expect(ask).toContainText(text('FanText.AskFactory'));
       await ask.getByRole('button', { name: text('FanText.Keep') }).click();
       await expect(ask).toHaveCount(0);
       expect((await fakeOf(page)).fansSet).toBe(0);
+
+      await main.getByRole('radio', { name: text('FanText.Balanced') }).click();
+      await ask.getByRole('button', { name: text('FanText.Keep') }).click();
+      await expect(main.getByText(text('FanText.AskLine'))).toBeVisible();
+      expect((await fakeOf(page)).fansSet).toBe(1);
 
       await pick();
       await ask.getByRole('button', { name: text('FanText.AskYes') }).click();

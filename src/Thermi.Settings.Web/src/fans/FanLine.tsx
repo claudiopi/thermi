@@ -1,10 +1,11 @@
-import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import type { CurvePoint, FanChoice, FanMode, FanRow, FansPageView } from '../bridge/bridge.g';
 import { Button, Dialog, Dropdown, Icon } from '../kit';
 import { useText } from '../texts/Texts';
 import { FanAdvanced } from './FanAdvanced';
 import { FanCurve } from './FanCurve';
 import { choicesOf, saysOf } from './fanWords';
+import { asks, holds, useFanAsk } from './useFanAsk';
 
 export interface FanLineProps {
   row: FanRow;
@@ -58,34 +59,6 @@ function FanOpen({ id, row, view, onChoice, onPump, onCalibrate }: FanLineProps 
   );
 }
 
-/** A choice that would hold a card ADLX tunes for the first time asks the person first, as C# holds none without a yes. */
-function useAsk({ row, view, onChoice, onAgree }: FanLineProps): [(choice: FanChoice | null) => void, ReactNode] {
-  const t = useText();
-  const [asking, setAsking] = useState<FanChoice | null | undefined>(undefined);
-  const asked = (choice: FanChoice | null): void => {
-    const holds = choice === null ? view.all !== 'auto' : choice.mode !== 'auto';
-    if (row.ask !== undefined && row.ask !== null && holds) setAsking(choice);
-    else onChoice(choice);
-  };
-  const dialog = (
-    <Dialog
-      open={asking !== undefined}
-      title={t('FanText.AskTitle', row.name)}
-      main={t('FanText.AskYes')}
-      onMain={() => {
-        onAgree?.();
-        onChoice(asking ?? null);
-        setAsking(undefined);
-      }}
-      cancel={t('FanText.Keep')}
-      onCancel={() => setAsking(undefined)}
-    >
-      {t(row.ask === 'factory' ? 'FanText.AskFactory' : 'FanText.AskCustom')}
-    </Dialog>
-  );
-  return [asked, dialog];
-}
-
 /** A fan's row: its name and what it does, its speed, its drop-down, and the arrow that opens its curve and options. */
 export function FanLine(props: FanLineProps) {
   const { row, view, opened = false } = props;
@@ -98,7 +71,9 @@ export function FanLine(props: FanLineProps) {
     if (opened) line.current?.scrollIntoView({ block: 'nearest' });
   }, [opened]);
   const [dropping, setDropping] = useState<FanChoice | null | undefined>(undefined);
-  const [onChoice, asking] = useAsk(props);
+  const [ask, asking] = useFanAsk(() => props.onAgree?.());
+  const onChoice = (choice: FanChoice | null): void =>
+    ask(asks(row) && holds(choice, view.all) ? [row] : [], () => props.onChoice(choice), () => undefined);
   const says = saysOf(row, view);
   const ownShape = row.own && (row.mode === 'curve' || row.mode === 'fixed');
   const chosen = (value: string): void => {

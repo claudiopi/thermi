@@ -27,7 +27,7 @@ public sealed partial class FanControlTests
     // AMD card's cooler, through Overdrive 5, is offered only once a calibration saw its fan follow, and a death hands it
     // back through it, even where the give-back child's ADLX has not answered yet, or now tunes the card; held, a restart
     // that cannot read fans.json gives it back with every other; and one whose fan never follows goes back after its calibration,
-    // refused, its reason a driver's update where the driver's ADLX is too old to set it.
+    // refused, its reason a driver's update where the driver's ADLX is too old to set it, which waits for that calibration.
     [Theory]
     [InlineData("silent")]
     [InlineData("replaced")]
@@ -168,6 +168,7 @@ public sealed partial class FanControlTests
         }
 
         gpus.Deaf = row == "amd no fan";
+        gpus.Adlx?.News.State(AdlxSaying.TooOld, "1.3");
         var calibration = CalibrationOf(pc, gpus);
         Assert.NotNull(calibration);
         if (gpus.Deaf)
@@ -176,9 +177,6 @@ public sealed partial class FanControlTests
             Cooler(pc, 60);
             Steps(pc, gpus, 3);
             gpus.Card.Until(() => !gpus.Card.Manual && gpus.Card.Sets == gpus.Sent);
-            Assert.Equal(FanRefusal.IgnoresItsDuty, Viewed(pc).Refusal);
-            gpus.Adlx!.News.State(AdlxSaying.TooOld, "1.3");
-            Steps(pc, gpus, 1);
             Assert.Equal(FanRefusal.AdlxTooOld, Viewed(pc).Refusal);
             return;
         }

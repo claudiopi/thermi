@@ -105,6 +105,9 @@ public enum FanText
     /// <summary>The question's action that lets thermi set it.</summary>
     AskYes,
 
+    /// <summary>A fan's line while its choice waits for that yes, kept, as a card that follows All fans does.</summary>
+    AskLine,
+
     /// <summary>The drop-down's name for a screen reader; {0} names the fan.</summary>
     FanSpeed,
 

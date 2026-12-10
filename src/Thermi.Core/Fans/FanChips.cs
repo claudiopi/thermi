@@ -35,7 +35,8 @@ public enum FanRefusal
 
     /// <summary>
     /// As <see cref="IgnoresItsDuty"/>, on a PC whose AMD driver's ADLX is older than 1.4, which would set the card: "Update
-    /// AMD's driver" (docs/adr/0047-amd-gpus-fans-are-set-through-adlx.md).
+    /// AMD's driver", which <c>thermi-cli fans</c> says, as the page lists no fan thermi refuses
+    /// (docs/adr/0047-amd-gpus-fans-are-set-through-adlx.md).
     /// </summary>
     AdlxTooOld,
 }

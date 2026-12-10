@@ -40,6 +40,7 @@ export function saysOf(row: FanRow, view: FansPageView): Said | null {
   if (row.state === 'taken') return ['FanText.TakenLine'];
   if (row.state === 'temperature-lost' || row.state === 'cpu-temperature-lost') return ['FanText.LostLine'];
   if (!view.on) return ['FanText.BoardRuns'];
+  if (row.ask !== undefined && row.ask !== null && (row.own ? row.mode : view.all) !== 'auto') return ['FanText.AskLine'];
   if (!row.settable) return ['FanText.BoardUntilCalibrated'];
   // A held fan's temperature reads, or it would be given back: what its curve follows is C#'s.
   if (row.state === 'held' && row.mode !== 'auto') return [followsText[row.follows ?? 'cpu'], temperature, duty];

@@ -3591,6 +3591,9 @@
   <data name="FanText.AskYes" xml:space="preserve">
     <value>Let thermi set it</value>
   </data>
+  <data name="FanText.AskLine" xml:space="preserve">
+    <value>AMD Software sets it until you let thermi.</value>
+  </data>
   <data name="FanText.FanSpeed" xml:space="preserve">
     <value>{0}'s speed</value>
   </data>

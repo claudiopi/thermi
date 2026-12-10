@@ -83,8 +83,9 @@ internal sealed partial class FanControl
                 : checkedOn.Fan is not null && Volatile.Read(ref _shown) is { } shown && !checkedOn.Outdated(shown, checkedOn.Board),
         });
 
-        // An AMD card whose fan ignores Overdrive 5 is one ADLX would set, but for a driver older than ADLX 1.4.
+        // An AMD card a calibration saw ignore Overdrive 5 is one ADLX would set, but for a driver older than ADLX 1.4.
         return offer.Refusal == FanRefusal.IgnoresItsDuty && cooler.Kind == AdlxCoolers.Kind && parts.Coolers?.AdlxTooOld == true
+            && _file.Find(cooler.Control)?.Calibration is { Fan: null }
             ? new FanOffer(FanRefusal.AdlxTooOld)
             : offer;
     }

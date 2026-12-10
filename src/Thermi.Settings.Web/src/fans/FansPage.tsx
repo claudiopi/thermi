@@ -1,12 +1,44 @@
 import { useEffect, useRef, useState } from 'react';
-import type { FanChoice, FanSwitchAsk, FansBlocked, FansPageView } from '../bridge/bridge.g';
+import type { FanChoice, FanRow, FanSwitchAsk, FansBlocked, FansPageView } from '../bridge/bridge.g';
 import { bridge } from '../bridge/useWindow';
 import { Button, Card, CardRow, CardStack, InfoBar, Progress, Segmented, Switch } from '../kit';
 import { useText, type TextKey } from '../texts/Texts';
 import { FanLine } from './FanLine';
+import { asks, useFanAsk } from './useFanAsk';
 import { presets, presetText } from './fanWords';
 import { PageLoading } from '../app/PageLoading';
 import './fans.css';
+
+interface AllFansProps {
+  view: FansPageView;
+  disabled: boolean;
+  onChoose: (choice: FanChoice) => void;
+  onAgree: (card: FanRow) => void;
+}
+
+/** All fans, which asks for each card ADLX tunes that follows it; kept, All goes to every other fan and those cards wait. */
+function AllFans({ view, disabled, onChoose, onAgree }: AllFansProps) {
+  const t = useText();
+  const [ask, asking] = useFanAsk(onAgree);
+  const chosen = (mode: string): void => {
+    const go = (): void => onChoose({ mode: mode as FanChoice['mode'] });
+    ask(mode === 'auto' ? [] : view.fans.filter((row) => asks(row) && !row.own), go, go);
+  };
+  return (
+    <Card>
+      <CardRow label={t('FanText.All')} description={t('FanText.AllHint')}>
+        <Segmented
+          label={t('FanText.All')}
+          choices={presets.map((mode) => ({ value: mode, text: t(presetText[mode] ?? 'FanText.Auto') }))}
+          value={view.all}
+          disabled={disabled}
+          onChange={chosen}
+        />
+      </CardRow>
+      {asking}
+    </Card>
+  );
+}
 
 const blockedText: Record<FansBlocked, TextKey> = {
   'service-stopped': 'FanText.BlockedServiceStopped',
@@ -221,17 +253,12 @@ export function FansPage({ version, open = null }: FansPageProps) {
           </Card>
           <Notice view={view} said={said} busy={busy} onCalibrate={() => void ask('calibrate')} />
           {view.on && program === null && !view.giveBack && (
-            <Card>
-              <CardRow label={t('FanText.All')} description={t('FanText.AllHint')}>
-                <Segmented
-                  label={t('FanText.All')}
-                  choices={presets.map((mode) => ({ value: mode, text: t(presetText[mode] ?? 'FanText.Auto') }))}
-                  value={view.all}
-                  disabled={view.uncalibrated || calibrating}
-                  onChange={(mode) => choose(null, { mode: mode as FanChoice['mode'] })}
-                />
-              </CardRow>
-            </Card>
+            <AllFans
+              view={view}
+              disabled={view.uncalibrated || calibrating}
+              onChoose={(choice) => choose(null, choice)}
+              onAgree={(card) => answered(bridge()?.agreeFan(card.id))}
+            />
           )}
           <h3 className="fans-group">{t('FanText.Board')}</h3>
           <Card>
