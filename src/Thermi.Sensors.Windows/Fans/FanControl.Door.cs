@@ -23,7 +23,7 @@ internal sealed partial class FanControl
 
         lock (_gate)
         {
-            _wantBoard = true;
+            _asked = true;
             Take(message);
             return View();
         }
