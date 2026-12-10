@@ -2,7 +2,7 @@
 
 **Status**: approved
 
-**Budget**: 63 .NET and 10 page cases
+**Budget**: 64 .NET and 10 page cases
 
 thermi shows every fan's speed, but the board and the GPUs decide it. This spec lets the person give each fan, the board's and the GPUs', a preset or a curve from any temperature thermi reads, from a page of the settings window, once an administrator has turned on one switch, "thermi controls the fans". The sensor service sets the fans, keeps them inside limits nobody can loosen, and gives them back to the board or the card on every way out, as `docs/adr/0044-fans-are-set-by-the-sensor-service-within-limits-it-keeps.md` decides. It sets what FanControl sets, on Windows and Linux; agents read the fans, and may only run them faster.
 

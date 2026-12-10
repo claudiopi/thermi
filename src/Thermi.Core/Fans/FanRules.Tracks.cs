@@ -68,6 +68,8 @@ public sealed partial class FanRules
 
         public long SetAt { get; set; }
 
+        public long? SeenAt { get; set; }
+
         public long? CheckingSince { get; set; }
 
         public FanState? Lost { get; set; }
