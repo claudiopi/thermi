@@ -1,7 +1,9 @@
+using System.Buffers;
 using System.ComponentModel;
 using System.Globalization;
 using Thermi.Core.Sensors;
 using Thermi.Core.Sensors.Children;
+using Thermi.Sensors.Windows.Fans;
 
 namespace Thermi.Sensors.Windows.Children;
 
@@ -14,7 +16,7 @@ namespace Thermi.Sensors.Windows.Children;
 /// <see cref="ChildRests"/> allows, while its last values age out. Each second a tick of the host's own counts the
 /// silences, ends a replaced child that has not exited, and every child a minute after the host's last read.
 /// </summary>
-internal sealed partial class ChildHost : IDisposable
+internal sealed partial class ChildHost : IGpuCoolers, IDisposable
 {
     private const int SaidPerMinute = 10;
 
@@ -113,6 +115,44 @@ internal sealed partial class ChildHost : IDisposable
         {
             _own = own;
             return _last is null ? [] : ChildLines.Take(_last, _command.Kind, own, _time.GetTimestamp(), _time);
+        }
+    }
+
+    /// <summary>
+    /// The coolers the child read offers (docs/adr/0044-fans-are-set-by-the-sensor-service-within-limits-it-keeps.md); none
+    /// while it has not stopped the library's NVIDIA loop, which would set NVAPI's coolers beside it.
+    /// </summary>
+    public IReadOnlyList<CoolerOffer> Coolers
+    {
+        get
+        {
+            var stopped = NvidiaLoopStopped;
+            lock (_lock)
+            {
+                return stopped && _read is not null && _last?.Coolers is { } coolers ? coolers : [];
+            }
+        }
+    }
+
+    public bool Holds(string control)
+    {
+        lock (_lock)
+        {
+            return _read is null || _last?.Holding?.Contains(control, StringComparer.Ordinal) == true;
+        }
+    }
+
+    /// <summary>
+    /// To the child read alone: one that replaces it gets the duties from its first line on, as the one it replaces gives
+    /// its coolers back once its pipes close.
+    /// </summary>
+    public void Send(IReadOnlyDictionary<string, double> duties)
+    {
+        var line = new ArrayBufferWriter<byte>();
+        CoolerLines.WriteLine(new CoolerLine(duties), line);
+        lock (_lock)
+        {
+            _read?.Process.Send(line.WrittenSpan);
         }
     }
 

@@ -87,6 +87,18 @@ internal sealed class GpuCoolers : IDisposable
         }
     }
 
+    /// <summary>The coolers held now, which the child's line tells the host, so it clears a mark only once one went back.</summary>
+    public IReadOnlyList<string> Holding
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return [.. _held];
+            }
+        }
+    }
+
     public void Dispose() => _ticks.Dispose();
 
     private void Heard(CoolerLine line)

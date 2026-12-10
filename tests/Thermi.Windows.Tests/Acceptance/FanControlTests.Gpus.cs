@@ -19,7 +19,8 @@ public sealed partial class FanControlTests
     private const string GpuFan = "/gpu-nvidia/0/fan/1";
 
     // A cooler held through the GPUs' child: a fixed 20 %, under the driver's 30 %, which the card refuses, runs at the
-    // minimum; 0 % hands it to the card's own mode, its mark cleared; then, held at 60 %, the host falls silent, and 5 s later
+    // minimum; 0 % hands it to the card's own mode, its mark cleared once the child's line says so; then, held at 60 %, the
+    // host falls silent, and 5 s later
     // the child hands it back to its card and ends, as NVIDIA's manual mode would otherwise outlive it.
     [Theory]
     [InlineData("silent")]
@@ -38,6 +39,8 @@ public sealed partial class FanControlTests
         Cooler(pc, 0);
         pc.Seconds(1);
         gpus.Card.Until(() => !gpus.Card.Manual);
+        Assert.NotNull(pc.Store.Read()!.Find(GpuControl)!.Held);
+        pc.Seconds(1);
         Assert.Null(pc.Store.Read()!.Find(GpuControl)!.Held);
 
         Cooler(pc, 60);
@@ -191,7 +194,12 @@ public sealed partial class FanControlTests
 
             public int Sent { get; private set; }
 
-            public void Line() => _line(this, new ChildLine([]) { NvidiaLoopStopped = true, Coolers = [_offer] });
+            public void Line() => _line(this, new ChildLine([])
+            {
+                NvidiaLoopStopped = true,
+                Coolers = [_offer],
+                Holding = _coolers.Holding is { Count: > 0 } held ? held : null,
+            });
 
             public void Send(ReadOnlySpan<byte> line)
             {

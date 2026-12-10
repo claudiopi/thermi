@@ -9,12 +9,14 @@ namespace Thermi.Sensors.Windows.Fans;
 /// board's fans, with no calibration and the driver's minimum as their floor, and each is marked in <c>fans.json</c> before
 /// its first duty; but the GPUs' child sets them, which is sent every held cooler's duty each second, and once more after
 /// one went back. Its way back is its card's own mode, which the child sets for a cooler a line leaves out, and for every
-/// one once the host is silent for 5 s.
+/// one once the host is silent for 5 s; its mark is cleared once the child's line no longer holds it.
 /// </summary>
 internal sealed partial class FanControl
 {
     // Held coolers, by control, with the duty each was last sent.
     private readonly Dictionary<string, double> _coolers = new(StringComparer.Ordinal);
+    // Coolers sent back to their card whose marks wait for the child to say so, with why each went back.
+    private readonly Dictionary<string, string> _unmarked = new(StringComparer.Ordinal);
     private IReadOnlyList<CoolerOffer> _coolerOffers = [];
 
     // Whether a cooler went back since the child was last told, which it learns from the next line.
@@ -45,22 +47,17 @@ internal sealed partial class FanControl
         else if (_coolers.ContainsKey(decision.Control) || MarkHeld(decision))
         {
             _coolers[decision.Control] = duty;
+            _unmarked.Remove(decision.Control);
         }
     }
 
-    // The mark goes only once the child was told, so a crash before then still finds the cooler marked.
     private void CoolerBack(string control, string why)
     {
-        if (!_coolers.Remove(control))
+        if (_coolers.Remove(control))
         {
-            return;
+            _unmarked[control] = why;
+            _coolerBack = true;
         }
-
-        _coolerBack = true;
-        SendCoolers();
-        _file = _file.GivenBack(control);
-        Save();
-        parts.Log.GaveCoolerBack(control, why);
     }
 
     private void GiveCoolersBack(string why)
@@ -70,22 +67,56 @@ internal sealed partial class FanControl
             CoolerBack(control, why);
         }
 
+        SendCoolers();
         Counted();
     }
 
     // Each second while a cooler is held, whatever else the step does: the child's dead-man switch counts on the lines.
     private void SendCoolers()
     {
-        if (parts.Coolers is not { } coolers || (_coolers.Count == 0 && !_coolerBack))
+        if (parts.Coolers is not { } coolers)
         {
             return;
         }
 
-        coolers.Send(new Dictionary<string, double>(_coolers, StringComparer.Ordinal));
-        _coolerBack = false;
+        if (_coolers.Count > 0 || _coolerBack)
+        {
+            coolers.Send(new Dictionary<string, double>(_coolers, StringComparer.Ordinal));
+            _coolerBack = false;
+        }
+
+        Unmark(coolers);
+    }
+
+    // A cooler's mark goes only once the child's line says it went back, so a child or a host that dies first leaves it marked.
+    private void Unmark(IGpuCoolers coolers)
+    {
+        foreach (var (control, why) in _unmarked.Where(each => !coolers.Holds(each.Key)).ToList())
+        {
+            _unmarked.Remove(control);
+            _file = _file.GivenBack(control);
+            Save();
+            parts.Log.GaveCoolerBack(control, why);
+        }
     }
 
     private FanViewFan ViewedCooler(CoolerOffer cooler) =>
         FanViewFan.Of(
             cooler.Control, cooler.Name, _file.Find(cooler.Control), CoolerOffer(cooler), _shown, _states.GetValueOrDefault(cooler.Control, FanState.Auto));
+}
+
+/// <summary>
+/// The GPUs' coolers as the host reaches them, through the GPUs' child: its <see cref="Children.ChildHost"/>, or in tests
+/// one over fake cards.
+/// </summary>
+internal interface IGpuCoolers
+{
+    /// <summary>The coolers the child now read says it can set; none while it has not stopped the library's NVIDIA loop.</summary>
+    IReadOnlyList<CoolerOffer> Coolers { get; }
+
+    /// <summary>Tells the child every held cooler's duty: one it holds that is not among them goes back to its card's own mode.</summary>
+    void Send(IReadOnlyDictionary<string, double> duties);
+
+    /// <summary>Whether the child may still hold a cooler: its last line says so, or no child is read to say otherwise.</summary>
+    bool Holds(string control);
 }

@@ -121,7 +121,8 @@ public sealed partial class FanControlTests
         board.Values[IntelFirstCore] = double.NaN;
         var curve = new FanChoice { Mode = FanMode.Curve, Points = [new(30, 10), new(90, 70)], Sources = [IntelBoardTemperature, IntelOtherBoardTemperature] };
         var cooler = new FanChoice { Mode = FanMode.Curve, Points = [new(40, 0), new(80, 60)], Sources = [GpuCore] };
-        return new Held([Kept(board, IntelControl, curve, calibration), new(GpuControl, cooler) { Minimum = GpuMinimum }])
+        var held = FanSetup.Of(new FanEntry(GpuControl) { Choice = cooler }, on: true, null, null, full: false, GpuMinimum);
+        return new Held([Kept(board, IntelControl, curve, calibration), held])
         {
             Cpu = [(1, 50), (10, 94)],
             Duties = [(4, 0, 35), (5, 0, 55), (10, 0, 74), (4, 1, null), (5, 1, GpuMinimum), (10, 1, 72)],

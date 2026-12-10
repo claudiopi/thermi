@@ -42,6 +42,7 @@ internal sealed class ChildReads : IChildSource
     private readonly DeviceUpdates _updates;
     private readonly TimeSpan _rest;
     private readonly bool _listens;
+    private GpuCoolers? _coolers;
     private List<SlowRead> _slow = [];
     private IReadOnlyList<ChildDevice>? _devices;
 
@@ -82,13 +83,19 @@ internal sealed class ChildReads : IChildSource
             Joined = _source.Joined,
             NvidiaLoopStopped = _source.NvidiaLoopStopped,
             Coolers = _source.Coolers is { Count: > 0 } coolers ? [.. coolers.Select(cooler => cooler.Offer)] : null,
+            Holding = _coolers?.Holding is { Count: > 0 } holding ? holding : null,
         };
     }
 
     /// <summary>The GPUs' child's coolers, which set what its host writes on its own pipe; none for the CPU's child.</summary>
-    public GpuCoolers? Coolers(TimeProvider time, Action<int> end) => _listens ? new GpuCoolers(time, () => _source.Coolers, end) : null;
+    public GpuCoolers? Coolers(TimeProvider time, Action<int> end) =>
+        _coolers = _listens ? new GpuCoolers(time, () => _source.Coolers, end) : null;
 
-    public void Dispose() => _source.Dispose();
+    public void Dispose()
+    {
+        _coolers?.Dispose();
+        _source.Dispose();
+    }
 
     // Named as the host names the device's sensors, so it tells a device it kept by its name.
     private void Said(string name, TimeSpan took, Exception? failed) =>

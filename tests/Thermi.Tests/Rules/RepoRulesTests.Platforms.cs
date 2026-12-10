@@ -29,6 +29,7 @@ public sealed partial class RepoRulesTests
         ["Thermi.Sensors.Windows/Fans/FanControl.Crash.cs"] = "FanControl's way back after a crash, beside it",
         ["Thermi.Sensors.Windows/Fans/FanControl.Door.cs"] = "FanControl's answers to the fans' pipe, beside it",
         ["Thermi.Sensors.Windows/Fans/FanControl.Hold.cs"] = "FanControl's holds and give-backs, beside it",
+        ["Thermi.Sensors.Windows/Fans/FanControl.Coolers.cs"] = "FanControl's GPU coolers, which the GPUs' child sets, and how it reaches them",
         ["Thermi.Sensors.Windows/Fans/Host/FanHost.cs"] = "the fans in the Windows service: FanControl over the host's library, its threads and its pipe",
         ["Thermi.Sensors.Windows/Fans/FanLog.cs"] = "the events of the Windows service's fans, which log nothing else",
         ["Thermi.Sensors.Windows/Fans/Board/GigabyteSaved.cs"] = "a Gigabyte board's way back, by reflection on the LibreHardwareMonitor the service pins",
@@ -132,8 +133,7 @@ public sealed partial class RepoRulesTests
         ["Thermi.MacOS/Overlay/OverlayHost.Updates.cs"] = "what holds an update's hand-over back on a Mac, read on AppKit's thread each second",
         ["Thermi.MacOS/Updates/AboutUpdates.cs"] =
             "About's updates on a Mac, through the app in place and launchd's agent, by files of its folder that call macOS",
-        ["Thermi.MacOS/Updates/OverlayUpdates.cs"] =
-            "the overlay's hand-over on a Mac, through the app in place and launchd's agent, by files that call macOS",
+        ["Thermi.MacOS/Updates/OverlayUpdates.cs"] = "the overlay's hand-over on a Mac, through the app in place and launchd's agent, by files that call macOS",
         ["Thermi.MacOS/Overlay/Pointer/EscapeKey.cs"] = "Esc while a press holds an overlay, which Carbon's hot keys hold on a Mac",
         ["Thermi.MacOS/Overlay/Pointer/SnapMarks.cs"] = "a drag's snap marks, each in a panel of AppKit's",
         ["Thermi.MacOS/Program.cs"] = "thermi's command line on a Mac, each command through a file of its project that calls macOS",
