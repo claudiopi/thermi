@@ -4,7 +4,7 @@ import { Button, Icon, Menu, steady, Tooltip } from '../kit';
 import { useText } from '../texts/Texts';
 import { AppName } from './AppName';
 import { CaptionButtons, useCaptionRow } from './Caption';
-import { overlaysPage, settingsKey } from './pages';
+import { overlaysPage, settingsKey, type PageTab } from './pages';
 import { PageTabs } from './PageTabs';
 import { useRowFits } from './rowFits';
 
@@ -17,6 +17,10 @@ export interface TitleRowProps {
   narrow: boolean;
   /** The page that shows, whose tab, or the gear for Settings, is marked. */
   page: string;
+  /** The tabs that show now. */
+  tabs: readonly PageTab[];
+  /** The tab that wears its "New" badge until it is first opened, or null. */
+  fresh: string | null;
   onPage: (key: string, into?: boolean) => void;
   listOpen: boolean;
   onShowList: () => void;
@@ -41,13 +45,13 @@ export interface TitleRowProps {
  * does on a Mac, whose title bar draws its buttons over the row's start.
  */
 function TitleRowDrawn(props: TitleRowProps) {
-  const { mark, caption, narrow, page, onPage, listOpen, onShowList, steps, onUndo, onRedo, restart, onRestart } = props;
+  const { mark, caption, narrow, tabs, fresh, page, onPage, listOpen, onShowList, steps, onUndo, onRedo, restart, onRestart } = props;
   const { canAddOverlay, onNewOverlay, onShortcuts, onExit, navRef } = props;
   const settings = page === settingsKey;
   const t = useText();
   const row = useCaptionRow(caption);
   const header = useRef<HTMLElement>(null);
-  const fits = useRowFits(header, [t, page, restart, narrow]);
+  const fits = useRowFits(header, [t, page, restart, narrow, tabs.length, fresh]);
   const kind = `t-title${caption !== null && !caption.buttons ? ' t-lights' : ''}${fits ? '' : ' t-compact'}`;
   return (
     <header ref={header} className={kind} {...row}>
@@ -59,7 +63,7 @@ function TitleRowDrawn(props: TitleRowProps) {
         </span>
       )}
       <AppName mark={mark} />
-      <PageTabs page={page} onPick={onPage} named={fits} />
+      <PageTabs tabs={tabs} page={page} onPick={onPage} named={fits} fresh={fresh} />
       <span className="t-grow" />
       <span className="t-tool">
         <Tooltip text={steps.undo === null ? t('UiText.Undo') : t('WindowText.UndoStep', steps.undo)}>

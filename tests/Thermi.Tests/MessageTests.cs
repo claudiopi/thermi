@@ -146,7 +146,7 @@ public sealed class MessageTests
             "left-over" => (select, [.. good, 0]),
             "length" => (select, [.. good[..6], 0xFF, 0xFF, 0xFF, 0x7F, .. good[10..]]),
             "floats" => (select, [2, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xFF, 0xFF, 0xFF, 0x7F]),
-            "enum" => (select, [.. good[..^1], 9]),
+            "enum" => (select, [.. good[..^1], (byte)Enum.GetValues<SelectHow>().Length]),
             "utf8" => (select, [2, 5, 0, 0, 0, 0, 1, 0, 0, 0, 0xFF]),
             "kind" => (select, [2, 9]),
             "too-long" => (select, [.. good, .. new byte[WindowMessages.MaxLength]]),

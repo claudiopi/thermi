@@ -159,7 +159,7 @@ public sealed partial class OverlayTests
 
         if (row == Menu.CopyAsImage)
         {
-            var state = new MenuState(false, false, ServiceState.Running, null, []);
+            var state = MenuStates.Reading(SensorFeed.Snapshots(SensorFeed.MacMini));
             var entries = Menus.OfOverlay(ThermiConfig.New with { Overlays = [TestMac.Steady] }, 0, state, TestMac.Steady.Items[0].Id).ToList();
             await mac.MenuClickAsync(thermi, pill, cancel);
             await MenuReader.ChooseAsync(mac.Session, thermi, entries, MenuEntry.CopyImage, cancel);

@@ -65,6 +65,12 @@ public sealed record ThermiConfig
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool TipsSeen { get; init; }
 
+    /// <summary>
+    /// Whether the window's Fans tab was opened, which takes its "New" badge off for good; outside undo, as <see cref="TipsSeen"/>.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool FansSeen { get; init; }
+
     /// <summary>The settings thermi starts with where it finds no file: one overlay, <see cref="OverlayConfig.First"/>.</summary>
     public static ThermiConfig New { get; } = new() { Overlays = [OverlayConfig.First] };
 

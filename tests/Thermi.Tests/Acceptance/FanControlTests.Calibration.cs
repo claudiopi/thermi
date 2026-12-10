@@ -1,4 +1,5 @@
 using Thermi.Core.Fans;
+using Thermi.Core.Fans.Page;
 
 namespace Thermi.Tests.Acceptance;
 
@@ -84,13 +85,22 @@ public sealed partial class FanControlTests
         };
         var duties = new List<double?>();
         Put(board, GpuCore, double.NaN);
+        FansPageView? page = null;
         var calibration = Calibrate(
             board,
             control,
             FanCalibration.NamedPump(row == "pump" ? "W_PUMP" : "Fan #2"),
-            (second, _) => Put(board, GpuCore, second < 3 ? double.NaN : 99),
+            (second, calibrations) =>
+            {
+                var answer = new FanView(On: true) { Calibrating = calibrations.Progress, Fans = [new FanViewFan(control, "Fan #2")] };
+                page ??= FansPage.Of(answer, null, board.Read());
+                return Put(board, GpuCore, second < 3 ? double.NaN : 99);
+            },
             duties);
 
+        // The page names the fan calibrating and where it stands, and that the board's fans wait for it.
+        Assert.NotNull(page);
+        Assert.Equal((new FansCalibrating("Fan #2", 1, 1), true), (page.Calibrating, page.Uncalibrated));
         Assert.InRange(duties.Count(duty => duty < FanCalibration.Low), 0, (int)FanCalibration.MostUnderLow.TotalSeconds);
         Assert.InRange(duties.Min() ?? 0, row == "pump" ? FanCurves.PumpFloor : 0, 100);
         var result = calibration.Result!;

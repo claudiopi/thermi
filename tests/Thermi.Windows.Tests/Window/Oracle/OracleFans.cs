@@ -1,0 +1,129 @@
+using Thermi.App.Fans;
+using Thermi.Core.Fans;
+using Thermi.Core.Fans.Page;
+using Thermi.Core.Sensors;
+
+namespace Thermi.Windows.Tests.Window.Oracle;
+
+/// <summary>
+/// The fans behind the oracle's real bridge: a service's door over a scene of the recorded board, which takes each message
+/// with Core's <see cref="FansFile"/> and answers with Core's <see cref="FanViewFan"/>, as both services do; and an OS's
+/// prompt that refuses its first ask and takes every later one, as a person who says no and then yes.
+/// </summary>
+internal sealed class OracleFans : IFans
+{
+    // The recorded board's first two headers, the second a pump by its calibration.
+    private static readonly (string Control, string Name, string Fan, bool Pump)[] Headers =
+    [
+        ("/lpc/it8689e/0/control/0", "Fan #1", "/lpc/it8689e/0/fan/0", false),
+        ("/lpc/it8689e/0/control/1", "Fan #2", "/lpc/it8689e/0/fan/1", true),
+    ];
+
+    private readonly Func<Snapshot?> _shown;
+    private readonly string? _program;
+    private readonly bool _none;
+
+    // A header the crashed run held that the board no longer shows, which stays so until the PC restarts.
+    private readonly IReadOnlyList<string> _lost = [];
+    private FanCalibrating? _calibrating;
+    private FansFile _file = new();
+    private bool _on;
+    private bool _crashed;
+    private bool _asked;
+
+    /// <summary>A scene by its name, as the page's tests give it; none, a service that reports no fan; "mac", a Mac.</summary>
+    public OracleFans(string? scene, Func<Snapshot?> shown)
+    {
+        _shown = shown;
+        _none = scene is null;
+        Blocked = scene == "mac" ? FansBlocked.Mac : null;
+        if (_none)
+        {
+            return;
+        }
+
+        _on = scene != "off";
+        _crashed = scene == "crash";
+        _lost = _crashed ? ["/lpc/it8689e/0/control/2"] : [];
+        _program = scene == "program" ? "FanControl" : null;
+        _calibrating = scene == "calibrating" ? new FanCalibrating(Headers[0].Control, 1, Headers.Length) : null;
+        if (scene is not ("off" or "calibrating"))
+        {
+            Calibrate();
+        }
+
+        if (scene == "balanced")
+        {
+            _file = _file.ChoseAll(new FanChoice { Mode = FanMode.Balanced }, [.. Headers.Select(header => header.Control)]);
+        }
+    }
+
+    public FansBlocked? Blocked { get; }
+
+    public bool OffersDriver => true;
+
+    public Task<FanView?> AskAsync(FanMessage message)
+    {
+        if (message.Kind == FanMessageKind.GiveBack)
+        {
+            _crashed = false;
+        }
+        else if (_on && _file.Took(message, [.. Headers.Where(header => Calibrated(header.Control)).Select(header => header.Control)]) is { } took)
+        {
+            _file = took;
+        }
+
+        return Task.FromResult<FanView?>(View());
+    }
+
+    public Task<FanSwitchAnswer> SwitchAsync(FanSwitchAsk ask)
+    {
+        if (!_asked)
+        {
+            _asked = true;
+            return Task.FromResult(FanSwitchAnswer.Refused);
+        }
+
+        // As both OSes' verbs, calibrating turns control on too; its first fan's calibration then runs until control is off.
+        if (ask == FanSwitchAsk.Calibrate)
+        {
+            Calibrate();
+            _on = true;
+            _calibrating = new FanCalibrating(Headers[0].Control, 1, Headers.Length);
+        }
+        else
+        {
+            _on = ask == FanSwitchAsk.On;
+            _calibrating = _on ? _calibrating : null;
+        }
+
+        return Task.FromResult(FanSwitchAnswer.Done);
+    }
+
+    private bool Calibrated(string control) => _file.Find(control)?.Calibration is not null;
+
+    private void Calibrate()
+    {
+        foreach (var (control, _, fan, pump) in Headers)
+        {
+            _file = _file.Calibrated(new CalibratedFan(control, fan) { Pump = pump, Stop = 12, Start = 18 }, CalibrationOutcome.Paired);
+        }
+    }
+
+    private FanView View() => _none ? new FanView(false) : new(_on)
+    {
+        All = _file.All,
+        Program = _on ? _program : null,
+        Calibrating = _calibrating,
+        Lost = _lost,
+        Fans = [.. Headers.Select(header =>
+            FanViewFan.Of(header.Control, header.Name, _file.Find(header.Control), new FanOffer(null), _shown(), State(header.Control)))],
+    };
+
+    private FanState State(string control) =>
+        _crashed ? FanState.NoWayBack
+        : !_on ? FanState.Auto
+        : _program is not null ? FanState.FanProgram
+        : _file.Find(control) is { Calibration: not null, Choice.Mode: not FanMode.Auto } ? FanState.Held
+        : FanState.Auto;
+}

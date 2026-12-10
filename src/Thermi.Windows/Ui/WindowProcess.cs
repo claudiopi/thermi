@@ -72,6 +72,9 @@ internal sealed record WindowEnvironment(
     /// <summary>The elevated mode's verb, behind its UAC prompt: its exit code, or null when the prompt was refused.</summary>
     public Func<string, Task<int?>> Elevate { get; init; } = Elevated.AskAsync;
 
+    /// <summary>The fans as the Fans page sets them; null for the service's pipe and the elevated mode's verbs.</summary>
+    public Thermi.App.Fans.IFans? Fans { get; init; }
+
     /// <summary>The way back of a window Restart to update closed; null where it never comes back, as in tests.</summary>
     public WindowReopen? Reopen { get; init; }
 

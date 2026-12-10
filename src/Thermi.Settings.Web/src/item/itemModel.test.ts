@@ -92,7 +92,7 @@ describe('the item page', () => {
   ] satisfies { item: Item; shows: Partial<ItemView>; all: boolean; choices: unknown[] }[])(
     'offers the sensors of $item',
     ({ item, shows, all, choices }) => {
-      expect(sensorChoices(item, view(shows), { service: 'running', sensors }, sayKeys, all)).toEqual(choices);
+      expect(sensorChoices(item, view(shows), { service: 'running', sensors, fans: false }, sayKeys, all)).toEqual(choices);
     },
   );
 

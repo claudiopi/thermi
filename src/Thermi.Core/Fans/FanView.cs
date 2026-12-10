@@ -11,8 +11,14 @@ public sealed record FanView(bool On)
 {
     public IReadOnlyList<FanViewFan> Fans { get; init; } = [];
 
+    /// <summary>The choice of every fan with none of its own.</summary>
+    public FanChoice All { get; init; } = FanChoice.Auto;
+
     /// <summary>The known fan program running, by its name, while every fan is given back to it.</summary>
     public string? Program { get; init; }
+
+    /// <summary>The calibration under way, or null where none runs or waits.</summary>
+    public FanCalibrating? Calibrating { get; init; }
 
     /// <summary>
     /// The controls a run of thermi held before it ended that the board no longer shows, after it was opened again three
@@ -42,6 +48,9 @@ public sealed record FanView(bool On)
 /// </summary>
 public sealed record FanViewFan(string Id, string Name)
 {
+    /// <summary>The id of the sensor its speed reads in, or null where none is known.</summary>
+    public string? Fan { get; init; }
+
     /// <summary>Its speed in RPM, or null where it reads nothing.</summary>
     public double? Speed { get; init; }
 
@@ -49,6 +58,9 @@ public sealed record FanViewFan(string Id, string Name)
     public double? Duty { get; init; }
 
     public FanChoice Choice { get; init; } = FanChoice.Auto;
+
+    /// <summary>Whether its choice is its own rather than the choice of all.</summary>
+    public bool Own { get; init; }
 
     /// <summary>The points it runs: its own curve's, or its preset's against its part's limit; null for Auto and a fixed duty.</summary>
     public IReadOnlyList<CurvePoint>? Curve { get; init; }
@@ -76,9 +88,11 @@ public sealed record FanViewFan(string Id, string Name)
         var fan = entry.Calibration?.Fan ?? SensorMap.OwnFan(id);
         return new FanViewFan(id, name)
         {
+            Fan = fan,
             Speed = fan is null ? null : Usable(shown, fan),
             Duty = Usable(shown, id),
             Choice = entry.Choice,
+            Own = entry.Own,
             Curve = Running(entry.Choice, shown),
             Floor = entry.Calibration is { } calibration ? FanCurves.Floor(calibration) : null,
             State = state,

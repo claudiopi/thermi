@@ -58,6 +58,7 @@ public sealed partial class RepoRulesTests
         ["Thermi.Linux/Agents/SystemProgram.cs"] =
             "systemctl, systemd-run, pkexec and a report's journalctl, coredumpctl, nmcli and find, each run by the path Linux's packages give it",
         ["Thermi.Linux/Agents/UserUnit.cs"] = "the start at sign-in as the overlay's systemd user unit, through systemctl, which only Linux has",
+        ["Thermi.Linux/Fans/LinuxFans.cs"] = "the Linux service's fans: its socket, as the sensors' is trusted, and its verbs behind polkit's prompt",
         ["Thermi.Linux/Commands/Preview.cs"] = "thermi preview on Linux: the shared preview painted by Linux's Cairo painter, as Windows' paints it with GDI+",
         ["Thermi.Linux/Frames/ToldApps.cs"] = "the windows a Linux desktop tells, as GNOME's extension, KWin's script and Sway's tree tell them",
         ["Thermi.Linux/Gnome/ShellSurfaces.cs"] = "GNOME's surfaces, thermi's Shell extension, spoken to through the link to it on the session's bus",
@@ -373,8 +374,7 @@ public sealed partial class RepoRulesTests
 
     // .NET's bindings of the Mac's frameworks by their namespaces, thermi's own CoreFoundation calls among them, the
     // platform's attribute, and launchd's command.
-    [GeneratedRegex(
-        @"\b(AppKit|Foundation|CoreFoundation|WebKit|CoreGraphics|CoreText|UserNotifications|ObjCRuntime)(\.|\s*;)"
+    [GeneratedRegex(@"\b(AppKit|Foundation|CoreFoundation|WebKit|CoreGraphics|CoreText|UserNotifications|ObjCRuntime)(\.|\s*;)"
             + @"|\bSupportedOSPlatform\(""macos""|""(/bin/)?launchctl""",
         RegexOptions.ExplicitCapture,
         matchTimeoutMilliseconds: 1000)]
