@@ -38,6 +38,8 @@ internal sealed class ChildRig : IAsyncDisposable
     private readonly Task _logging;
     private Task _reading = Task.CompletedTask;
     private NamedPipeClientStream? _client;
+    private readonly long _starting;
+    private TimeSpan? _started;
 
     /// <param name="mode">
     /// "console" or "user", <c>thermi-sensors</c>' mode the host runs; "driver", a kind and an executable, which starts a
@@ -69,6 +71,7 @@ internal sealed class ChildRig : IAsyncDisposable
             [ChildTestModes.RecordingVariable] = recording,
             [ChildTestModes.FirstVariable] = first,
         };
+        _starting = TimeProvider.System.GetTimestamp();
         Host = DesktopProcess.Start(ChildTestModes.Exe, [], variables, talks: true, unelevated: true, folder: folder);
         _logging = Task.Run(LogAsync, CancellationToken.None);
         Pipe = mode == "user" ? UserMode.PipeOf(_pipe, WindowsIdentity.GetCurrent().User!) : _pipe;
@@ -95,6 +98,7 @@ internal sealed class ChildRig : IAsyncDisposable
         try
         {
             await _client.ConnectAsync(Patience, TestContext.Current.CancellationToken);
+            _started ??= TimeProvider.System.GetElapsedTime(_starting);
         }
         catch (TimeoutException timeout)
         {
@@ -124,53 +128,38 @@ internal sealed class ChildRig : IAsyncDisposable
     /// <summary>The next child of <paramref name="kind"/>, "cpu" or "gpus", that joined, in the order they started.</summary>
     public async Task<TestChild> NextChildAsync(string kind = "gpus")
     {
+        var joined = _children[kind].Reader;
+        using var patience = new CancellationTokenSource(Patience, TimeProvider.System);
+        using var bound = CancellationTokenSource.CreateLinkedTokenSource(patience.Token, TestContext.Current.CancellationToken);
         try
         {
-            return await _children[kind].Reader.ReadAsync(TestContext.Current.CancellationToken).AsTask()
-                .WaitAsync(Patience, TimeProvider.System, TestContext.Current.CancellationToken);
+            return await joined.ReadAsync(bound.Token);
         }
-        catch (TimeoutException timeout)
+        catch (OperationCanceledException late) when (patience.IsCancellationRequested)
         {
-            throw new TimeoutException($"No {kind} child joined in {Patience.TotalSeconds:0} s. {Said()}", timeout);
+            return joined.TryRead(out var child) ? child : throw new TimeoutException($"No {kind} child joined in {Patience.TotalSeconds:0} s. {Said()}", late);
         }
     }
 
-    /// <summary>Waits for a snapshot that came after <paramref name="after"/> and holds what <paramref name="holds"/> asks.</summary>
-    public async Task<Snapshot> SnapshotAsync(Func<Snapshot, bool> holds, long after = 0, string? what = null)
-    {
-        var start = TimeProvider.System.GetTimestamp();
-        while (TimeProvider.System.GetElapsedTime(start) < Patience)
-        {
-            if (_snapshots.LastOrDefault(each => each.At > after && holds(each.Snapshot)) is { Snapshot: { } found })
-            {
-                return found;
-            }
-
-            await Task.Delay(TimeSpan.FromMilliseconds(50), TimeProvider.System, TestContext.Current.CancellationToken);
-        }
-
-        throw new TimeoutException($"No snapshot {what} in {Patience.TotalSeconds:0} s. {Said()}");
-    }
+    /// <summary>
+    /// Waits for the first snapshot that came after <paramref name="after"/> and holds what <paramref name="holds"/> asks:
+    /// a later one may hold a child's values aged out, as a test the runner held back looks only once several came.
+    /// </summary>
+    public Task<Snapshot> SnapshotAsync(Func<Snapshot, bool> holds, long after = 0, string? what = null) =>
+        UntilAsync(() => _snapshots.FirstOrDefault(each => each.At > after && holds(each.Snapshot)).Snapshot, $"No snapshot {what}");
 
     /// <summary>Waits for the host to say what <paramref name="said"/> asks.</summary>
-    public async Task<string> SaidAsync(Func<string, bool> said, string what)
-    {
-        var start = TimeProvider.System.GetTimestamp();
-        while (TimeProvider.System.GetElapsedTime(start) < Patience)
-        {
-            if (Log.FirstOrDefault(said) is { } line)
-            {
-                return line;
-            }
+    public Task<string> SaidAsync(Func<string, bool> said, string what) => UntilAsync(() => Log.FirstOrDefault(said), $"The host never said {what}");
 
-            await Task.Delay(TimeSpan.FromMilliseconds(50), TimeProvider.System, TestContext.Current.CancellationToken);
-        }
-
-        throw new TimeoutException($"The host never said {what}. {Said()}");
-    }
-
-    private string Said() =>
-        $"The host {(Host.WaitForExit(TimeSpan.Zero) ? $"exited with {Host.ExitCode}" : "runs")} and said: {string.Join(" | ", Log)}";
+    /// <summary>
+    /// How long the host took to open its pipe, whether it still runs, and all it said, for a failed test to show: a slow
+    /// start tells a loaded runner.
+    /// </summary>
+    public string Said() =>
+        (_started is { } started
+            ? $"The host opened its pipe {started.TotalSeconds:0.0} s after it started, "
+            : $"The host has not opened its pipe {TimeProvider.System.GetElapsedTime(_starting).TotalSeconds:0.0} s after it started, ")
+            + $"{(Host.WaitForExit(TimeSpan.Zero) ? $"exited with {Host.ExitCode}" : "runs")} and said: {string.Join(" | ", Log)}";
 
     public static bool HasGpus(Snapshot snapshot) => snapshot.Sensors.Any(sensor => ChildTestModes.IsGpu(sensor) && sensor.Value is not null);
 
@@ -188,6 +177,28 @@ internal sealed class ChildRig : IAsyncDisposable
     public static bool HasBoard(Snapshot snapshot) =>
         snapshot.Sensors.Any(sensor => sensor.Type == "Fan" && sensor.Value is not null)
         && snapshot.Sensors.Any(sensor => sensor.HardwareType == "Memory" && sensor.Value is not null);
+
+    // Looks once more past the deadline: a test the runner held back that long finds what came meanwhile.
+    private async Task<T> UntilAsync<T>(Func<T?> look, string failed)
+        where T : class
+    {
+        var start = TimeProvider.System.GetTimestamp();
+        while (true)
+        {
+            var late = TimeProvider.System.GetElapsedTime(start) >= Patience;
+            if (look() is { } found)
+            {
+                return found;
+            }
+
+            if (late)
+            {
+                throw new TimeoutException($"{failed} in {Patience.TotalSeconds:0} s. {Said()}");
+            }
+
+            await Task.Delay(TimeSpan.FromMilliseconds(50), TimeProvider.System, TestContext.Current.CancellationToken);
+        }
+    }
 
     public async ValueTask DisposeAsync()
     {
