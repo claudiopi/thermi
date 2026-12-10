@@ -27,8 +27,8 @@ public sealed class CpuProcessWindowsTests
 
     private static long Now => TimeProvider.System.GetTimestamp();
 
-    // A CPU's child held for less than its silence and for longer, one killed, and one whose lines tell failed reads, a
-    // refused MMCSS class and a line past its cap, beside a GPUs' child writing throughout: only the CPU ever blanks.
+    // A CPU's child hushed for less than its silence and held for longer, one killed, and one whose lines tell failed reads,
+    // a refused MMCSS class and a line past its cap, beside a GPUs' child writing throughout: only the CPU ever blanks.
     [Fact]
     public async Task ACpuChildThatStallsBlanksOnlyTheCpu()
     {
@@ -40,10 +40,9 @@ public sealed class CpuProcessWindowsTests
         starved.Tell("free");
         await rig.SnapshotAsync(each => ChildRig.HasCpu(each) && ChildRig.HasGpus(each), what: "with the CPU and the GPUs");
 
-        using (ChildProcesses.Held(starved.Id))
-        {
-            await rig.SnapshotAsync(ChildRig.HasNoCpu, Now, "with the CPU aged out");
-        }
+        var hushed = Now;
+        starved.Tell("hush 6");
+        await rig.SnapshotAsync(ChildRig.HasNoCpu, hushed, "with the CPU aged out");
 
         await rig.SnapshotAsync(ChildRig.HasCpu, Now, "with the CPU read again");
         Assert.DoesNotContain(
@@ -64,10 +63,10 @@ public sealed class CpuProcessWindowsTests
             said => said.Contains($"The CPU's process {killed.Id} ended with exit code 0xFFFFFFFF", StringComparison.Ordinal), "the killed child's end");
 
         using var telling = await rig.NextChildAsync("cpu");
-        Array.ForEach(["failed", "refused", "refused", "long", "long"], telling.Tell);
-        telling.Tell("free");
-        await rig.SnapshotAsync(ChildRig.HasCpu, Now, "with the telling child's CPU");
+        telling.Tell("refused", "refused", "long", "long", "failed", "free");
+        // The failed read comes last, so once it is said every line before it was heard.
         await rig.SaidAsync(said => said.Contains($"Reading {Cpu} failed after 0.2 s", StringComparison.Ordinal), "the CPU's failed read");
+        await rig.SnapshotAsync(ChildRig.HasCpu, Now, "with the telling child's CPU");
 
         Assert.Single(rig.Log, said => said.Contains("could not join MMCSS", StringComparison.Ordinal));
         Assert.Single(rig.Log, said => said.Contains("wrote a line longer than 256 KB", StringComparison.Ordinal));
@@ -123,16 +122,17 @@ public sealed class CpuProcessWindowsTests
             "replaced" => "firstWait=20;cpu.firstWait=20;rescan=5",
             _ => "firstWait=20;cpu.firstWait=20",
         };
-        await using var rig = new ChildRig(kind == "user" ? "user" : "console", periods, children: "cpu gpus", recording: TestRecordings.IntelAdmin);
+        await using var rig = new ChildRig(
+            kind == "user" ? "user" : "console", periods, children: "cpu gpus", recording: TestRecordings.IntelAdmin,
+            first: kind == "in time" ? "gpus:free cpu:line" : "gpus:free");
         await rig.ListenAsync();
         using var gpus = await rig.NextChildAsync("gpus");
         using var cpu = await rig.NextChildAsync("cpu");
-        gpus.Tell("free");
         switch (kind)
         {
             case "in time":
-                cpu.Tell("line");
-                var first = await rig.SnapshotAsync(_ => true, what: "at all");
+                await rig.SnapshotAsync(_ => true, what: "at all");
+                var first = rig.Snapshots[0].Snapshot;
                 Assert.True(ChildRig.HasCpu(first) && ChildRig.HasGpus(first), "The first snapshot left out a child's devices.");
                 break;
             case "late":
@@ -147,7 +147,6 @@ public sealed class CpuProcessWindowsTests
                 gpus.Tell("ask");
                 using (var next = await rig.NextChildAsync("gpus"))
                 {
-                    next.Tell("free");
                     using var after = await rig.NextChildAsync("gpus");
                 }
 

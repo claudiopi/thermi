@@ -14,24 +14,28 @@ using Windows.Win32.System.Console;
 namespace Thermi.Windows.Tests.Sensors.Children;
 
 /// <summary>
-/// The devices a test's child reads, "cpu" or "gpus": the recording's of its kind, as one line for each signal its test
-/// sends down a pipe of the test's own, which it joins with its kind and process id, and never on a time unless told
-/// "free", so no step depends on the runner's speed. A signal is "line", "ask" for a line that asks for a successor, "slow" for one with slow
-/// reads under many names, "failed" for one with a failed read under the CPU's name and the GPU's, "refused" for one whose
-/// pinned thread was refused MMCSS's class, "long" for one past the CPU's cap, "report" for one whose slow read tells its
-/// own priority, young generation and whether it holds the host's event, "die n" to exit with n, "fault" to fault as a
-/// vendor's library does, "deaf" to write on as "free" until its pipe to the host closes and nothing after, never exiting on
-/// its own, as a child stuck in a driver's call once its host is done with it, and "free" to write a line each second from
-/// then on, as a device would, taking each later signal as it comes: a test's process a loaded runner holds back then holds
-/// back no line.
+/// The devices a test's child reads, "cpu" or "gpus": the recording's of its kind, as one line for each signal it was
+/// given as it started (<see cref="ChildTestModes.FirstVariable"/>), then for each its test sends down a pipe of the
+/// test's own, which it joins with its kind and process id while it writes on, and never on a time unless told
+/// "free" or "hush n", on the child's own clock, so no step depends on the runner's speed. A signal is "line", "ask"
+/// for a line that asks for a successor, "slow" for one with slow reads under many names, "failed" for one with a
+/// failed read under the CPU's name and the GPU's, "refused" for one whose pinned thread was refused MMCSS's class,
+/// "long" for one past the CPU's cap, "report" for one whose slow read tells its own priority, young generation and
+/// whether it holds the host's event, "die n" to exit with n, "fault" to fault as a vendor's library does, "hush n" to
+/// write nothing for n seconds, on its own clock, as a game starves it for less than its host's silence, "deaf" to
+/// write on as "free" until its pipe to the host closes and nothing after, never exiting on its own, as a child stuck
+/// in a driver's call once its host is done with it, and "free" to write a line each second from then on, as a device
+/// would, taking each later signal as it comes: a test's process a loaded runner holds back then holds back no line.
 /// </summary>
 internal sealed class SignalledChild : IChildSource
 {
     public const string Gpu = "NVIDIA GeForce RTX 5060 Ti";
 
     private readonly NamedPipeClientStream _signals;
-    private readonly StreamReader _reader;
+    private readonly Task _joined;
+    private readonly Queue<string> _first;
     private readonly IReadOnlyList<RawSensor> _devices;
+    private StreamReader? _reader;
     private Task<string?>? _heard;
     private bool _free;
     private bool _deaf;
@@ -39,18 +43,24 @@ internal sealed class SignalledChild : IChildSource
     public SignalledChild(string signals, string kind)
     {
         _devices = [.. ChildTestModes.Recorded.Sensors.Where(sensor => ChildTestModes.Of(kind, sensor))];
-        _signals = new NamedPipeClientStream(".", signals, PipeDirection.InOut);
-        _signals.Connect(TimeSpan.FromSeconds(30));
-        _reader = new StreamReader(_signals, Encoding.UTF8);
-        var joined = Encoding.UTF8.GetBytes(string.Create(CultureInfo.InvariantCulture, $"{kind} {Environment.ProcessId}\n"));
-        _signals.Write(joined);
+        _first = new Queue<string>(
+            (Environment.GetEnvironmentVariable(ChildTestModes.FirstVariable) ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries)
+                .Select(each => each.Split(':', 2))
+                .Where(each => each[0] == kind)
+                .Select(each => each[1]));
+        _signals = new NamedPipeClientStream(".", signals, PipeDirection.InOut, PipeOptions.Asynchronous);
+        _joined = JoinAsync(kind);
     }
 
     public async Task<ChildLine> ReadAsync(CancellationToken stop)
     {
         _heard ??= Hear(stop);
         var signal = "line";
-        if (!_free || _heard.IsCompleted)
+        if (_first.TryDequeue(out var first))
+        {
+            signal = first;
+        }
+        else if (!_free || _heard.IsCompleted)
         {
             signal = await _heard ?? "hang";
             _heard = Hear(stop);
@@ -77,6 +87,9 @@ internal sealed class SignalledChild : IChildSource
             case ["fault"]:
                 Fault();
                 break;
+            case ["hush", var seconds]:
+                await Task.Delay(TimeSpan.FromSeconds(int.Parse(seconds, CultureInfo.InvariantCulture)), TimeProvider.System, stop);
+                break;
             case ["hang"]:
                 await Task.Delay(Timeout.InfiniteTimeSpan, TimeProvider.System, stop);
                 break;
@@ -88,12 +101,25 @@ internal sealed class SignalledChild : IChildSource
     }
 
     // The next signal, read while the child writes on: one read at a time, started as soon as the last was taken.
-    private async Task<string?> Hear(CancellationToken stop) => await _reader.ReadLineAsync(stop);
+    private async Task<string?> Hear(CancellationToken stop)
+    {
+#pragma warning disable VSTHRD003 // The join this child started, which ends on the test's pipe alone.
+        await _joined;
+#pragma warning restore VSTHRD003
+        return await _reader!.ReadLineAsync(stop);
+    }
 
     public void Dispose()
     {
-        _reader.Dispose();
+        _reader?.Dispose();
         _signals.Dispose();
+    }
+
+    private async Task JoinAsync(string kind)
+    {
+        await _signals.ConnectAsync(TimeSpan.FromSeconds(30), CancellationToken.None);
+        _reader = new StreamReader(_signals, Encoding.UTF8);
+        await _signals.WriteAsync(Encoding.UTF8.GetBytes(string.Create(CultureInfo.InvariantCulture, $"{kind} {Environment.ProcessId}\n")));
     }
 
     // A write of nothing fails once the host closed its end, and puts nothing in the host's lines while it reads.

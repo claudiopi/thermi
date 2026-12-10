@@ -57,10 +57,10 @@ public sealed partial class PackageTests
             // it may still not a moment after the window is key: the look waits for them.
             var window = session.Start(Path.Combine(installed, "Contents", "MacOS", "thermi"), ["settings", "--trace"]);
 
-            // The window opens on the first item's page, and About is on the Settings page, which a person clicks in the list:
+            // The window opens on the first item's page, and About is on the Settings page, which a person opens with its gear:
             // the window, just opened from a shell, is not yet the one keys go to, so ⌘, would reach no page. About is low in
             // the page's second column, which may be below the window's edge, so it is pressed as VoiceOver presses it.
-            var (x, y) = await WindowPage.CenterAsync(session, window.Id, Texts.English.Of(UiText.SettingsPage), cancel, "AXStaticText");
+            var (x, y) = await WindowPage.CenterAsync(session, window.Id, Texts.English.Of(UiText.SettingsPage), cancel);
             await Input.ClickAsync(session, x, y, cancel);
             var about = Texts.English.Of(WindowText.AboutThermi);
             await WindowPage.CenterAsync(session, window.Id, about, cancel);
