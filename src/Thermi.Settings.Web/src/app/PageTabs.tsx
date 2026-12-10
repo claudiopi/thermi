@@ -1,19 +1,23 @@
 import type { KeyboardEvent } from 'react';
 import { Icon, Tooltip } from '../kit';
 import { useText } from '../texts/Texts';
-import { pageTabs } from './pages';
+import type { PageTab } from './pages';
 
 export interface PageTabsProps {
+  /** The tabs that show now. */
+  tabs: readonly PageTab[];
   /** The page that shows; Settings has no tab. */
   page: string;
   /** Opens a page, and with `into` puts the focus in it once it shows. */
   onPick: (key: string, into?: boolean) => void;
   /** Whether the row has room for the tabs' names; without, each shows its icon, its name in a tooltip. */
   named: boolean;
+  /** The tab that wears its "New" badge, until it is first opened; none for null. */
+  fresh?: string | null;
 }
 
 /** The window's pages as tabs in the title row, one Tab stop. While Settings shows, none is selected and the first holds the stop. */
-export function PageTabs({ page, onPick, named }: PageTabsProps) {
+export function PageTabs({ tabs: pageTabs, page, onPick, named, fresh = null }: PageTabsProps) {
   const t = useText();
   const stop = pageTabs.some((tab) => tab.key === page) ? page : pageTabs[0]?.key;
   const keyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number): void => {
@@ -58,6 +62,7 @@ export function PageTabs({ page, onPick, named }: PageTabsProps) {
             <span className="t-tab-name" data-name={name}>
               {name}
             </span>
+            {tab.key === fresh && <span className="t-tab-new">{t('FanText.New')}</span>}
           </button>
         );
         return named ? (

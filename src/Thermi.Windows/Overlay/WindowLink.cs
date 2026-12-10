@@ -166,6 +166,13 @@ internal sealed class WindowLink : IWindowChannel
         _end.OpenSize(overlay);
     }
 
+    /// <summary>"Fan speed…": the window opens on the Fans page, with a fan's row opened.</summary>
+    public void OpenFans(int overlay, string? fan)
+    {
+        _parts.Log.OpeningSettings();
+        _end.OpenFans(overlay, fan);
+    }
+
     /// <summary>A click on the CPU's or the memory's pill, or "Processes…": the window opens on the busiest by that measure.</summary>
     public void OpenProcesses(int overlay, ProgramSort by)
     {

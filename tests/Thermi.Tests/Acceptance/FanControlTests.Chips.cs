@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 using Microsoft.Extensions.Time.Testing;
 using Thermi.Core.Bridge;
 using Thermi.Core.Fans;
+using Thermi.Core.Fans.Page;
 using Thermi.Core.Pipe;
 using Thermi.Core.Sensors;
 
@@ -32,12 +33,15 @@ public sealed partial class FanControlTests
             "windows" =>
             [
                 ("nct6798d", Offered), ("nct610xd", Offered), ("nct5585d", Offered), ("nvidia", Offered), ("amd", FanRefusal.IgnoresItsDuty),
-                ("amd-read-back", Offered), ("mac", FanRefusal.Mac), ("laptop", FanRefusal.Laptop),
+                ("amd-read-back", Offered), ("mac", FanRefusal.Mac), ("laptop", FanRefusal.Laptop), ("page", (5, 1)),("page-off", (0, 0)),
+                ("page:laptop", FansBlocked.Laptop), ("page-mac", (FansBlocked.Mac, 8)), ("page-mac-unread", FansBlocked.Mac),
+                ("page-stopped", FansBlocked.ServiceStopped), ("page-per-user", FansBlocked.PerUserInstall),
+                ("page-no-driver", FansBlocked.DriverMissing), ("page-none", FansBlocked.NoFanOffered),
             ],
             "linux" =>
             [
                 ("nct6775", Offered), ("nvidia", FanRefusal.NvidiaOnLinux), ("asus-ec", FanRefusal.EmbeddedController),
-                ("amdgpu", FanRefusal.NotOnAllowList),
+                ("amdgpu", FanRefusal.NotOnAllowList), ("page", (1, 0)), ("page:asus-ec", FansBlocked.Laptop), ("page:amdgpu", FansBlocked.NoFanOffered),
             ],
             "gigabyte-ite" => [("pinned", Together), ("next", FanRefusal.LibraryVersion), ("not-gigabyte", Offered)],
             "nct6687d" => [("0.9.6", FanRefusal.LibraryVersion), ("pinned", Offered)],
@@ -51,16 +55,21 @@ public sealed partial class FanControlTests
                 ("too-large", FanMessageRefusal.TooLarge), ("malformed", FanMessageRefusal.Malformed), ("nine-points", FanMessageRefusal.Malformed),
                 ("set-unnamed", FanMessageRefusal.Malformed), ("set-no-choice", FanMessageRefusal.Malformed),
                 ("fixed-101", FanMessageRefusal.Malformed), ("fixed-no-duty", FanMessageRefusal.Malformed),
-                ("remote-set", FanMessageRefusal.ReadsOnly), ("remote-read", FanMessageKind.Read), ("set", FanMode.Curve),
-                ("full", FanMessage.DefaultMinutes), ("full-0", FanMessageRefusal.Malformed), ("full-61", FanMessageRefusal.Malformed),
-                ("pump", FanMessageKind.Pump), ("pump-unnamed", FanMessageRefusal.Malformed), ("give-back", FanMessageKind.GiveBack),
+                ("remote-set", FanMessageRefusal.ReadsOnly), ("remote-read", (FanMessageKind.Read, false)), ("set", (FanMode.Curve, true)),
+                ("set-elsewhere", (FanMode.Curve, false)), ("all", (FanMode.Quiet, true)), ("all-curve", FanMessageRefusal.Malformed),
+                ("same", (FanMessageKind.Same, true)), ("full", (FanMessage.DefaultMinutes, false)), ("full-0", FanMessageRefusal.Malformed),
+                ("full-61", FanMessageRefusal.Malformed), ("pump", (FanMessageKind.Pump, true)), ("pump-unnamed", FanMessageRefusal.Malformed),
+                ("give-back", (FanMessageKind.GiveBack, false)),
                 ("eleven-at-once", (FanDoor.PerSecond, FanDoor.PerSecond + 1)),
             ],
         };
+        var chips = expected.Select(each => each.Item1).Where(name => !name.StartsWith("page", StringComparison.Ordinal)).ToList();
         var decided = new List<(string, object?)>();
         foreach (var (name, _) in expected)
         {
-            decided.Add((name, row == "messages" ? await MessageAsync(name) : Offer(ChipOf(row, name))));
+            decided.Add((name, row == "messages" ? await MessageAsync(name)
+                : name.StartsWith("page", StringComparison.Ordinal) ? PageOf(row, name, chips)
+                : Offer(ChipOf(row, name))));
         }
 
         Assert.Equal(expected, decided);
@@ -120,6 +129,37 @@ public sealed partial class FanControlTests
         _ => Offered,
     };
 
+    private const string LostControl = "/lpc/nct6798d/0/control/7";
+
+    // The settings window's Fans page for the row's chips' fans, each calibrated, as their service answers them: how many a
+    // person may set and the controls a crashed run held that the board lost, shown with no choice, or why none, with the fans
+    // a Mac lists. "page:" names one chip; "-off" turns fan control off; "-unread" comes before any snapshot; the others show
+    // the page where the service is stopped, thermi is installed for one user, the host is a Mac, or no fan is offered, on an
+    // AMD PC that reads its CPU's temperature as zero without the driver or on the Intel one with it.
+    private static object PageOf(string row, string name, IReadOnlyList<string> chips)
+    {
+        var shown = row == "linux" ? LinuxPc : TestRecordings.Read(name == "page-no-driver" ? TestRecordings.NoAdmin : TestRecordings.IntelAdmin);
+        IReadOnlyList<string> fans = name.Split(':') is [_, var one] ? [one] : name is "page-no-driver" or "page-none" ? [] : chips;
+        var answer = new FanView(On: name != "page-off")
+        {
+            Fans = [.. fans.Select(chip => new FanViewFan(chip, chip) { Floor = 35, Refusal = FanChips.Default.Offer(ChipOf(row, chip)).Refusal })],
+            Lost = row == "windows" && name == "page" ? [LostControl] : [],
+        };
+        FansBlocked? host = name switch
+        {
+            "page-mac" or "page-mac-unread" => FansBlocked.Mac,
+            "page-per-user" => FansBlocked.PerUserInstall,
+            _ => null,
+        };
+        var page = FansPage.Of(name == "page-stopped" ? null : answer, host, name == "page-mac-unread" ? null : shown, driver: row == "windows");
+        if (page.Blocked is not { } blocked)
+        {
+            return (page.Fans.Count(fan => fan.Settable), page.Fans.Count(fan => fan is { Lost: true, Settable: false, Name: LostControl }));
+        }
+
+        return page.Fans.Count > 0 ? (blocked, page.Fans.Count(fan => fan.Speed is not null)) : blocked;
+    }
+
     // A chip as a host finds it from a sensor it reads: on Linux, its driver from the device in its id, as nct6775.656.
     private static FanChip Chip(Snapshot pc, string id, HostOs os)
     {
@@ -133,7 +173,8 @@ public sealed partial class FanControlTests
 
     // A message by its name, sent through the fans' door each service answers, twice for a network logon's, which
     // Linux's socket asks once, as a message would change something, and what it gives: the kind or the choice's mode it
-    // sets, or why it changes nothing. The curve carries a field no thermi knows, which never gets past the parser.
+    // sets and whether fans.json takes it, for the Intel fan alone offered, or why it changes nothing. The curve carries a
+    // field no thermi knows, which never gets past the parser.
     private static async Task<object?> MessageAsync(string name)
     {
         if (name == "eleven-at-once")
@@ -160,6 +201,10 @@ public sealed partial class FanControlTests
             "full-0" => ("""{"kind":"full","minutes":0}""", false),
             "remote-set" => (Set(IntelControl, curve), true),
             "remote-read" => ("""{"kind":"read"}""", true),
+            "set-elsewhere" => (Set(EmptyControl, curve), false),
+            "all" => ("""{"kind":"all","choice":{"mode":"quiet"}}""", false),
+            "all-curve" => ("""{"kind":"all","choice":""" + curve + "}", false),
+            "same" => ($$"""{"kind":"same","control":"{{IntelControl}}"}""", false),
             "full" => ("""{"kind":"full"}""", false),
             "full-61" => ("""{"kind":"full","minutes":61}""", false),
             "pump" => ($$"""{"kind":"pump","control":"{{IntelControl}}"}""", false),
@@ -197,13 +242,38 @@ public sealed partial class FanControlTests
         var answered = Encoding.UTF8.GetString(connection.ToArray().AsSpan(sent)).TrimEnd('\n').Split('\n')[^1];
         Assert.InRange(asked, 0, 1);
         Assert.Null(received?.Choice?.Unknown);
+        var taken = received is not null && Took(received);
         return received switch
         {
             null => Enum.Parse<FanMessageRefusal>(JsonNode.Parse(answered)!["refused"]!.GetValue<string>(), ignoreCase: true),
             _ when answered != view.Write() => answered,
-            { Choice: { } choice } => choice.Mode,
-            { Kind: FanMessageKind.Full } => (int)received.Full.TotalMinutes,
-            _ => received.Kind,
+            { Choice: { } choice } => (choice.Mode, taken),
+            { Kind: FanMessageKind.Full } => ((int)received.Full.TotalMinutes, taken),
+            _ => (received.Kind, taken),
+        };
+    }
+
+    // Whether fans.json takes the message as its kind says, for the Intel fan alone offered; "All fans" and "Same" from a
+    // file whose choice of all is Balanced, where the Intel fan has a fixed speed of its own and the empty header, offered
+    // too, is met for the first time: "All fans" leaves the Intel fan's own and gives the new one the choice of all, and
+    // "Same" takes the Intel fan back to Balanced. A fan met first runs the choice of all.
+    private static bool Took(FanMessage message)
+    {
+        var all = new FanChoice { Mode = FanMode.Balanced };
+        var own = new FanChoice { Mode = FanMode.Fixed, Duty = 60 };
+        var file = new FansFile { All = all }.Chose(IntelControl, own);
+        return message.Kind switch
+        {
+            FanMessageKind.All => file.Took(message, [IntelControl, EmptyControl]) is { } took
+                && took.Find(IntelControl) is { Own: true } intel && intel.Choice == own
+                && took.Find(EmptyControl) is { Own: false } met && met.Choice == message.Choice && took.All == message.Choice,
+            FanMessageKind.Same => file.Took(message, [IntelControl]) is { } took
+                && took.Find(IntelControl) is { Own: false } intel && intel.Choice == all,
+            // A pump's mark on a fan met first, not yet calibrated, leaves it running the choice of all.
+            FanMessageKind.Pump => new FansFile { All = all }.Took(message, [IntelControl]) is { } took && took.Find(IntelControl)?.Choice == all,
+            FanMessageKind.Read or FanMessageKind.Set or FanMessageKind.Full or FanMessageKind.GiveBack =>
+                new FansFile().Took(message, [IntelControl]) is not null,
+            _ => false,
         };
     }
 

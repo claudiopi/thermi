@@ -31,22 +31,22 @@ internal sealed partial class FanControl
         {
             _fullUntil = parts.Time.GetTimestamp() + (long)(message.Full.TotalSeconds * parts.Time.TimestampFrequency);
         }
-        else if (message.Kind is FanMessageKind.Set or FanMessageKind.Pump && Offered(message.Control))
+        else if (_file.Took(message, [.. _offers.Where(offer => offer.Value.Offered).Select(offer => offer.Key)]) is { } took)
         {
-            _file = message.Kind == FanMessageKind.Set ? _file.Chose(message.Control!, message.Choice!) : _file.Pump(message.Control!);
+            _file = took;
             Save();
         }
     }
-
-    private bool Offered(string? control) => control is not null && _offers.TryGetValue(control, out var offer) && offer.Offered;
 
     private FanView View()
     {
         var program = _states.ContainsValue(FanState.FanProgram) ? _program : null;
         return new FanView(_on)
         {
+            All = _file.All,
             Fans = [.. (_board?.Headers ?? []).Select(Viewed)],
             Program = program,
+            Calibrating = _calibrations.Progress,
             Lost = _lost ? [.. _crashed.Where(control => _board!.Headers.All(header => header.Control != control))] : [],
         };
     }

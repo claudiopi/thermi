@@ -42,6 +42,9 @@ internal sealed record OverlayActions(
     /// <summary>Opens the window on an overlay's Size row, by its place.</summary>
     public Action<int> OpenSize { get; init; } = _ => { };
 
+    /// <summary>Opens the window on the Fans page from an overlay, by its place, with a fan's row opened, by its sensor's id.</summary>
+    public Action<int, string?> OpenFans { get; init; } = (_, _) => { };
+
     /// <summary>A value or an edge clicked or pointed at, which the open window selects or marks.</summary>
     public Action<Select> Select { get; init; } = _ => { };
 

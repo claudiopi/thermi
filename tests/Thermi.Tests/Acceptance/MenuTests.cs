@@ -18,6 +18,8 @@ public sealed class MenuTests
 
     private const string Size = "Size[Bigger Smaller | 75 100+ 125 150 200 | SizeCustom]";
 
+    private const string FanSpeed = "/lpc/nct6798d/0/fan/1";
+
     // A 48 px taskbar, where an overlay shows at most 126 %.
     private static readonly Screen Pc = new("main", true, new PixelRect(0, 0, 2560, 1440), new PixelRect(0, 0, 2560, 1392), 1)
     {
@@ -25,8 +27,9 @@ public sealed class MenuTests
     };
 
     // Overlays as JSON objects between '|', with ' for ", and words for the rest of the state, "on:" naming the item whose
-    // pill the overlay's menu opens on. An entry is written as its name, a graph's choice as its graph, then * for the bold
-    // default, - for a heading, + for checked and @ for a hotkey beside it; | starts a group and a submenu's entries go in [].
+    // pill the overlay's menu opens on, "fans" a fan that reports and "fan" the Intel desktop's fans the items read. An entry
+    // is written as its name, a graph's choice as its graph, then * for the bold default, - for a heading, + for checked, @
+    // for a hotkey beside it and ~ for the fan whose row it opens; | starts a group and a submenu's entries go in [].
     [Theory] // Rows: each state its step names changes the entries, a gesture's undo has its 30 s boundary, a fix's worn look, a taskbar's cap
     [InlineData(
         "{}",
@@ -67,9 +70,9 @@ public sealed class MenuTests
         $"Settings* | {Graph} {Size} Lock | CopyImage Busiest ResetMinMax | HideOverlays | Exit")]
     [InlineData(
         "{}",
-        "hotkeys",
-        "Settings* Busiest CopyImage Vertical ClickThrough@ Lock ResetMinMax@ HideOverlays@ | Exit",
-        $"Settings* | {Graph} Vertical {Size} Lock | CopyImage Busiest | HideOverlays@ | Exit")]
+        "hotkeys fans",
+        "Settings* Busiest Fans CopyImage Vertical ClickThrough@ Lock ResetMinMax@ HideOverlays@ | Exit",
+        $"Settings* | {Graph} Vertical {Size} Lock | CopyImage Busiest Fans | HideOverlays@ | Exit")]
     [InlineData(
         "{}",
         "gesture10",
@@ -105,10 +108,11 @@ public sealed class MenuTests
         "Settings* Busiest CopyImage Vertical ClickThrough Lock HideOverlays | Exit",
         $"EditItem* Settings | Separate {Graph} Vertical {Size} Lock | CopyImage Busiest | HideOverlays | Exit")]
     [InlineData(
-        "{'position':{'x':100,'y':100}}",
-        "on:gpu.load",
-        "Settings* Busiest CopyImage Vertical ClickThrough Lock HideOverlays | Exit",
-        $"EditItem* Settings | Separate {Graph} Vertical {Size} Lock | CopyImage Busiest | HideOverlays | Exit")]
+        "{'position':{'x':100,'y':100},'items':[{'id':'gpu.load','metric':'gpu.load'},{'id':'fan.cpu','metric':'fan.cpu'},"
+        + "{'id':'case','sensor':'/lpc/nct6798d/0/fan/1'}]}",
+        "on:case fan",
+        "Settings* Busiest Fans CopyImage Vertical ClickThrough Lock HideOverlays | Exit",
+        $"EditItem* Settings | Separate {Graph} Vertical {Size} Lock | CopyImage Busiest Fans~ | HideOverlays | Exit")]
     [InlineData(
         "{'locked':true,'position':{'x':100,'y':100}}",
         "on:gpu.load",
@@ -173,9 +177,20 @@ public sealed class MenuTests
         {
             Screens = words.Contains("taskbar") ? [Pc] : [],
             CanCopy = !words.Contains("nocopy"),
+            Fans = words.Contains("fans") || words.Contains("fan"),
+            FanItems = words.Contains("fan")
+                ? MenuChoices.FanItems(config.Overlays[0], TestRecordings.Read(TestRecordings.IntelAdmin))
+                : new Dictionary<string, string>(),
         };
 
         Assert.Null(problem);
+
+        // On the Intel desktop, an item reads a fan by its own sensor, and the CPU fan's metric by the fan it picks.
+        Assert.Equal(
+            words.Contains("fan") ? new[] { "fan.cpu", "case" } : [],
+            menu.FanItems
+                .Where(each => each.Key == "case" ? each.Value == FanSpeed : each.Value.Contains("/fan/", StringComparison.Ordinal))
+                .Select(each => each.Key));
         Assert.Equal(thermis, Describe(Menus.Thermis(config, menu)));
         Assert.Equal(overlaysMenu, Describe(Menus.OfOverlay(config, 0, menu, item)));
 
@@ -268,5 +283,6 @@ public sealed class MenuTests
         row.Heading ? "-" : "",
         row.Checked ? "+" : "",
         row.Hotkey is null ? "" : "@",
+        row.Fan is null ? "" : "~",
         row.Note is { } note ? $"({note})" : "");
 }

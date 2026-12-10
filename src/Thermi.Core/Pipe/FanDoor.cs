@@ -16,6 +16,12 @@ public static class FanDoor
 {
     public const int PerSecond = 10;
 
+    /// <summary>Windows' pipe of the fans' door.</summary>
+    public const string PipeName = "thermi-fans";
+
+    /// <summary>Linux's socket of the fans' door, beside the sensors' in the folder the socket unit makes.</summary>
+    public const string SocketPath = "/run/thermi/fans.sock";
+
     private static readonly TimeSpan Second = TimeSpan.FromSeconds(1);
 
     /// <summary>Answers each line of <paramref name="connection"/> until the client leaves; <paramref name="remote"/> for a caller who only reads.</summary>

@@ -125,18 +125,22 @@ internal abstract class SensorReader(TimeProvider time, ILogger log) : ISensorFe
     protected Task<(Stream Connection, bool Ours)> ConnectAsync(string path, IReadOnlyList<uint?> trusted, CancellationToken stop) =>
         ConnectAsync(path, peer => peer is not null && trusted.Contains(peer), stop);
 
+    /// <summary>The same, on this reader's clock.</summary>
+    protected Task<(Stream Connection, bool Ours)> ConnectAsync(string path, Func<uint?, bool> trusts, CancellationToken stop) =>
+        ConnectAsync(path, trusts, Time, stop);
+
     /// <summary>
     /// The connection to the Unix socket at <paramref name="path"/>, and whether the client <paramref name="trusts"/> the
-    /// user the kernel tells at its other end, asked once connected.
+    /// user the kernel tells at its other end, as the sensors' reader and the window's fans connect to the service.
     /// </summary>
-    protected async Task<(Stream Connection, bool Ours)> ConnectAsync(string path, Func<uint?, bool> trusts, CancellationToken stop)
+    internal static async Task<(Stream Connection, bool Ours)> ConnectAsync(string path, Func<uint?, bool> trusts, TimeProvider time, CancellationToken stop)
     {
 #pragma warning disable CA2000 // The stream it answers owns it, and each way out that answers none disposes it.
         var socket = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
 #pragma warning restore CA2000
         try
         {
-            using var timeout = new CancellationTokenSource(Retry, Time);
+            using var timeout = new CancellationTokenSource(Retry, time);
             using var connecting = CancellationTokenSource.CreateLinkedTokenSource(stop, timeout.Token);
             await socket.ConnectAsync(new UnixDomainSocketEndPoint(path), connecting.Token);
             var ours = trusts(PeerCredentials.UserOf(socket));

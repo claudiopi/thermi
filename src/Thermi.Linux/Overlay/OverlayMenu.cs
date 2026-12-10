@@ -147,6 +147,12 @@ internal sealed partial class OverlayMenu(OverlayParts parts, Action exit, IRead
         parts.Window.OpenSize(overlay);
     }
 
+    public void OpenFans(int overlay, string? fan)
+    {
+        parts.Channel.Click = Now;
+        parts.Window.OpenFans(overlay, fan);
+    }
+
     // The sensors' service is the system's, which its package starts.
     public void Reach(MenuEntry entry, int overlay)
     {

@@ -19,6 +19,9 @@ public sealed record FansFile
 
     public IReadOnlyList<FanEntry> Fans { get; init; } = [];
 
+    /// <summary>The choice of every fan with none of its own: "All fans" on the page.</summary>
+    public FanChoice All { get; init; } = FanChoice.Auto;
+
     /// <summary>What a later version added here, written back as it came.</summary>
     [JsonExtensionData, JsonInclude]
     public UnknownFields? Unknown { get; internal set; }
@@ -60,7 +63,7 @@ public sealed record FansFile
         With(control, fan => fan.Held is { Saved: null } mark ? fan with { Held = mark with { Saved = saved } } : fan);
 
     /// <summary>The file with a fan's choice, as a person or an agent set it.</summary>
-    public FansFile Chose(string control, FanChoice choice) => With(control, fan => fan with { Choice = choice });
+    public FansFile Chose(string control, FanChoice choice) => With(control, fan => fan with { Choice = choice, Own = true });
 
     /// <summary>The file with a fan's mark cleared, once it is given back.</summary>
     public FansFile GivenBack(string control) => With(control, fan => fan with { Held = null });
@@ -76,11 +79,39 @@ public sealed record FansFile
     public FansFile Pump(string control) =>
         With(control, fan => fan.Calibration is { } calibration ? fan with { Calibration = calibration with { Pump = true } } : fan);
 
+    /// <summary>The file with the choice of all, which every offered fan with none of its own then runs.</summary>
+    public FansFile ChoseAll(FanChoice choice, IEnumerable<string> offered) =>
+        offered.Where(control => Find(control)?.Own != true)
+            .Aggregate(this with { All = choice }, (file, control) => file.With(control, fan => fan with { Choice = choice }));
+
+    /// <summary>The file with a fan's own choice dropped, so it runs the choice of all again.</summary>
+    public FansFile Same(string control) => With(control, fan => fan with { Choice = All, Own = false });
+
+    /// <summary>
+    /// The file with a person's message taken, for the fans offered: a fan's choice, the choice of all, a fan back to it, or a
+    /// pump's mark; null for a message that changes nothing here.
+    /// </summary>
+    public FansFile? Took(FanMessage message, IReadOnlyCollection<string> offered)
+    {
+        ArgumentNullException.ThrowIfNull(message);
+        var mine = message.Control is { } control && offered.Contains(control);
+        return message.Kind switch
+        {
+            FanMessageKind.All => ChoseAll(message.Choice!, offered),
+            FanMessageKind.Set when mine => Chose(message.Control!, message.Choice!),
+            FanMessageKind.Same when mine => Same(message.Control!),
+            FanMessageKind.Pump when mine => Pump(message.Control!),
+            FanMessageKind.Read or FanMessageKind.Full or FanMessageKind.GiveBack or FanMessageKind.Set or FanMessageKind.Same or FanMessageKind.Pump => null,
+            _ => null,
+        };
+    }
+
+    // A fan the file meets first, as one just calibrated, runs the choice of all.
     private FansFile With(string control, Func<FanEntry, FanEntry> change) =>
         this with
         {
             Fans = Find(control) is null
-                ? [.. Fans, change(new FanEntry(control))]
+                ? [.. Fans, change(new FanEntry(control) { Choice = All })]
                 : [.. Fans.Select(fan => fan.Control == control ? change(fan) : fan)],
         };
 }
@@ -89,6 +120,9 @@ public sealed record FansFile
 public sealed record FanEntry(string Control)
 {
     public FanChoice Choice { get; init; } = FanChoice.Auto;
+
+    /// <summary>Whether its choice is its own, set for it alone, rather than the choice of all.</summary>
+    public bool Own { get; init; }
 
     public CalibratedFan? Calibration { get; init; }
 

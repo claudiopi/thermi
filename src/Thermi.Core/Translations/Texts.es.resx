@@ -3431,6 +3431,9 @@
   <data name="MenuEntry.Busiest" xml:space="preserve">
     <value>Procesos…</value>
   </data>
+  <data name="MenuEntry.Fans" xml:space="preserve">
+    <value>Velocidad de los ventiladores…</value>
+  </data>
   <data name="ProcessText.ProcessesPage" xml:space="preserve">
     <value>Procesos más ocupados</value>
   </data>
@@ -3530,5 +3533,244 @@
   </data>
   <data name="ProcessText.ProcessesKeptHint" xml:space="preserve">
     <value>Son del sistema, de otro usuario o del propio thermi: terminarlos podría romper el sistema o el trabajo de alguien, por eso thermi no lo ofrece.</value>
+  </data>
+  <data name="FanText.FansTab" xml:space="preserve">
+    <value>Ventiladores</value>
+  </data>
+  <data name="FanText.Switch" xml:space="preserve">
+    <value>thermi controla los ventiladores</value>
+  </data>
+  <data name="FanText.SwitchOff" xml:space="preserve">
+    <value>Actívalo para elegir qué tan rápido gira cada ventilador. thermi nunca deja que uno gire demasiado lento para el calor, y se los devuelve todos a la placa cuando se detiene o lo apagas.</value>
+  </data>
+  <data name="FanText.SwitchOnAuto" xml:space="preserve">
+    <value>Activado. Cada ventilador está en Auto, el de la placa o la tarjeta, hasta que elijas por él.</value>
+  </data>
+  <data name="FanText.SwitchOn" xml:space="preserve">
+    <value>Activado. thermi maneja los ventiladores por los que elegiste, y nunca deja que uno gire demasiado lento para el calor.</value>
+  </data>
+  <data name="FanText.SwitchProgram" xml:space="preserve">
+    <value>Activado, pero {0} está abierto, así que thermi le dejó los ventiladores.</value>
+  </data>
+  <data name="FanText.SwitchCrash" xml:space="preserve">
+    <value>Los ventiladores están a fondo: hacen ruido, pero es seguro, hasta que la placa los recupere. Si devolverlos vuelve a fallar, siguen a fondo hasta que el PC se reinicie.</value>
+  </data>
+  <data name="FanText.On" xml:space="preserve">
+    <value>Activado</value>
+  </data>
+  <data name="FanText.Off" xml:space="preserve">
+    <value>Desactivado</value>
+  </data>
+  <data name="FanText.Refused" xml:space="preserve">
+    <value>No se permitió el cambio, así que nada cambió.</value>
+  </data>
+  <data name="FanText.Failed" xml:space="preserve">
+    <value>thermi no pudo hacer el cambio. El registro de thermi dice por qué.</value>
+  </data>
+  <data name="FanText.ProgramRunning" xml:space="preserve">
+    <value>{0} está abierto, así que thermi le dejó los ventiladores. thermi los retoma cuando se cierre, o apaga esto.</value>
+  </data>
+  <data name="FanText.Uncalibrated" xml:space="preserve">
+    <value>Los ventiladores de la placa necesitan una calibración antes de que thermi los maneje. Van a sonar fuerte y bajo durante unos 40 s, y van a fondo si la CPU se calienta 5 °C.</value>
+  </data>
+  <data name="FanText.Calibrate" xml:space="preserve">
+    <value>Calibrar ventiladores</value>
+  </data>
+  <data name="FanText.Crashed" xml:space="preserve">
+    <value>thermi se cerró de forma inesperada y no pudo devolverle los ventiladores a la placa.</value>
+  </data>
+  <data name="FanText.GiveBack" xml:space="preserve">
+    <value>Devolverle el control a la placa</value>
+  </data>
+  <data name="FanText.All" xml:space="preserve">
+    <value>Todos los ventiladores</value>
+  </data>
+  <data name="FanText.AllHint" xml:space="preserve">
+    <value>Cada ventilador en "Igual que todos" usa esto.</value>
+  </data>
+  <data name="FanText.Auto" xml:space="preserve">
+    <value>Auto</value>
+    <comment>The same word in Spanish, as a board's fan settings say it.</comment>
+  </data>
+  <data name="FanText.Quiet" xml:space="preserve">
+    <value>Silencioso</value>
+  </data>
+  <data name="FanText.Balanced" xml:space="preserve">
+    <value>Equilibrado</value>
+  </data>
+  <data name="FanText.Max" xml:space="preserve">
+    <value>Máximo</value>
+  </data>
+  <data name="FanText.SameAsAll" xml:space="preserve">
+    <value>Igual que todos · {0}</value>
+  </data>
+  <data name="FanText.CustomCurve" xml:space="preserve">
+    <value>Curva propia</value>
+  </data>
+  <data name="FanText.FixedSpeed" xml:space="preserve">
+    <value>Velocidad fija, {0} %</value>
+  </data>
+  <data name="FanText.DropTitle" xml:space="preserve">
+    <value>¿Descartar la curva de {0}?</value>
+  </data>
+  <data name="FanText.DropText" xml:space="preserve">
+    <value>Sus puntos se pierden: no se puede deshacer.</value>
+  </data>
+  <data name="FanText.Drop" xml:space="preserve">
+    <value>Descartar</value>
+  </data>
+  <data name="FanText.Keep" xml:space="preserve">
+    <value>Conservar</value>
+  </data>
+  <data name="FanText.FanSpeed" xml:space="preserve">
+    <value>Velocidad de {0}</value>
+  </data>
+  <data name="FanText.FollowsCpu" xml:space="preserve">
+    <value>sigue a la CPU {0} · velocidad {1} %</value>
+  </data>
+  <data name="FanText.FollowsGpu" xml:space="preserve">
+    <value>sigue a la GPU {0} · velocidad {1} %</value>
+  </data>
+  <data name="FanText.FollowsBoard" xml:space="preserve">
+    <value>sigue a la placa {0} · velocidad {1} %</value>
+  </data>
+  <data name="FanText.AutoHeld" xml:space="preserve">
+    <value>Auto · velocidad {0} %</value>
+  </data>
+  <data name="FanText.BoardRuns" xml:space="preserve">
+    <value>La placa lo maneja</value>
+  </data>
+  <data name="FanText.BoardUntilCalibrated" xml:space="preserve">
+    <value>La placa lo maneja hasta que se calibre</value>
+  </data>
+  <data name="FanText.ProgramRuns" xml:space="preserve">
+    <value>{0} lo maneja</value>
+  </data>
+  <data name="FanText.FullUntilBack" xml:space="preserve">
+    <value>A fondo hasta que la placa lo recupere</value>
+  </data>
+  <data name="FanText.StalledLine" xml:space="preserve">
+    <value>Atascado · a fondo hasta que vuelva a girar</value>
+  </data>
+  <data name="FanText.Stalled" xml:space="preserve">
+    <value>{0} marca 0 RPM, así que thermi lo pone a fondo hasta que vuelva a girar. Revisa su cable y calibra.</value>
+  </data>
+  <data name="FanText.TakenLine" xml:space="preserve">
+    <value>Otro programa lo cambió, así que thermi lo devolvió</value>
+  </data>
+  <data name="FanText.LostLine" xml:space="preserve">
+    <value>De vuelta con la placa · su temperatura no marca nada</value>
+  </data>
+  <data name="FanText.GoneLine" xml:space="preserve">
+    <value>La placa ya no lo muestra · reinicia el PC para devolvérselo</value>
+  </data>
+  <data name="FanText.New" xml:space="preserve">
+    <value>Nuevo</value>
+  </data>
+  <data name="FanText.Pump" xml:space="preserve">
+    <value>Bomba</value>
+  </data>
+  <data name="FanText.PumpHint" xml:space="preserve">
+    <value>Márcala si bombea agua: así nunca baja de 50 %.</value>
+  </data>
+  <data name="FanText.PumpMarked" xml:space="preserve">
+    <value>Nunca baja de 50 %. Solo una calibración la desmarca.</value>
+  </data>
+  <data name="FanText.Open" xml:space="preserve">
+    <value>{0}, su curva y opciones</value>
+  </data>
+  <data name="FanText.DragHint" xml:space="preserve">
+    <value>Arrastra un punto para darle a este ventilador su propia curva.</value>
+  </data>
+  <data name="FanText.DragLeavesAll" xml:space="preserve">
+    <value>Entonces deja de seguir a Todos los ventiladores.</value>
+  </data>
+  <data name="FanText.Faded" xml:space="preserve">
+    <value>Desvanecida: la curva de Equilibrado.</value>
+  </data>
+  <data name="FanText.AutoSays" xml:space="preserve">
+    <value>En Auto, la placa lo maneja con su propia curva.</value>
+  </data>
+  <data name="FanText.GiveFanBack" xml:space="preserve">
+    <value>Devolver a la placa</value>
+  </data>
+  <data name="FanText.Advanced" xml:space="preserve">
+    <value>Avanzado</value>
+  </data>
+  <data name="FanText.Fixed" xml:space="preserve">
+    <value>Velocidad fija</value>
+  </data>
+  <data name="FanText.FixedHint" xml:space="preserve">
+    <value>La misma velocidad a cualquier temperatura, nunca menos que su mínima, {0} %.</value>
+  </data>
+  <data name="FanText.Points" xml:space="preserve">
+    <value>Puntos</value>
+  </data>
+  <data name="FanText.PointsHint" xml:space="preserve">
+    <value>Hasta 8. Cada uno es al menos la velocidad mínima y el punto anterior; cerca del límite, el límite seguro puede subirlo.</value>
+  </data>
+  <data name="FanText.PointTemperature" xml:space="preserve">
+    <value>Punto {0}, temperatura</value>
+  </data>
+  <data name="FanText.PointSpeed" xml:space="preserve">
+    <value>Punto {0}, velocidad</value>
+  </data>
+  <data name="FanText.RemovePoint" xml:space="preserve">
+    <value>Quitar el punto {0}</value>
+  </data>
+  <data name="FanText.AddPoint" xml:space="preserve">
+    <value>Agregar punto</value>
+  </data>
+  <data name="FanText.Curve" xml:space="preserve">
+    <value>Curva de {0}</value>
+  </data>
+  <data name="FanText.Lowest" xml:space="preserve">
+    <value>mínima {0} %</value>
+  </data>
+  <data name="FanText.SafeLimit" xml:space="preserve">
+    <value>límite seguro</value>
+  </data>
+  <data name="FanText.Calibration" xml:space="preserve">
+    <value>Calibración</value>
+  </data>
+  <data name="FanText.CalibrationHint" xml:space="preserve">
+    <value>Su velocidad mínima es {0} %.</value>
+  </data>
+  <data name="FanText.Board" xml:space="preserve">
+    <value>Placa</value>
+  </data>
+  <data name="FanText.BlockedServiceStopped" xml:space="preserve">
+    <value>El servicio de sensores no está corriendo, así que thermi no puede manejar los ventiladores.</value>
+  </data>
+  <data name="FanText.BlockedPerUser" xml:space="preserve">
+    <value>thermi está instalado solo para ti, y solo una instalación para todos maneja ventiladores.</value>
+  </data>
+  <data name="FanText.BlockedDriver" xml:space="preserve">
+    <value>Falta el driver de thermi, y los ventiladores de la placa lo necesitan.</value>
+  </data>
+  <data name="FanText.BlockedLaptop" xml:space="preserve">
+    <value>Los ventiladores de un portátil son suyos: thermi nunca los maneja.</value>
+  </data>
+  <data name="FanText.BlockedMac" xml:space="preserve">
+    <value>thermi no maneja los ventiladores de una Mac.</value>
+  </data>
+  <data name="FanText.BlockedNoFan" xml:space="preserve">
+    <value>Ningún ventilador de este PC es uno que thermi sepa devolver a la placa, así que no maneja ninguno.</value>
+  </data>
+  <data name="FanText.CalibratingFan" xml:space="preserve">
+    <value>Calibrando {0} · {1} de {2}</value>
+  </data>
+  <data name="FanText.CalibratingText" xml:space="preserve">
+    <value>Los ventiladores van a sonar fuerte y suave unos 40 s, y van al máximo si la CPU sube 5 °C.</value>
+  </data>
+  <data name="FanText.Temperature" xml:space="preserve">
+    <value>Temperatura que sigue</value>
+  </data>
+  <data name="FanText.TemperatureHint" xml:space="preserve">
+    <value>Su curva sigue esta temperatura. El límite seguro siempre vigila la CPU y la GPU.</value>
+  </data>
+  <data name="FanText.Rpm" xml:space="preserve">
+    <value>RPM</value>
+    <comment>The unit, the same in Spanish.</comment>
   </data>
 </root>

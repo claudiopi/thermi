@@ -1,5 +1,7 @@
 using Thermi.App.Logging;
 using Thermi.Core.Bridge;
+using Thermi.Core.Fans;
+using Thermi.Core.Fans.Page;
 using Thermi.Core.Frames;
 using Thermi.Core.Processes;
 using Thermi.Core.Releases;
@@ -30,6 +32,16 @@ internal partial class PageBridge
     public Task<ProgramFace?> ProgramFace(string name) => Task.FromResult(_processes.Face(name));
 
     public Task<SystemMonitor?> SystemMonitor() => Task.FromResult(_processes.Monitor);
+
+    public Task<FansPageView> Fans() => _fans.ViewAsync();
+
+    public Task<FansPageView> SetFan(string? fan, FanChoice? choice) => _fans.SetAsync(fan, choice);
+
+    public Task<FansPageView> MarkPump(string fan) => _fans.PumpAsync(fan);
+
+    public Task<FansPageView> GiveFansBack() => _fans.GiveBackAsync();
+
+    public Task<FanSwitchAnswer> SwitchFans(FanSwitchAsk ask) => _fans.SwitchAsync(ask);
 
     public Task OpenSystemMonitor()
     {

@@ -128,6 +128,9 @@ internal interface IWindowHost
     /// <summary>The OS's processes, as the window lists and ends the busiest; none where this OS's are not listed yet.</summary>
     IProcesses? Processes() => null;
 
+    /// <summary>The fans, as the Fans page sets them; null where thermi sets no fans on this OS, as on a Mac.</summary>
+    Fans.IFans? Fans() => null;
+
     /// <summary>
     /// The updates switch and channel General shows, read where this OS keeps them; null on a host that reads none yet,
     /// whose rows General leaves out rather than say something of the install it does not know.
