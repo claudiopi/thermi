@@ -110,7 +110,7 @@ public sealed partial class FanRules(TimeProvider time)
     {
         var track = TrackOf(fan);
 
-        // A fan missing from the last step, as one calibrating, had its duty written by another hand: it settles again.
+        // A fan missing from the last step, as one calibrating, had its duty written outside the rules: it settles again.
         if (track.SeenAt != _steppedAt)
         {
             track.SetAt = now;

@@ -167,10 +167,10 @@ internal sealed partial class FanControl
             return;
         }
 
-        // A chip whose hwmonN moved was found again, as after its driver reloaded, in the modes it was found in.
+        // A listing that changed may be a held chip's driver reloaded, its headers in the modes it found them in.
         if (listing != _listing)
         {
-            _unwritten.UnionWith(_held.Keys.Concat(_full));
+            _unwritten.UnionWith(_held.Keys);
         }
 
         (_listing, _lost) = (listing, false);
