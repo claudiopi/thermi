@@ -52,6 +52,13 @@ public static class AgentRules
     };
 
     /// <summary>
+    /// Why <paramref name="caller"/> may not run every held fan at 100 % on settings that read as <paramref name="config"/>,
+    /// or null when it may: as for every change, then while fan control is off, as <paramref name="on"/> says, the one
+    /// thing an agent asks of the fans, which only runs them faster.
+    /// </summary>
+    public static Refusal? FullRefused(ThermiConfig config, AgentCaller caller, bool on) => Refused(config, caller) ?? (on ? null : Refusal.FansOff);
+
+    /// <summary>
     /// <paramref name="edit"/>, refused on settings whose agents only read: each write finds the file as it is then, so a
     /// person who stops them between an agent's read and its write stops that write too. Every agent's write, an edit, a look,
     /// an undo or a redo, passes here, so none turns on what only the person does: ending processes, or the history.

@@ -41,11 +41,11 @@ public sealed partial class RepoRulesTests
     }
 
     // The agents' README is how an agent learns the CLI: its Commands table names each command thermi-cli parses, the
-    // processes' too, and no other, but mcp, which has a section of its own.
+    // processes' and the fans' too, and no other, but mcp, which has a section of its own.
     [Fact]
     public void TheAgentsReadmeNamesEveryCommand()
     {
-        var parsed = new[] { "AgentCommandLine.cs", "ProcessCommandLine.cs" }
+        var parsed = new[] { "AgentCommandLine.cs", "ProcessCommandLine.cs", "FanCommandLine.cs" }
             .SelectMany(file => CliCommand().Matches(File.ReadAllText(Path.Combine(Root, "src", "Thermi.Cli", "Commands", file))))
             .Select(match => match.Groups["name"].Value).ToHashSet(StringComparer.Ordinal);
         var readme = File.ReadAllLines(Path.Combine(Root, "docs", "agents", "README.md"));

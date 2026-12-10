@@ -1,0 +1,19 @@
+name: Ubuntu's sources
+description: Writes apt's Ubuntu sources again where the runner started with them empty, before a job installs a package.
+# Some runners of an image start with /etc/apt/sources.list.d/ubuntu.sources empty, though cloud-init logged it written, and
+# apt then sees only packages.microsoft.com: every Ubuntu package fails as one it cannot locate. The file written is the one
+# a healthy runner has, through the runner's own list of mirrors where it holds one; the job's apt-get update reads it.
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: |
+        sources=/etc/apt/sources.list.d/ubuntu.sources
+        if [ -s "$sources" ] || grep -qsE '^deb .*ubuntu' /etc/apt/sources.list; then exit 0; fi
+        . /etc/os-release
+        uris=http://azure.archive.ubuntu.com/ubuntu
+        if [ -s /etc/apt/apt-mirrors.txt ]; then uris=mirror+file:/etc/apt/apt-mirrors.txt; fi
+        c=$VERSION_CODENAME
+        printf 'Types: deb\nURIs: %s\nSuites: %s %s-updates %s-backports %s-security\nComponents: main restricted universe multiverse\nSigned-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg\n' \
+          "$uris" "$c" "$c" "$c" "$c" | sudo tee "$sources" > /dev/null
+        echo "::warning::The runner started with no Ubuntu sources for apt; written again from $uris."
