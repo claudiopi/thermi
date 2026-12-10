@@ -202,6 +202,8 @@ public sealed partial class FanControlTests
 
         public bool MayTune(string control) => control == GpuControl;
 
+        public AdlxNews News { get; } = new();
+
         public void Wake()
         {
             // The fake's card is there from the start.

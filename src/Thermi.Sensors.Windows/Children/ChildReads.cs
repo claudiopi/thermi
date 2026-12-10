@@ -71,7 +71,7 @@ internal sealed class ChildReads : IChildSource
         if (_givesBack)
         {
             // A give-back child reads no device, which may be what a driver's fault left stuck: it only says it opened.
-            return new ChildLine([]) { NvidiaLoopStopped = _source.NvidiaLoopStopped, HeardLine = said?.Heard ?? 0 };
+            return new ChildLine([]) { NvidiaLoopStopped = _source.NvidiaLoopStopped, HeardLine = said?.Heard ?? 0, Adlx = _source.Adlx.News.Take() };
         }
 
         var updates = _devices.Select(device => new DeviceUpdate(device.Id, device.Name, device.Update, Due: true) { Rest = _rest });
@@ -99,6 +99,7 @@ internal sealed class ChildReads : IChildSource
             Kept = said?.Kept == true,
             HeardLine = said?.Heard ?? 0,
             Taken = said?.Taken is { Count: > 0 } taken ? taken : null,
+            Adlx = _source.Adlx.News.Take(),
         };
     }
 

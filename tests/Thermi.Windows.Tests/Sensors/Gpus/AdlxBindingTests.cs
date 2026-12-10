@@ -1,8 +1,8 @@
 extern alias sensors;
 
-using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using sensors::Thermi.Sensors.Windows.Gpus.Adlx;
+using Thermi.Core.Sensors.Children;
 
 namespace Thermi.Windows.Tests.Sensors.Gpus;
 
@@ -34,7 +34,7 @@ public sealed class AdlxBindingTests
     {
         var time = new FakeTimeProvider();
         using var adlx = new FakeAdlx("1.3") { FailStarts = 1 };
-        using (var old = new AdlxFans(() => adlx.Exports, () => Lhm, time, NullLogger.Instance))
+        using (var old = new AdlxFans(() => adlx.Exports, () => Lhm, time, new AdlxNews()))
         {
             old.Wake();
             Assert.Empty(old.Cards());
@@ -42,7 +42,8 @@ public sealed class AdlxBindingTests
         }
 
         adlx.Version = "1.4";
-        var fans = new AdlxFans(() => adlx.Exports, () => Lhm, time, NullLogger.Instance);
+        var news = new AdlxNews();
+        var fans = new AdlxFans(() => adlx.Exports, () => Lhm, time, news);
         Assert.Equal((0, 0, true), (fans.Cards().Count, adlx.Started, fans.MayTune(Apu)));
         fans.Wake();
         Assert.Equal((0, 1, true), (fans.Cards().Count, adlx.Started, fans.MayTune(Apu)));
@@ -79,5 +80,9 @@ public sealed class AdlxBindingTests
         Assert.Equal(AdlxResult.Ok, card.Read().Result);
         fans.Dispose();
         Assert.Equal((4, 3, 0, 0), (adlx.Started, adlx.Terminated, adlx.Wrong, adlx.Held));
+        Assert.Equal(
+            [(AdlxSaying.NotStarted, null, 3), (AdlxSaying.Started, null, 1), (AdlxSaying.Orphaned, null, 0), (AdlxSaying.NotStarted, "Orphan", 0),
+                (AdlxSaying.Started, null, 1)],
+            news.Take()!.Select(said => (said.Said, said.About, said.Number)));
     }
 }

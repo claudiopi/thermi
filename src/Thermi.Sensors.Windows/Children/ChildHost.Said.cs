@@ -1,6 +1,8 @@
 using System.Globalization;
+using Microsoft.Extensions.Logging;
 using Thermi.Core.Sensors;
 using Thermi.Core.Sensors.Children;
+using Thermi.Sensors.Windows.Gpus.Adlx;
 
 namespace Thermi.Sensors.Windows.Children;
 
@@ -77,4 +79,78 @@ internal sealed partial class ChildHost
     }
 
     private static string Cut(string said) => said.Length > 200 ? said[..200] : said;
+
+    // What the GPUs' child says of ADLX, which its line bounds: its states only as they change, and what its cards did.
+    private void Adlx(ChildLine line)
+    {
+        if (_command.Kind.Takes != DeviceKind.Gpu || line.Adlx is null)
+        {
+            return;
+        }
+
+        foreach (var said in line.Adlx)
+        {
+            Log(_logs.Logger, said);
+        }
+    }
+
+    private static void Log(ILogger log, AdlxSaid said)
+    {
+        var about = said.About ?? "";
+        Action? write = said.Said switch
+        {
+            AdlxSaying.Absent => () => NoLibrary(log),
+            AdlxSaying.TooOld => () => TooOld(log, about),
+            AdlxSaying.NotStarted => () => NotStarted(log, said.Number, about),
+            AdlxSaying.Started => () => Started(log, said.Number),
+            AdlxSaying.Orphaned => () => Orphans(log),
+            AdlxSaying.Reset => () => ResetToFactory(log, about),
+            AdlxSaying.ResetNeeded => () => ResetNeeded(log, about),
+            AdlxSaying.Taken => () => ReadBackDiffers(log, about),
+            AdlxSaying.NotBack => () => NotBack(log, about, (AdlxResult)said.Number),
+            AdlxSaying.BackAtLast => () => BackAtLast(log, about),
+            AdlxSaying.Defaults => () => Defaults(log, about),
+            _ => null,
+        };
+        write?.Invoke();
+    }
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "No AMD card is tuned through ADLX: AMD's driver put no amdadlx64.dll in System32.")]
+    private static partial void NoLibrary(ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "AMD's driver has ADLX {Version}, older than 1.4: update AMD's driver for thermi to set its fans.")]
+    private static partial void TooOld(ILogger logger, string version);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "ADLX did not start ({Code} {Result}), as before anyone signs in at the PC: thermi tries again.")]
+    private static partial void NotStarted(ILogger logger, int code, string result);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "ADLX started, and tunes the fans of {Count} AMD cards.")]
+    private static partial void Started(ILogger logger, int count);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "ADLX orphaned its objects, as at a sign-out: thermi lets its cards go until it starts again.")]
+    private static partial void Orphans(ILogger logger);
+
+    [LoggerMessage(
+        Level = LogLevel.Information,
+        Message = "thermi reset {Control} to its factory tuning, AMD Software's automatic tuning with it, as the person agreed.")]
+    private static partial void ResetToFactory(ILogger logger, string control);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "{Control} answered ADLX_RESET_NEEDED, as AMD Software's automatic tuning is on again: thermi let it go, writing nothing.")]
+    private static partial void ResetNeeded(ILogger logger, string control);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "{Control}'s curve read back unlike thermi's: another program set it, so thermi let it go, writing nothing.")]
+    private static partial void ReadBackDiffers(ILogger logger, string control);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "{Control} did not read back the tuning thermi gave back ({Result}): it stays held, tried again.")]
+    private static partial void NotBack(ILogger logger, string control, AdlxResult result);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "{Control} read back the tuning thermi gave back, at last.")]
+    private static partial void BackAtLast(ILogger logger, string control);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "{Control} got its card's default fan tuning, as no fans.json told what thermi found on it.")]
+    private static partial void Defaults(ILogger logger, string control);
 }

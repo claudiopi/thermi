@@ -25,6 +25,7 @@ public sealed partial class RepoRulesTests
         ["Thermi.Sensors.Windows/Gpus/Adlx/AdlxCoolers.cs"] = "the GPUs' child's curves on the cards AMD's ADLX library tunes, on Windows alone",
         ["Thermi.Sensors.Windows/Gpus/Adlx/AdlxFans.cs"] = "ADLX's start and its cards, each call through AdlxCalls' slots of the driver's amdadlx64.dll",
         ["Thermi.Sensors.Windows/Gpus/Adlx/TunedCard.cs"] = "a card's fan tuning, each call through AdlxCalls' slots of the driver's amdadlx64.dll",
+        ["Thermi.Sensors.Windows/Gpus/Adlx/AdlxNews.cs"] = "what the GPUs' child says of the driver's amdadlx64.dll and its cards, for the host's log",
         ["Thermi.Sensors.Windows/Gpus/Adlx/KeptCard.cs"] = "a card ADLX matched, kept across its sign-outs, each call through the TunedCard bound now",
         ["Thermi.Sensors.Windows/Children/HostedChild.cs"] = "a child ChildHost started: its silence, its first line's wait and what the host said of it",
         ["Thermi.Sensors.Windows/Children/ChildCommand.cs"] = "what ChildHost starts for each child: thermi-sensors.exe beside it, its argument and periods",

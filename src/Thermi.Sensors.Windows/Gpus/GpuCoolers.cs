@@ -1,6 +1,4 @@
 using LibreHardwareMonitor.Hardware;
-using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Logging.Abstractions;
 using Thermi.Core.Pipe;
 using Thermi.Core.Sensors.Children;
 using Thermi.Sensors.Windows.Gpus.Adlx;
@@ -55,12 +53,11 @@ internal sealed class GpuCoolers : IDisposable
     /// <param name="end">Ends the process with its code, once every cooler went back.</param>
     /// <param name="givesBack">A give-back child's: it ends once the host's first line handed every cooler back.</param>
     /// <param name="adlx">The cards ADLX tunes, which LibreHardwareMonitor's control then never touches.</param>
-    /// <param name="logger">Where what ADLX answered the cards is said.</param>
     public GpuCoolers(
-        TimeProvider time, Func<IReadOnlyList<CoolerControl>> controls, Action<int> end, bool givesBack = false, IAdlxFans? adlx = null, ILogger? logger = null)
+        TimeProvider time, Func<IReadOnlyList<CoolerControl>> controls, Action<int> end, bool givesBack = false, IAdlxFans? adlx = null)
     {
         (_time, _controls, _end, _givesBack) = (time, controls, end, givesBack);
-        _adlx = new AdlxCoolers(adlx ?? NoAdlxFans.Instance, logger ?? NullLogger.Instance);
+        _adlx = new AdlxCoolers(adlx ?? NoAdlxFans.Instance);
         _heardAt = time.GetTimestamp();
         _ticks = time.CreateTimer(_ => Ticked(), null, Tick, Tick);
     }

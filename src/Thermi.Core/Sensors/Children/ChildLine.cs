@@ -66,6 +66,13 @@ public sealed record ChildLine(IReadOnlyList<RawSensor> Sensors)
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<string>? Taken { get; init; }
+
+    /// <summary>
+    /// From the GPUs' child, what it says of ADLX since its last line, for the host's log: each state ADLX entered as it
+    /// changed, and what its cards did; null for nothing.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<AdlxSaid>? Adlx { get; init; }
 }
 
 /// <summary>
@@ -99,6 +106,7 @@ public static class ChildLines
                 && (read.Coolers is null || read.Coolers.All(CoolerLines.IsComplete))
                 && (read.Holding is null || read.Holding.All(control => control is not null))
                 && (read.Taken is null || read.Taken.All(control => control is not null))
+                && (read.Adlx is null || (read.Adlx.Count <= AdlxSaid.Most && read.Adlx.All(AdlxSaid.IsComplete)))
                 ? read with { Coolers = read.Coolers?.Where(CoolerLines.FoundComplete).ToList() }
                 : null;
         }

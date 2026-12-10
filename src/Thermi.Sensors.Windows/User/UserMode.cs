@@ -102,7 +102,7 @@ internal static class UserMode
         var machine = folder is null || updater is null ? null : new MachineInstaller(build, folder, client, UpdateHost.User, time, log, updater.Busy);
         using var source = HostSensorSource.Open(
             environment, said => log.Say(said, EventLogEntryType.Information), said => log.Say(said, EventLogEntryType.Warning),
-            (device, took, error) => log.Say(HostSensorSource.Slow(device, took, error), EventLogEntryType.Warning));
+            (device, took, error) => log.Say(HostSensorSource.Slow(device, took, error), EventLogEntryType.Warning), log);
         using var server = new SensorPipeServer(async ct => WithoutRights(await source.ReadAsync(ct)), time, pipe, SensorPipeServer.ForUser(user))
         {
             Squatted = () => log.Say($"Another program holds the {pipe} pipe, so this host serves nothing until it closes it.", EventLogEntryType.Warning),

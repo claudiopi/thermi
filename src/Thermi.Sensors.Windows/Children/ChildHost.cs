@@ -330,6 +330,7 @@ internal sealed partial class ChildHost : IGpuCoolers, IDisposable
     {
         lock (_lock)
         {
+            Adlx(line);
             if (CoolersHeard(process, line) || Of(process) is not { } child)
             {
                 return;

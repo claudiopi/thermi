@@ -1,4 +1,3 @@
-using Microsoft.Extensions.Logging;
 using Thermi.Core.Fans;
 using Thermi.Core.Sensors.Children;
 
@@ -14,7 +13,7 @@ namespace Thermi.Sensors.Windows.Gpus.Adlx;
 /// write that asks for a reset, is another program's: the card is let go, writing nothing, and said taken until the host
 /// stops sending its duty.
 /// </summary>
-internal sealed partial class AdlxCoolers(IAdlxFans adlx, ILogger logger)
+internal sealed class AdlxCoolers(IAdlxFans adlx)
 {
     /// <summary>AMD's cards' hardware type, which the allow list judges and whose limit the ramp takes.</summary>
     public const string Kind = "GpuAmd";
@@ -128,35 +127,11 @@ internal sealed partial class AdlxCoolers(IAdlxFans adlx, ILogger logger)
         var waiting = _found.Keys.Where(control => cards.All(card => card.Control != control) && adlx.MayTune(control)).ToList();
         foreach (var control in waiting.Where(_notBack.Add))
         {
-            NotBack(logger, control, AdlxResult.Orphan);
+            adlx.News.Card(AdlxSaying.NotBack, control, (int)AdlxResult.Orphan);
         }
 
         return back && waiting.Count == 0;
     }
-
-    [LoggerMessage(
-        Level = LogLevel.Information,
-        Message = "thermi reset {Control} to its factory tuning, AMD Software's automatic tuning with it, as the person agreed.")]
-    private static partial void ResetToFactory(ILogger logger, string control);
-
-    [LoggerMessage(
-        Level = LogLevel.Warning,
-        Message = "{Control} answered ADLX_RESET_NEEDED, as AMD Software's automatic tuning is on again: thermi let it go, writing nothing.")]
-    private static partial void ResetNeeded(ILogger logger, string control);
-
-    [LoggerMessage(
-        Level = LogLevel.Warning,
-        Message = "{Control}'s curve read back unlike thermi's: another program set it, so thermi let it go, writing nothing.")]
-    private static partial void ReadBackDiffers(ILogger logger, string control);
-
-    [LoggerMessage(Level = LogLevel.Warning, Message = "{Control} did not read back the tuning thermi gave back ({Result}): it stays held, tried again.")]
-    private static partial void NotBack(ILogger logger, string control, AdlxResult result);
-
-    [LoggerMessage(Level = LogLevel.Information, Message = "{Control} read back the tuning thermi gave back, at last.")]
-    private static partial void BackAtLast(ILogger logger, string control);
-
-    [LoggerMessage(Level = LogLevel.Information, Message = "{Control} got its card's default fan tuning, as no fans.json told what thermi found on it.")]
-    private static partial void Defaults(ILogger logger, string control);
 
     private void Remember(CoolerLine line)
     {
@@ -179,12 +154,12 @@ internal sealed partial class AdlxCoolers(IAdlxFans adlx, ILogger logger)
                 return;
             }
 
-            ResetToFactory(logger, card.Control);
+            adlx.News.Card(AdlxSaying.Reset, card.Control);
         }
 
         if (last is not null && card.Read() is { Result: AdlxResult.Ok, Fans: var now } && !last.Same(now))
         {
-            ReadBackDiffers(logger, card.Control);
+            adlx.News.Card(AdlxSaying.Taken, card.Control);
             LetGo(card);
             return;
         }
@@ -201,7 +176,7 @@ internal sealed partial class AdlxCoolers(IAdlxFans adlx, ILogger logger)
         var written = card.Write(curve);
         if (written == AdlxResult.ResetNeeded)
         {
-            ResetNeeded(logger, card.Control);
+            adlx.News.Card(AdlxSaying.ResetNeeded, card.Control);
             LetGo(card);
             return;
         }
@@ -209,7 +184,7 @@ internal sealed partial class AdlxCoolers(IAdlxFans adlx, ILogger logger)
         _held[card.Control] = written == AdlxResult.Ok ? curve : last;
         if (written == AdlxResult.Ok && card.Read() is { Result: AdlxResult.Ok, Fans: var back } && !curve.Same(back))
         {
-            ReadBackDiffers(logger, card.Control);
+            adlx.News.Card(AdlxSaying.Taken, card.Control);
             LetGo(card);
         }
     }
@@ -243,7 +218,7 @@ internal sealed partial class AdlxCoolers(IAdlxFans adlx, ILogger logger)
         {
             if (_notBack.Remove(card.Control))
             {
-                BackAtLast(logger, card.Control);
+                adlx.News.Card(AdlxSaying.BackAtLast, card.Control);
             }
 
             return true;
@@ -251,7 +226,7 @@ internal sealed partial class AdlxCoolers(IAdlxFans adlx, ILogger logger)
 
         if (_notBack.Add(card.Control))
         {
-            NotBack(logger, card.Control, read.Result);
+            adlx.News.Card(AdlxSaying.NotBack, card.Control, (int)read.Result);
         }
 
         return false;
@@ -278,7 +253,7 @@ internal sealed partial class AdlxCoolers(IAdlxFans adlx, ILogger logger)
 
         if (!_notBack.Contains(card.Control))
         {
-            Defaults(logger, card.Control);
+            adlx.News.Card(AdlxSaying.Defaults, card.Control);
         }
 
         return Restore(card);

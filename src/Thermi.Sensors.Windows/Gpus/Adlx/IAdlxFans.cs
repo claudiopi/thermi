@@ -28,6 +28,9 @@ internal interface IAdlxFans
 {
     IReadOnlyList<IAdlxCard> Cards();
 
+    /// <summary>What the child says of ADLX and its cards in its next line, for the host's log.</summary>
+    AdlxNews News { get; }
+
     /// <summary>
     /// The host's line came, as fan control is on or a card goes back: ADLX starts, and is tried again from then on, so it
     /// never runs on a PC whose person never turned fan control on.
@@ -73,6 +76,8 @@ internal sealed class NoAdlxFans : IAdlxFans
     public static NoAdlxFans Instance { get; } = new();
 
     public IReadOnlyList<IAdlxCard> Cards() => [];
+
+    public AdlxNews News { get; } = new();
 
     public void Wake()
     {

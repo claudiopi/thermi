@@ -104,6 +104,8 @@ public sealed partial class FanControlTests
 
         public bool MayTune(string control) => adlx.MayTune(control);
 
+        public AdlxNews News => adlx.News;
+
         public void Wake() => adlx.Wake();
     }
 }

@@ -1,5 +1,4 @@
-using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Logging.Abstractions;
+using Thermi.Core.Sensors.Children;
 using static Thermi.Sensors.Windows.Gpus.Adlx.AdlxCalls;
 
 namespace Thermi.Sensors.Windows.Gpus.Adlx;
@@ -18,7 +17,7 @@ internal sealed record AmdControl(string DeviceId, string Control, string Name);
 /// them, and nothing more is called until ADLX starts again. Every call to ADLX holds one lock, whichever thread makes it:
 /// ADLX asks no thread of its own.
 /// </summary>
-internal sealed partial class AdlxFans(Func<AdlxExports?> load, Func<IReadOnlyList<AmdControl>> gpus, TimeProvider time, ILogger logger)
+internal sealed class AdlxFans(Func<AdlxExports?> load, Func<IReadOnlyList<AmdControl>> gpus, TimeProvider time, AdlxNews news)
     : IAdlxFans, IDisposable
 {
     /// <summary>How long after ADLX failed to start, or orphaned its objects, it is tried again.</summary>
@@ -35,14 +34,15 @@ internal sealed partial class AdlxFans(Func<AdlxExports?> load, Func<IReadOnlyLi
     private bool _disposed;
     private bool _woken;
     private long? _failedAt;
-    private string? _failure;
     private nint _system;
     private nint _services;
     private KeptCard[] _cards = [];
 
-    /// <summary>The GPUs' child's: ADLX from System32, once the library named an AMD GPU; the child has no log of its own.</summary>
+    /// <summary>The GPUs' child's: ADLX from System32, once the library named an AMD GPU.</summary>
     public static AdlxFans ForThisPc(Func<IReadOnlyList<AmdControl>> gpus, TimeProvider time) =>
-        new(AdlxLibrary.Load, gpus, time, NullLogger.Instance);
+        new(AdlxLibrary.Load, gpus, time, new AdlxNews());
+
+    public AdlxNews News => news;
 
     public IReadOnlyList<IAdlxCard> Cards()
     {
@@ -94,25 +94,10 @@ internal sealed partial class AdlxFans(Func<AdlxExports?> load, Func<IReadOnlyLi
     /// <summary>A call answered that ADLX orphaned its objects: they are let go unreleased, and ADLX started again later.</summary>
     public void Orphaned()
     {
-        Orphans(logger);
+        news.State(AdlxSaying.Orphaned);
         Stop(release: false);
         _failedAt = time.GetTimestamp();
     }
-
-    [LoggerMessage(Level = LogLevel.Information, Message = "No AMD card is tuned through ADLX: AMD's driver put no amdadlx64.dll in System32.")]
-    private static partial void NoLibrary(ILogger logger);
-
-    [LoggerMessage(Level = LogLevel.Warning, Message = "AMD's driver has ADLX {Version}, older than 1.4: update AMD's driver for thermi to set its fans.")]
-    private static partial void TooOld(ILogger logger, Version? version);
-
-    [LoggerMessage(Level = LogLevel.Information, Message = "ADLX did not start ({Code}), as before anyone signs in at the PC: thermi tries again.")]
-    private static partial void NotStarted(ILogger logger, string code);
-
-    [LoggerMessage(Level = LogLevel.Information, Message = "ADLX started, and tunes the fans of {Count} AMD cards.")]
-    private static partial void Started(ILogger logger, int count);
-
-    [LoggerMessage(Level = LogLevel.Warning, Message = "ADLX orphaned its objects, as at a sign-out: thermi lets its cards go until it starts again.")]
-    private static partial void Orphans(ILogger logger);
 
     private void TryStart()
     {
@@ -126,7 +111,7 @@ internal sealed partial class AdlxFans(Func<AdlxExports?> load, Func<IReadOnlyLi
         if (Result(code) != AdlxResult.Ok || _system == 0)
         {
             _system = 0;
-            Failed(code.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            Failed(code, null);
             return;
         }
 
@@ -152,8 +137,8 @@ internal sealed partial class AdlxFans(Func<AdlxExports?> load, Func<IReadOnlyLi
             return;
         }
 
-        (_failedAt, _failure) = (null, null);
-        Started(logger, _bound.Count);
+        _failedAt = null;
+        news.State(AdlxSaying.Started, number: _bound.Count);
     }
 
     // Each GPU ADLX lists, with the library's control its PnP id names; an orphan's result stops the listing.
@@ -225,7 +210,7 @@ internal sealed partial class AdlxFans(Func<AdlxExports?> load, Func<IReadOnlyLi
             var version = AdlxLibrary.QueryVersion(loaded);
             if (version is null || version < Oldest)
             {
-                TooOld(logger, version);
+                news.State(AdlxSaying.TooOld, version?.ToString());
                 _absent = true;
                 return null;
             }
@@ -234,7 +219,7 @@ internal sealed partial class AdlxFans(Func<AdlxExports?> load, Func<IReadOnlyLi
         }
         else if (_exports is null)
         {
-            NoLibrary(logger);
+            news.State(AdlxSaying.Absent);
             _absent = true;
         }
 
@@ -286,17 +271,14 @@ internal sealed partial class AdlxFans(Func<AdlxExports?> load, Func<IReadOnlyLi
     private void Ended(AdlxResult result)
     {
         Stop(release: result != AdlxResult.Orphan);
-        Failed(result.ToString());
+        Failed(0, result.ToString());
     }
 
-    private void Failed(string code)
+    // ADLXInitialize's own answer, or what a later call's mapped to; said once until it changes.
+    private void Failed(int code, string? result)
     {
-        if (_failure != code)
-        {
-            NotStarted(logger, code);
-        }
-
-        (_failure, _failedAt) = (code, time.GetTimestamp());
+        news.State(AdlxSaying.NotStarted, result, code);
+        _failedAt = time.GetTimestamp();
     }
 
     // Each bound card and the services let go, released while ADLX holds them, and ADLX terminated; the kept cards stay.
