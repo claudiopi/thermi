@@ -1,6 +1,6 @@
 # 0027. The GPUs are read in a process of their own
 
-**Status**: Accepted; amended by `docs/adr/0029-a-pinned-update-outranks-any-game.md`: the child's opening and pinned reads run in MMCSS's "Pro Audio" class at its critical level, not in the games' class; and by `docs/adr/0030-the-cpu-is-read-in-a-process-of-its-own.md`: the CPU has a process of its own, no child runs in the real-time class, the host waits for an ended child to exit before the next starts, and the budget holds the three processes; and by `docs/adr/0045-librehardwaremonitor-0-9-7-from-its-preview.md`: the host reads a GPUs' line of up to 192 KB, not 64 KB.
+**Status**: Accepted; amended by `docs/adr/0029-a-pinned-update-outranks-any-game.md`: the child's opening and pinned reads run in MMCSS's "Pro Audio" class at its critical level, not in the games' class; and by `docs/adr/0030-the-cpu-is-read-in-a-process-of-its-own.md`: the CPU has a process of its own, no child runs in the real-time class, the host waits for an ended child to exit before the next starts, and the budget holds the three processes; and by `docs/adr/0045-librehardwaremonitor-0-9-7-from-its-preview.md`: the host reads a GPUs' line of up to 192 KB, not 64 KB; and by `docs/adr/0044-fans-are-set-by-the-sensor-service-within-limits-it-keeps.md`: the GPUs' child also reads the coolers' duties from a second pipe, its standard input, a second handle the host passes it, and a replaced child holding a cooler keeps it for its successor before its pipe closes.
 
 ## Context
 

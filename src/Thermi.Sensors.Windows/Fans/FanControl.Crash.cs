@@ -67,14 +67,18 @@ internal sealed partial class FanControl
 
     // Every marked fan counts as crashed before anything is written, whether or not its write lands, or the board is found.
     // A GPU's cooler is not the board's: its card's own mode is its way back, which a give-back child of the GPUs' sets at
-    // once, its mark cleared once it did.
+    // once, its mark cleared once it did; a file that cannot be read says nothing of which were held, so every one goes back.
     private void Marked(bool broken)
     {
         _broken = broken;
         var marked = _file.Fans.Where(fan => fan.Held is not null).Select(fan => fan.Control).ToList();
         _crashed.UnionWith(marked.Where(control => !IsGpu(control)));
         var coolers = marked.Where(IsGpu).ToList();
-        if (coolers.Count > 0 && parts.Coolers is { } gpus)
+        if (broken)
+        {
+            parts.Coolers?.GiveEveryCoolerBack();
+        }
+        else if (coolers.Count > 0 && parts.Coolers is { } gpus)
         {
             coolers.ForEach(control => _unmarked[control] = CrashedRun);
             gpus.GiveBack(coolers);

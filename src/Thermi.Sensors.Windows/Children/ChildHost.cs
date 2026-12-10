@@ -10,7 +10,8 @@ namespace Thermi.Sensors.Windows.Children;
 /// The host's side of one kind of child, the GPUs' (docs/adr/0027-the-gpus-are-read-in-a-process-of-their-own.md) or the
 /// CPU's (docs/adr/0030-the-cpu-is-read-in-a-process-of-its-own.md). A child starts with the host's first read after it had
 /// none, and the GPUs' is replaced, without a second's blank, when it asks for a successor or the rescan comes due: the
-/// next starts, and once its first line came, the old one's pipe closes. One that exits is a death; one that falls silent
+/// next starts, and once its first line came, the old one's pipe closes, or, holding a GPU's cooler, once it said it keeps
+/// it for its successor. One that exits is a death; one that falls silent
 /// is ended, and is a death once it exited, logged with its exit code; the next starts only then, once
 /// <see cref="ChildRests"/> allows, while its last values age out. Each second a tick of the host's own counts the
 /// silences, ends a replaced child that has not exited, and every child a minute after the host's last read.
@@ -282,6 +283,7 @@ internal sealed partial class ChildHost : IGpuCoolers, IDisposable
     {
         if (child is not null)
         {
+            Retiring(child);
             child.Process.Close();
             _retiring.Add((child.Process, _time.GetTimestamp()));
         }
@@ -291,8 +293,9 @@ internal sealed partial class ChildHost : IGpuCoolers, IDisposable
     {
         foreach (var (child, closed) in _retiring.ToList())
         {
-            if (child.Exit is not null)
+            if (child.Exit is { } code)
             {
+                RetiredExited(child, code);
                 child.Dispose();
                 _retiring.Remove((child, closed));
             }

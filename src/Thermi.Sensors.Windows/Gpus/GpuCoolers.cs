@@ -7,6 +7,9 @@ namespace Thermi.Sensors.Windows.Gpus;
 /// <summary>A cooler the GPUs' child can set: what it tells the host of it, and the library's control.</summary>
 internal sealed record CoolerControl(CoolerOffer Offer, IControl Control);
 
+/// <summary>What the child's line tells of its coolers, taken at once: those held, whether it kept them, and the host's last line it read.</summary>
+internal sealed record CoolersSaid(IReadOnlyList<string> Holding, bool Kept, long Heard);
+
 /// <summary>
 /// The GPUs' child's side of the coolers (docs/adr/0044-fans-are-set-by-the-sensor-service-within-limits-it-keeps.md): it
 /// reads the host's <see cref="CoolerLine"/>s from its own pipe and sets each duty through the library's control, never
@@ -14,7 +17,8 @@ internal sealed record CoolerControl(CoolerOffer Offer, IControl Control);
 /// manual mode outlives the process that set it, so its dead-man switch gives every held cooler back and ends the process
 /// once the host wrote no line for <see cref="Silence"/>, or its pipe broke, which only a held cooler arms. A replaced
 /// child told to keep its coolers leaves them as they are for its successor, which adopts them; a give-back child, started
-/// after a death, adopts a dead one's coolers, hands them back with its first line, and ends.
+/// after a death, hands every cooler it opened back with the host's first line, whatever its index now, and ends, or as
+/// its pipe breaks; the host ends one that hears nothing.
 /// </summary>
 internal sealed class GpuCoolers : IDisposable
 {
@@ -31,12 +35,14 @@ internal sealed class GpuCoolers : IDisposable
     private readonly ITimer _ticks;
     private readonly bool _givesBack;
     private long _heardAt;
+    private long _heard;
+    private bool _kept;
     private bool _ended;
 
     /// <param name="time">The clock the silence is counted on.</param>
     /// <param name="controls">The coolers the child opened; none before its GPUs opened.</param>
     /// <param name="end">Ends the process with its code, once every cooler went back.</param>
-    /// <param name="givesBack">A give-back child's: it ends once its first line handed its coolers back.</param>
+    /// <param name="givesBack">A give-back child's: it ends once the host's first line handed every cooler back.</param>
     public GpuCoolers(TimeProvider time, Func<IReadOnlyList<CoolerControl>> controls, Action<int> end, bool givesBack = false)
     {
         (_time, _controls, _end, _givesBack) = (time, controls, end, givesBack);
@@ -91,30 +97,13 @@ internal sealed class GpuCoolers : IDisposable
         }
     }
 
-    /// <summary>The coolers held now, which the child's line tells the host, so it clears a mark only once one went back.</summary>
-    public IReadOnlyList<string> Holding
+    /// <summary>What the child's line tells now, so the host clears a mark only once a cooler went back.</summary>
+    public CoolersSaid Said()
     {
-        get
+        lock (_lock)
         {
-            lock (_lock)
-            {
-                return [.. _held];
-            }
+            return new([.. _held], _kept, _heard);
         }
-    }
-
-    /// <summary>Whether the host told this child to keep its coolers for its successor, which it did.</summary>
-    public bool Kept
-    {
-        get
-        {
-            lock (_lock)
-            {
-                return field;
-            }
-        }
-
-        private set;
     }
 
     public void Dispose() => _ticks.Dispose();
@@ -129,11 +118,18 @@ internal sealed class GpuCoolers : IDisposable
                 return false;
             }
 
+            _heard = line.Seq;
             if (line.Keep)
             {
-                (_ended, Kept) = (true, true);
+                (_ended, _kept) = (true, true);
                 _held.Clear();
                 return false;
+            }
+
+            if (_givesBack)
+            {
+                SetEveryDefault();
+                return true;
             }
 
             _heardAt = _time.GetTimestamp();
@@ -153,8 +149,17 @@ internal sealed class GpuCoolers : IDisposable
                 }
             }
 
-            _ended = _givesBack;
-            return _givesBack;
+            return false;
+        }
+    }
+
+    private void SetEveryDefault()
+    {
+        _ended = true;
+        _held.Clear();
+        foreach (var cooler in _controls())
+        {
+            cooler.Control.SetDefault();
         }
     }
 
@@ -162,7 +167,7 @@ internal sealed class GpuCoolers : IDisposable
     {
         lock (_lock)
         {
-            if (_ended || (_held.Count == 0 && !_givesBack) || _time.GetElapsedTime(_heardAt) < Silence)
+            if (_ended || _held.Count == 0 || _time.GetElapsedTime(_heardAt) < Silence)
             {
                 return;
             }
@@ -172,10 +177,19 @@ internal sealed class GpuCoolers : IDisposable
     }
 
     // A child that held no cooler leaves as it did before it read the host, at its next line once its output breaks; a
-    // give-back child the host never told what to give back leaves at once.
+    // give-back child whose pipe broke hands every cooler back all the same, as no other child writes while it runs.
     private void Leave()
     {
-        if (GaveBack() || _givesBack)
+        if (_givesBack)
+        {
+            lock (_lock)
+            {
+                SetEveryDefault();
+            }
+
+            _end(ChildExits.Unheard);
+        }
+        else if (GaveBack())
         {
             _end(ChildExits.Unheard);
         }

@@ -91,16 +91,20 @@ public sealed partial class FanControlTests
         Assert.NotNull(Mark(pc));
     }
 
+    // The give-back child dies too before it says it opened: the cooler stays as the dead child left it through the rest,
+    // twice as long after two deaths, which the next child, with no duty to send, then hands back; once its card reads for 30 s, the cooler is held again.
     private static void Died(Pc pc, GpusChild gpus)
     {
+        gpus.GiveBackDies = true;
         gpus.Last.Crash();
         pc.Seconds(2);
+        Assert.True(gpus.Last.GivesBack);
+        Assert.Equal(Fault, gpus.Last.Exit);
+        Assert.True(gpus.Card.Manual);
+        pc.Seconds(120);
         gpus.Card.Until(() => !gpus.Card.Manual);
-        Assert.True(gpus.Last.GivesBack);
-        Assert.Equal(0, gpus.Last.Exit);
-        pc.Seconds(30);
-        Assert.True(gpus.Last.GivesBack);
-        pc.Seconds(65);
+        Assert.False(gpus.Last.GivesBack);
+        pc.Seconds(35);
         gpus.Card.Until(() => gpus.Card.Manual && gpus.Card.Sets == gpus.Sent);
         gpus.HostDies(pc);
         Assert.True(gpus.Card.Manual);
@@ -229,6 +233,9 @@ public sealed partial class FanControlTests
 
         public NvidiaCard Card { get; } = new();
 
+        /// <summary>Whether the next give-back child crashes as it opens, before its first line.</summary>
+        public bool GiveBackDies { get; set; }
+
         /// <summary>The GPUs' sensors read nothing while no GPUs' child reads them, a give-back child aside.</summary>
         public Func<string, bool> Unread => id =>
             id.StartsWith("/gpu-", StringComparison.Ordinal) && !_children.Exists(child => child.Exit is null && !child.GivesBack);
@@ -282,6 +289,12 @@ public sealed partial class FanControlTests
         {
             var offer = new CoolerOffer(GpuControl, "GPU Fan", "GpuNvidia", NvidiaCard.Minimum);
             _children.Add(new Child(_time, new CoolerControl(offer, new CardControl(Card)), line, givesBack));
+            if (givesBack && GiveBackDies)
+            {
+                GiveBackDies = false;
+                Last.Crash();
+            }
+
             return Last;
         }
     }
@@ -313,16 +326,21 @@ public sealed partial class FanControlTests
 
         public bool Successor { get; set; }
 
-        public IReadOnlyList<string> Holding => _coolers.Holding;
+        public IReadOnlyList<string> Holding => _coolers.Said().Holding;
 
-        public void Line() => _line(this, new ChildLine([])
+        public void Line()
         {
-            Successor = Successor,
-            NvidiaLoopStopped = true,
-            Coolers = [_cooler.Offer],
-            Holding = _coolers.Holding is { Count: > 0 } held ? held : null,
-            Kept = _coolers.Kept,
-        });
+            var said = _coolers.Said();
+            _line(this, new ChildLine([])
+            {
+                Successor = Successor,
+                NvidiaLoopStopped = true,
+                Coolers = [_cooler.Offer],
+                Holding = said.Holding is { Count: > 0 } held ? held : null,
+                Kept = said.Kept,
+                HeardLine = said.Heard,
+            });
+        }
 
         public int Sent { get; private set; }
 

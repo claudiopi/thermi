@@ -25,6 +25,10 @@ public sealed record CoolerLine(IReadOnlyDictionary<string, double> Duties)
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public IReadOnlyList<string> Adopt { get; init; } = [];
 
+    /// <summary>The line's number, which the child's lines give back once it read it.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public long Seq { get; init; }
+
     /// <summary>To a replaced child: leave every cooler as it is, and set nothing more, as its successor takes them.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool Keep { get; init; }
