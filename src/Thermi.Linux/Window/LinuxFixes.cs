@@ -1,5 +1,6 @@
 using Thermi.Core.Bridge;
 using Thermi.Linux.Agents;
+using Thermi.Linux.Updates;
 
 namespace Thermi.Linux.Window;
 
@@ -11,7 +12,6 @@ namespace Thermi.Linux.Window;
 internal static class LinuxFixes
 {
     private const string SystemdRun = "/usr/bin/systemd-run";
-    private const string Pkexec = "/usr/bin/pkexec";
 
     private const string Fallback = "thermi-overlay.service";
 
@@ -43,7 +43,7 @@ internal static class LinuxFixes
             thermi]);
 
     /// <summary>Starts the sensor service's socket behind polkit's prompt: false when the person declined or it failed.</summary>
-    public static Task<bool> StartService() => RunAsync(Pkexec, [UserUnit.Systemctl, "start", "thermi-sensors.socket"]);
+    public static Task<bool> StartService() => RunAsync(SystemUpdates.Pkexec, [UserUnit.Systemctl, "start", "thermi-sensors.socket"]);
 
     /// <summary>
     /// Asks GNOME's session to sign out, which the Shell's own dialog confirms with the person, as its menu's Log Out does

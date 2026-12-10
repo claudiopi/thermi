@@ -4,7 +4,7 @@ namespace Thermi.Linux.Tests.Acceptance;
 public sealed partial class PackageTests
 {
     /// <summary>A distribution's own package tool, as a person runs it.</summary>
-    private sealed record Tool(string Image, string Format)
+    internal sealed record Tool(string Image, string Format)
     {
         private const string Aur = Prepared.Aur;
 
@@ -175,12 +175,13 @@ public sealed partial class PackageTests
             ? $"DEBIAN_FRONTEND=noninteractive apt-get install -y $(find {Container.Work}/channel -name '{package}_{version}*_amd64.deb' | head -n 1)"
             : $"dnf install -y $(find {Container.Work}/channel -name '{package}-{version}*.x86_64.rpm' | head -n 1)";
 
-        // A removal that leaves the libraries the packages brought, as apt's and pacman's do, so they install again offline.
-        public string Remove() => Format switch
+        // A removal of the desktop's packages, or the ones named, that leaves the libraries they brought, as apt's and pacman's
+        // do, so they install again offline.
+        public string Remove(string? packages = null) => Format switch
         {
-            "deb" => $"apt-get remove -y {Desktop}",
-            "rpm" => $"dnf remove -y --setopt=clean_requirements_on_remove=False {Desktop}",
-            _ => $"pacman -R --noconfirm {Desktop}",
+            "deb" => $"apt-get remove -y {packages ?? Desktop}",
+            "rpm" => $"dnf remove -y --setopt=clean_requirements_on_remove=False {packages ?? Desktop}",
+            _ => $"pacman -R --noconfirm {packages ?? Desktop}",
         };
 
         // A removal of everything the packages wrote outside each person's home, which only apt tells from a removal.
@@ -228,8 +229,8 @@ public sealed partial class PackageTests
         public string Unattended => Format == "deb" ? "" : "dnf5-plugin-automatic";
 
         // Whether the PC, updated with no one to answer it, has <paramref name="version"/> of thermi-sensors: dnf-automatic
-        // installs it. unattended-upgrades takes only the distribution's own, and apt's update after reads the indexes
-        // anew, which an update here would leave it nothing to fetch of. The container has no network for dnf-automatic to
+        // installs it. What unattended-upgrades would take, UpdatesSwitchTests asks; here apt's update after reads the
+        // indexes anew, which an update here would leave it nothing to fetch of. The container has no network for dnf-automatic to
         // wait on.
         public string UpdateUnattended(string version) => Format == "deb"
             ? "true"

@@ -146,14 +146,14 @@ public sealed class GpuProcessWindowsTests
             "ended" => "firstWait=20;linger=2",
             _ => "firstWait=20",
         };
-        await using var rig = new ChildRig(kind == "user" ? "user" : "console", periods);
+        await using var rig = new ChildRig(kind == "user" ? "user" : "console", periods, first: kind == "in time" ? "gpus:line" : "");
         await rig.ListenAsync();
         using var child = await rig.NextChildAsync();
         switch (kind)
         {
             case "in time":
-                child.Tell("line");
-                Assert.True(ChildRig.HasGpus(await rig.SnapshotAsync(_ => true, what: "at all")));
+                await rig.SnapshotAsync(_ => true, what: "at all");
+                Assert.True(ChildRig.HasGpus(rig.Snapshots[0].Snapshot));
                 break;
             case "late":
                 Assert.False(ChildRig.HasGpus(await rig.SnapshotAsync(_ => true, what: "at all")));

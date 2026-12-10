@@ -19,6 +19,28 @@ internal static class DesktopLooks
 
     private const int PortalTimeout = 1000;
 
+    // GTK's minor version from which it has GtkInterfaceColorScheme, and that enum's dark and light.
+    private const int InterfaceColorScheme = 20;
+    private const int SchemeDark = 2;
+    private const int SchemeLight = 3;
+
+    /// <summary>
+    /// Tells GTK the scheme an app prefers: GTK 4.20 takes it as gtk-interface-color-scheme, and warns of each set of the
+    /// older gtk-application-prefer-dark-theme, which an older GTK, as 4.14, takes alone.
+    /// </summary>
+    public static void PreferScheme(Gtk.Settings settings, bool dark)
+    {
+        if (Gtk.Functions.GetMinorVersion() < InterfaceColorScheme)
+        {
+            settings.GtkApplicationPreferDarkTheme = dark;
+            return;
+        }
+
+        using var value = new GObject.Value(GObject.Functions.TypeFromName("GtkInterfaceColorScheme"));
+        value.SetEnum(dark ? SchemeDark : SchemeLight);
+        settings.SetProperty("gtk-interface-color-scheme", value);
+    }
+
     /// <summary>
     /// Whether the desktop's panels are light, which "Match taskbar" follows as on Windows: KDE Plasma's as its Plasma theme
     /// paints them (<see cref="LightPlasmaPanels"/>). GNOME's top bar is dark in both schemes, and wlroots' bars and X11's
