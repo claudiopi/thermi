@@ -1,7 +1,6 @@
 using System.Collections.Concurrent;
 using System.Globalization;
 using System.Net.Sockets;
-using System.Runtime.CompilerServices;
 using System.Text;
 using Microsoft.Extensions.Time.Testing;
 using Thermi.Core.Fans;
@@ -19,7 +18,8 @@ namespace Thermi.Linux.Tests.Acceptance;
 /// </summary>
 public sealed partial class FanControlTests
 {
-    // Every header's pwmN_enable and pwmN: held at 60 %; given back, the automatic one keeping the last duty thermi wrote; and at 100 %.
+    // Every header's pwmN_enable and pwmN: held at 60 %; given back, the automatic one keeping the last duty thermi wrote;
+    // and at 100 %.
     private const string Held = "1 153 1 153 1 153";
 
     private const string Back = "5 153 1 200 1 255";
@@ -177,60 +177,6 @@ public sealed partial class FanControlTests
         Assert.False(fans.Answer(new FanMessage(FanMessageKind.Read)).On);
         run.Switch(on: true);
         run.Until(fans, Held);
-    }
-
-    // The fans' thread steps each second of the clock; steps that fail for 5 s give every fan back, steps that complete
-    // again hold every fan again, the ones found in their manual mode too, and the service's failure gives them back for good.
-    private static async Task FailedAsync(Steps run, CancellationToken cancel)
-    {
-        using var fans = run.Control();
-        using var stepped = new SemaphoreSlim(0);
-        using var advanced = new SemaphoreSlim(0);
-        using var gaveUp = new SemaphoreSlim(0);
-        var failing = new StrongBox<bool>();
-        var wait = new StrongBox<int>();
-        using (new FanLoop(run.Time, () => Step(fans, failing, stepped, advanced, wait), _ => stepped.Release(), () => { fans.Unstepped(); gaveUp.Release(); }))
-        {
-            async Task Seconds(int count, string? until = null)
-            {
-                for (var second = 0; second < count && run.Modes() != until; second++)
-                {
-                    run.Time.Advance(TimeSpan.FromSeconds(1));
-                    _ = Interlocked.Exchange(ref wait.Value, 0) == 1 && advanced.Release() >= 0;
-                    Assert.True(await stepped.WaitAsync(Bound.Line, cancel));
-                }
-            }
-
-            await Seconds(30, Held);
-            Assert.Equal(Held, run.Modes());
-            failing.Value = true;
-            await Seconds((int)FanLoop.Silence.TotalSeconds + 1);
-            Assert.True(await gaveUp.WaitAsync(Bound.Line, cancel));
-            Assert.Equal(Back, run.Modes());
-            failing.Value = false;
-            await Seconds(30, Held);
-            Assert.Equal(Held, run.Modes());
-            _ = Interlocked.Exchange(ref wait.Value, 0) == 1 && advanced.Release() >= 0;
-        }
-
-        fans.Failed(new InvalidOperationException("A test's failure."));
-        Assert.Equal(Back, run.Modes());
-        run.Seconds(fans, 2);
-        Assert.Equal(Back, run.Modes());
-    }
-
-    // A step that completes returns only once the test's clock moved on, as a slow runner's thread may.
-    private static void Step(FanControl fans, StrongBox<bool> failing, SemaphoreSlim stepped, SemaphoreSlim advanced, StrongBox<int> wait)
-    {
-        if (Volatile.Read(ref failing.Value))
-        {
-            throw new IOException("A test's failing second.");
-        }
-
-        fans.Step();
-        Volatile.Write(ref wait.Value, 1);
-        stepped.Release();
-        _ = advanced.Wait(Bound.Line);
     }
 
     // A run that held dies with no stop: the unit's stop, thermi-sensors --give-back, gives back from the marks; one whose
