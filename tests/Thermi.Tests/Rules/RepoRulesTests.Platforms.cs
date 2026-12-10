@@ -21,8 +21,12 @@ public sealed partial class RepoRulesTests
         ["Thermi.Sensors.Windows/Children/ChildHost.Said.cs"] = "what ChildHost logs of its children's lines, beside it",
         ["Thermi.Sensors.Windows/Children/ChildHost.Coolers.cs"] = "ChildHost's handing of the GPUs' coolers between its children, beside it",
         ["Thermi.Sensors.Windows/Children/ChildHost.Adlx.cs"] = "what ChildHost tells the GPUs' child of the cards AMD's ADLX tunes, beside it",
-        ["Thermi.Sensors.Windows/Gpus/IAdlxFans.cs"] = "the cards AMD's ADLX library tunes, as its driver's amdadlx64.dll, on Windows alone, answers",
-        ["Thermi.Sensors.Windows/Gpus/AdlxCoolers.cs"] = "the GPUs' child's curves on the cards AMD's ADLX library tunes, on Windows alone",
+        ["Thermi.Sensors.Windows/Gpus/Adlx/IAdlxFans.cs"] = "the cards AMD's ADLX library tunes, as its driver's amdadlx64.dll, on Windows alone, answers",
+        ["Thermi.Sensors.Windows/Gpus/Adlx/AdlxCoolers.cs"] = "the GPUs' child's curves on the cards AMD's ADLX library tunes, on Windows alone",
+        ["Thermi.Sensors.Windows/Gpus/Adlx/AdlxFans.cs"] = "ADLX's start and its cards, each call through AdlxCalls' slots of the driver's amdadlx64.dll",
+        ["Thermi.Sensors.Windows/Gpus/Adlx/TunedCard.cs"] = "a card's fan tuning, each call through AdlxCalls' slots of the driver's amdadlx64.dll",
+        ["Thermi.Sensors.Windows/Gpus/Adlx/AdlxNews.cs"] = "what the GPUs' child says of the driver's amdadlx64.dll and its cards, for the host's log",
+        ["Thermi.Sensors.Windows/Gpus/Adlx/KeptCard.cs"] = "a card ADLX matched, kept across its sign-outs, each call through the TunedCard bound now",
         ["Thermi.Sensors.Windows/Children/HostedChild.cs"] = "a child ChildHost started: its silence, its first line's wait and what the host said of it",
         ["Thermi.Sensors.Windows/Children/ChildCommand.cs"] = "what ChildHost starts for each child: thermi-sensors.exe beside it, its argument and periods",
         ["Thermi.Sensors.Windows/Service/ProcessText.cs"] = "the command line and environment block CreateProcess takes, as Windows' rules write them",
@@ -101,22 +105,6 @@ public sealed partial class RepoRulesTests
         ["Thermi.Sensors.Linux/Updates/UpdatesVerbs.cs"] = "the updates verbs: apt's or dnf's repository file and unattended-upgrades' drop-in, as root",
     };
 
-    // The libraries a Linux project calls by hand, and why: GirCore generates the rest from GObject's introspection data
-    // (docs/adr/0019-linux.md), as CsWin32 does Win32's.
-    private static readonly Dictionary<string, string> DeclaredByHand = new(StringComparer.Ordinal)
-    {
-        ["libnvidia-ml.so.1"] = "NVML, NVIDIA's driver library, has no introspection data, and loads only where the driver is installed",
-        ["libgtk4-layer-shell.so.0"] = "gtk4-layer-shell's few calls, which GirCore does not ship",
-        ["libc"] = "dlopen, to load gtk4-layer-shell before GTK, which .NET's NativeLibrary cannot load for every library after; "
-            + "mallopt, to cap malloc's arenas in an overlay no unit started, as no API of .NET's does; "
-            + "and syscall, for pidfd_open and pidfd_send_signal, which end a process checked by its start, as .NET has no pidfd",
-        ["libX11.so.6"] = "Xlib's few calls for an overlay's window on X11, which has no introspection data",
-        ["libgtk-4.so.1"] = "GDK's X11 calls, gdk_x11_*, which GTK's introspection data leaves out",
-        ["libXext.so.6"] = "X11's input shape of an overlay's window, which GDK 4 does not set from its input region",
-        ["libxcb.so.1"] = "XCB's few calls to grab hotkeys and watch the root window on X11, on connections of thermi's own; it has no introspection data",
-        ["libXrandr.so.2"] = "RandR's EDID of a monitor's output on X11, which GDK does not tell, for its id",
-    };
-
     // The files of the macOS projects that call no macOS-only API, and why each stays there all the same.
     private static readonly Dictionary<string, string> NeedNoMacOSApi = new(StringComparer.Ordinal)
     {
@@ -169,70 +157,6 @@ public sealed partial class RepoRulesTests
         ["Thermi.Sensors.MacOS/Source/RecordedMac.cs"] = "a recording of what a Mac's IOKit answered, replayed in its place",
         ["Thermi.Sensors.MacOS/Source/RecordingMac.cs"] = "what a Mac's IOKit answers, kept as a recording while the readers read it",
     };
-
-    // The libraries a macOS project calls by hand, and why: .NET's macOS bindings call the frameworks (docs/adr/0021-macos.md),
-    // and what they leave out, and what a project of plain .NET with no bindings calls, is listed here.
-    private static readonly Dictionary<string, string> MacDeclaredByHand = new(StringComparer.Ordinal)
-    {
-        ["/System/Library/Frameworks/IOKit.framework/IOKit"] =
-            "the registry, the SMC's user client and the HID event system's sensors, for the service, which is plain .NET with no bindings",
-        ["/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation"] =
-            "the strings, numbers and dictionaries IOKit and IOReport answer in, for the service, which is plain .NET with no bindings; "
-            + "and in thermi the window server's list of windows and the attributed strings a text is laid out from, read each second, "
-            + "which .NET's bindings would wrap anew each time, each wrapper holding a GC handle until a full collection",
-        ["/System/Library/Frameworks/CoreText.framework/CoreText"] =
-            "a text's line laid out from CoreFoundation's attributed string, which .NET's bindings take only as their own NSAttributedString",
-        ["/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics"] =
-            "the windows on the screen and each monitor's maker, model and serial numbers, which .NET's bindings leave out, and the window "
-            + "server's switch that lets an app never active set the pointer's shape, and whether a session has the window server at all",
-        ["/System/Library/Frameworks/Carbon.framework/Carbon"] = "Carbon's hot keys, which reach an app that is never active with no permission asked",
-        ["/System/Library/Frameworks/Security.framework/Security"] =
-            "SessionGetInfo's session of the caller, which tells thermi-cli, plain .NET with no bindings, a login over SSH",
-        ["/usr/lib/libIOReport.dylib"] = "IOReport, the chip's energy and performance states, which macOS ships with no header and nothing binds",
-        ["/usr/lib/libSystem.B.dylib"] =
-            "Mach's counters, sysctl, launchd's launch_activate_socket, geteuid, lstat's owner of a file, realpath, "
-            + "proc_pidpath and proc_pidpath_audittoken's programs of a link's ends, setsid, kill's end of thermi's other processes "
-            + "and of a process the person ends, proc_listallpids and proc_pidinfo's processes with mach_timebase_info's unit of their "
-            + "CPU time, clock_gettime_nsec_np's clock that counts the time asleep, and for an update renamex_np's swap of two folders and "
-            + "access, which .NET does not wrap",
-    };
-
-    // CsWin32 generates every Win32 declaration from a NativeMethods.txt, GirCore every GObject library's, and .NET's macOS
-    // bindings every framework's; one written by hand is a layout nobody checks. A Linux or macOS project's may call by hand
-    // only its OS's libraries listed, by name or by a constant of its file.
-    [Fact]
-    public void NoWin32CallIsDeclaredByHand()
-    {
-        var declared = RepoFiles([".cs"]).SelectMany(path =>
-        {
-            var text = File.ReadAllText(path);
-            var file = Relative(path).Replace('\\', '/');
-            (Dictionary<string, string>? Listed, string How) rule = LinuxProject().IsMatch(file) ? (DeclaredByHand, "generate it with GirCore")
-                : MacOSProject().IsMatch(file) ? (MacDeclaredByHand, "call it through .NET's macOS bindings")
-                : (null, "");
-            var (listed, how) = rule;
-            return File.ReadLines(path)
-                .Select((line, index) => (Import: HandImport().Match(line), Number: index + 1))
-                .Where(entry => entry.Import.Success && listed?.ContainsKey(Library(entry.Import.Groups["library"].Value, text)) != true)
-                .Select(entry => listed is not null
-                    ? $"{Relative(path)}:{entry.Number} declares a call by hand: {how}, or list its library here with why"
-                    : $"{Relative(path)}:{entry.Number} declares a Win32 call by hand: list it in NativeMethods.txt");
-        });
-
-        AssertNone(declared);
-    }
-
-    // The library an import names: a string, or a constant its file declares.
-    private static string Library(string named, string text)
-    {
-        var constant = $@"\bconst\s+string\s+{Regex.Escape(named.Split('.')[^1])}\s*=\s*""(?<library>[^""]*)""";
-        return named.StartsWith('"') ? named.Trim('"') : Regex.Match(text, constant, RegexOptions.None, TimeSpan.FromSeconds(1)).Groups["library"].Value;
-    }
-
-    // The attribute anywhere in a line: qualified, with its Attribute suffix, or after another one in the same brackets.
-    [GeneratedRegex(
-        @"\b(DllImport|LibraryImport)(Attribute)?\s*\(\s*(?<library>""[^""]*""|[\w.]+)?", RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
-    private static partial Regex HandImport();
 
     // A file of a Linux project, or of the Linux tests.
     [GeneratedRegex(@"^(src|tests)/Thermi(\.\w+)*\.Linux(\.Tests)?/", RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
@@ -357,10 +281,12 @@ public sealed partial class RepoRulesTests
                 .Select(name => $"src/{name} is listed as needing no {os}-only API, but it is gone or uses one: drop it from the list"));
     }
 
+    // Windows' namespaces and libraries, and a call through an unmanaged function pointer: CsWin32 generates every Win32
+    // call, so in a Windows project such a pointer only reaches a Windows library the rule on calls by hand lists.
     [GeneratedRegex(
         @"\bWindows\.Win32\b|\bPInvoke\.|\bMicrosoft\.Win32\b|\bMicrosoft\.Web\.WebView2\b|\bSystem\.Drawing\b|\bSystem\.ServiceProcess\b"
             + @"|\bSystem\.Security\.(AccessControl|Principal)\b|\bEventLog\w*|\bLibreHardwareMonitor\b|\bThermi\.Trust\b|""runas"""
-            + @"|\bSupportedOSPlatform\(""windows",
+            + @"|\bSupportedOSPlatform\(""windows|\bdelegate\s*\*\s*unmanaged\b",
         RegexOptions.ExplicitCapture,
         matchTimeoutMilliseconds: 1000)]
     private static partial Regex WindowsApi();

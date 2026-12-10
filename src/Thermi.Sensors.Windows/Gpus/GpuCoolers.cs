@@ -1,8 +1,7 @@
 using LibreHardwareMonitor.Hardware;
-using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Logging.Abstractions;
 using Thermi.Core.Pipe;
 using Thermi.Core.Sensors.Children;
+using Thermi.Sensors.Windows.Gpus.Adlx;
 
 namespace Thermi.Sensors.Windows.Gpus;
 
@@ -11,7 +10,7 @@ internal sealed record CoolerControl(CoolerOffer Offer, IControl Control);
 /// <summary>What the child's line tells of its coolers, taken at once: those held, whether it kept them, and the host's last line it read.</summary>
 internal sealed record CoolersSaid(IReadOnlyList<string> Holding, bool Kept, long Heard)
 {
-    /// <summary>The coolers it can set: LibreHardwareMonitor's, but on a card ADLX tunes, and ADLX's.</summary>
+    /// <summary>The coolers it can set: LibreHardwareMonitor's, but on a card ADLX tunes or, once a line woke it, may yet tune, and ADLX's.</summary>
     public IReadOnlyList<CoolerOffer> Offers { get; init; } = [];
 
     /// <summary>The cards ADLX tunes it let go of, writing nothing, as another program set their curve.</summary>
@@ -27,7 +26,8 @@ internal sealed record CoolersSaid(IReadOnlyList<string> Holding, bool Kept, lon
 /// child told to keep its coolers leaves them as they are for its successor, which adopts them; a give-back child, started
 /// after a death, hands back every NVIDIA cooler it opened, whatever its index now, and the AMD ones the host names, with
 /// the host's first line, and ends, or as its pipe breaks; the host ends one that hears nothing. A card ADLX tunes goes
-/// through <see cref="AdlxCoolers"/> alone, the same ways, and the library's control never touches it.
+/// through <see cref="AdlxCoolers"/> alone, the same ways, and the library's control never touches it; a cooler a line
+/// hands over whose mark says Overdrive 5 held it goes back or is adopted through it, freed before ADLX starts.
 /// </summary>
 internal sealed class GpuCoolers : IDisposable
 {
@@ -54,12 +54,11 @@ internal sealed class GpuCoolers : IDisposable
     /// <param name="end">Ends the process with its code, once every cooler went back.</param>
     /// <param name="givesBack">A give-back child's: it ends once the host's first line handed every cooler back.</param>
     /// <param name="adlx">The cards ADLX tunes, which LibreHardwareMonitor's control then never touches.</param>
-    /// <param name="logger">Where what ADLX answered the cards is said.</param>
     public GpuCoolers(
-        TimeProvider time, Func<IReadOnlyList<CoolerControl>> controls, Action<int> end, bool givesBack = false, IAdlxFans? adlx = null, ILogger? logger = null)
+        TimeProvider time, Func<IReadOnlyList<CoolerControl>> controls, Action<int> end, bool givesBack = false, IAdlxFans? adlx = null)
     {
         (_time, _controls, _end, _givesBack) = (time, controls, end, givesBack);
-        _adlx = new AdlxCoolers(adlx ?? NoAdlxFans.Instance, logger ?? NullLogger.Instance);
+        _adlx = new AdlxCoolers(adlx ?? NoAdlxFans.Instance);
         _heardAt = time.GetTimestamp();
         _ticks = time.CreateTimer(_ => Ticked(), null, Tick, Tick);
     }
@@ -118,7 +117,7 @@ internal sealed class GpuCoolers : IDisposable
         {
             return new([.. _held, .. _adlx.Holding], _kept, _heard)
             {
-                Offers = [.. Lhm().Select(cooler => cooler.Offer), .. _adlx.Offers()],
+                Offers = [.. _controls().Where(cooler => _adlx.Offered(cooler.Offer.Control)).Select(cooler => cooler.Offer), .. _adlx.Offers()],
                 Taken = _adlx.Taken,
             };
         }
@@ -145,6 +144,8 @@ internal sealed class GpuCoolers : IDisposable
                 return null;
             }
 
+            _adlx.Overdrive(line);
+            _adlx.Wake();
             if (_givesBack)
             {
                 return SetEveryDefault(line.All ? null : line.Adopt, line) ? 0 : ChildExits.NotBack;
@@ -172,7 +173,8 @@ internal sealed class GpuCoolers : IDisposable
         }
     }
 
-    // LibreHardwareMonitor's coolers but on a card ADLX tunes, whose Overdrive 5 call would be a second writer.
+    // LibreHardwareMonitor's coolers it writes: none on a card ADLX tunes or may yet tune, whose Overdrive 5 call would be a
+    // second writer.
     private List<CoolerControl> Lhm() => [.. _controls().Where(cooler => !_adlx.Tunes(cooler.Offer.Control))];
 
     // Every NVIDIA cooler, whose index may have moved since a driver's reset, and the others the host names: an AMD card's
@@ -187,7 +189,7 @@ internal sealed class GpuCoolers : IDisposable
             cooler.Control.SetDefault();
         }
 
-        return line is null || _adlx.GiveNamedBack(line);
+        return line is null || _adlx.GiveNamedBack(line, _controls().Select(cooler => cooler.Offer.Control));
     }
 
     private void Ticked()

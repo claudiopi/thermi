@@ -1,8 +1,7 @@
-using Microsoft.Extensions.Logging;
 using Thermi.Core.Fans;
 using Thermi.Core.Sensors.Children;
 
-namespace Thermi.Sensors.Windows.Gpus;
+namespace Thermi.Sensors.Windows.Gpus.Adlx;
 
 /// <summary>
 /// The GPUs' child's side of the cards ADLX tunes (docs/adr/0047-amd-gpus-fans-are-set-through-adlx.md), under
@@ -14,7 +13,7 @@ namespace Thermi.Sensors.Windows.Gpus;
 /// write that asks for a reset, is another program's: the card is let go, writing nothing, and said taken until the host
 /// stops sending its duty.
 /// </summary>
-internal sealed partial class AdlxCoolers(IAdlxFans adlx, ILogger logger)
+internal sealed class AdlxCoolers(IAdlxFans adlx)
 {
     /// <summary>AMD's cards' hardware type, which the allow list judges and whose limit the ramp takes.</summary>
     public const string Kind = "GpuAmd";
@@ -27,6 +26,7 @@ internal sealed partial class AdlxCoolers(IAdlxFans adlx, ILogger logger)
     // Cards whose way back did not read back, warned of once, until one does.
     private readonly HashSet<string> _notBack = new(StringComparer.Ordinal);
     private HashSet<string> _find = new(StringComparer.Ordinal);
+    private bool _woken;
 
     public bool Any => _held.Count > 0 || _returning.Count > 0;
 
@@ -34,8 +34,34 @@ internal sealed partial class AdlxCoolers(IAdlxFans adlx, ILogger logger)
 
     public IReadOnlyList<string> Taken => [.. _taken];
 
-    /// <summary>Whether ADLX tunes the card of this control, which LibreHardwareMonitor's control then never touches.</summary>
-    public bool Tunes(string control) => adlx.Cards().Any(card => card.Control == control);
+    /// <summary>Whether ADLX tunes, or may yet tune, the card of this control, which LibreHardwareMonitor's control then never writes.</summary>
+    public bool Tunes(string control) => adlx.MayTune(control);
+
+    /// <summary>
+    /// Whether LibreHardwareMonitor's control of this card is offered: ADLX does not tune it, or no line woke ADLX yet and it
+    /// lists no card for it. While fan control is off, so before any line, an AMD card then waits for its calibration as
+    /// before, and turning control on calibrates in the same prompt; the first line settles which it is before any write.
+    /// </summary>
+    public bool Offered(string control) => !adlx.MayTune(control) || (!_woken && adlx.Cards().All(card => card.Control != control));
+
+    /// <summary>A line of the host's came: ADLX starts, so what it tunes is known before any cooler is set or given back.</summary>
+    public void Wake()
+    {
+        _woken = true;
+        adlx.Wake();
+    }
+
+    /// <summary>
+    /// Each control the line hands over whose mark says Overdrive 5 held it: it stays the library's for the process, so it
+    /// goes back or is adopted through it, however ADLX answers, unless ADLX already tunes its card here.
+    /// </summary>
+    public void Overdrive(CoolerLine line)
+    {
+        foreach (var control in line.Overdrive ?? [])
+        {
+            adlx.Free(control);
+        }
+    }
 
     /// <summary>
     /// Each card as the host is told of it, with what it finds only where the host asked and the card is not held, so a mark
@@ -57,7 +83,10 @@ internal sealed partial class AdlxCoolers(IAdlxFans adlx, ILogger logger)
         }
     }
 
-    /// <summary>A live child's line: cards to adopt held as they are, each duty set, and each held card it leaves out given back.</summary>
+    /// <summary>
+    /// A live child's line: cards to adopt held as they are, each duty set where the line carries the card's found state, as
+    /// the host holds a card ADLX tunes only with it, and each held card it leaves out given back.
+    /// </summary>
     public void Heard(CoolerLine line)
     {
         Remember(line);
@@ -70,7 +99,7 @@ internal sealed partial class AdlxCoolers(IAdlxFans adlx, ILogger logger)
         _taken.RemoveWhere(control => !line.Duties.ContainsKey(control));
         foreach (var card in cards.Where(card => !_taken.Contains(card.Control)))
         {
-            if (line.Duties.TryGetValue(card.Control, out var duty))
+            if (line.Duties.TryGetValue(card.Control, out var duty) && line.Found?.ContainsKey(card.Control) == true)
             {
                 if (_returning.Remove(card.Control))
                 {
@@ -107,45 +136,31 @@ internal sealed partial class AdlxCoolers(IAdlxFans adlx, ILogger logger)
     }
 
     /// <summary>
-    /// A give-back child's: each card the host names back, or every card where no file told which were held. Whether each
-    /// read back what was written.
+    /// A give-back child's: each card the host names back, or every card where no file told which were held, among the
+    /// library's <paramref name="controls"/>. Whether each read back what was written.
     /// </summary>
-    public bool GiveNamedBack(CoolerLine line)
+    public bool GiveNamedBack(CoolerLine line, IEnumerable<string> controls)
     {
         Remember(line);
         Keep();
+        var cards = adlx.Cards();
         var back = true;
-        foreach (var card in adlx.Cards().Where(card => line.All || line.Adopt.Contains(card.Control) || _found.ContainsKey(card.Control)))
+        foreach (var card in cards.Where(card => line.All || line.Adopt.Contains(card.Control) || _found.ContainsKey(card.Control)))
         {
             back &= Back(card);
         }
 
-        return back;
+        // A card whose found state the host sent, or any where no file told which were held, which ADLX may yet tune but has
+        // not answered for, stays marked until it can.
+        var asked = line.All ? _found.Keys.Union(controls, StringComparer.Ordinal) : _found.Keys;
+        var waiting = asked.Where(control => cards.All(card => card.Control != control) && adlx.MayTune(control)).ToList();
+        foreach (var control in waiting.Where(_notBack.Add))
+        {
+            adlx.News.Card(AdlxSaying.NotBack, control, (int)AdlxResult.Orphan);
+        }
+
+        return back && waiting.Count == 0;
     }
-
-    [LoggerMessage(
-        Level = LogLevel.Information,
-        Message = "thermi reset {Control} to its factory tuning, AMD Software's automatic tuning with it, as the person agreed.")]
-    private static partial void ResetToFactory(ILogger logger, string control);
-
-    [LoggerMessage(
-        Level = LogLevel.Warning,
-        Message = "{Control} answered ADLX_RESET_NEEDED, as AMD Software's automatic tuning is on again: thermi let it go, writing nothing.")]
-    private static partial void ResetNeeded(ILogger logger, string control);
-
-    [LoggerMessage(
-        Level = LogLevel.Warning,
-        Message = "{Control}'s curve read back unlike thermi's: another program set it, so thermi let it go, writing nothing.")]
-    private static partial void ReadBackDiffers(ILogger logger, string control);
-
-    [LoggerMessage(Level = LogLevel.Warning, Message = "{Control} did not read back the tuning thermi gave back ({Result}): it stays held, tried again.")]
-    private static partial void NotBack(ILogger logger, string control, AdlxResult result);
-
-    [LoggerMessage(Level = LogLevel.Information, Message = "{Control} read back the tuning thermi gave back, at last.")]
-    private static partial void BackAtLast(ILogger logger, string control);
-
-    [LoggerMessage(Level = LogLevel.Information, Message = "{Control} got its card's default fan tuning, as no fans.json told what thermi found on it.")]
-    private static partial void Defaults(ILogger logger, string control);
 
     private void Remember(CoolerLine line)
     {
@@ -168,12 +183,12 @@ internal sealed partial class AdlxCoolers(IAdlxFans adlx, ILogger logger)
                 return;
             }
 
-            ResetToFactory(logger, card.Control);
+            adlx.News.Card(AdlxSaying.Reset, card.Control);
         }
 
         if (last is not null && card.Read() is { Result: AdlxResult.Ok, Fans: var now } && !last.Same(now))
         {
-            ReadBackDiffers(logger, card.Control);
+            adlx.News.Card(AdlxSaying.Taken, card.Control);
             LetGo(card);
             return;
         }
@@ -190,7 +205,7 @@ internal sealed partial class AdlxCoolers(IAdlxFans adlx, ILogger logger)
         var written = card.Write(curve);
         if (written == AdlxResult.ResetNeeded)
         {
-            ResetNeeded(logger, card.Control);
+            adlx.News.Card(AdlxSaying.ResetNeeded, card.Control);
             LetGo(card);
             return;
         }
@@ -198,7 +213,7 @@ internal sealed partial class AdlxCoolers(IAdlxFans adlx, ILogger logger)
         _held[card.Control] = written == AdlxResult.Ok ? curve : last;
         if (written == AdlxResult.Ok && card.Read() is { Result: AdlxResult.Ok, Fans: var back } && !curve.Same(back))
         {
-            ReadBackDiffers(logger, card.Control);
+            adlx.News.Card(AdlxSaying.Taken, card.Control);
             LetGo(card);
         }
     }
@@ -232,7 +247,7 @@ internal sealed partial class AdlxCoolers(IAdlxFans adlx, ILogger logger)
         {
             if (_notBack.Remove(card.Control))
             {
-                BackAtLast(logger, card.Control);
+                adlx.News.Card(AdlxSaying.BackAtLast, card.Control);
             }
 
             return true;
@@ -240,7 +255,7 @@ internal sealed partial class AdlxCoolers(IAdlxFans adlx, ILogger logger)
 
         if (_notBack.Add(card.Control))
         {
-            NotBack(logger, card.Control, read.Result);
+            adlx.News.Card(AdlxSaying.NotBack, card.Control, (int)read.Result);
         }
 
         return false;
@@ -267,7 +282,7 @@ internal sealed partial class AdlxCoolers(IAdlxFans adlx, ILogger logger)
 
         if (!_notBack.Contains(card.Control))
         {
-            Defaults(logger, card.Control);
+            adlx.News.Card(AdlxSaying.Defaults, card.Control);
         }
 
         return Restore(card);

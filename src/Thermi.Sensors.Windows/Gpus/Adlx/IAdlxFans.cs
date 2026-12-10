@@ -1,6 +1,6 @@
 using Thermi.Core.Sensors.Children;
 
-namespace Thermi.Sensors.Windows.Gpus;
+namespace Thermi.Sensors.Windows.Gpus.Adlx;
 
 internal enum AdlxResult
 {
@@ -22,11 +22,33 @@ internal sealed record CardRead(AdlxResult Result, CardFans? Fans);
 
 /// <summary>
 /// The cards whose fan AMD's ADLX library tunes (docs/adr/0047-amd-gpus-fans-are-set-through-adlx.md), in the GPUs' child:
-/// none before ADLX started, or where the driver's ADLX is older than 1.4.
+/// none before the host's first line woke it, nor where the driver's ADLX is missing or older than 1.4.
 /// </summary>
 internal interface IAdlxFans
 {
     IReadOnlyList<IAdlxCard> Cards();
+
+    /// <summary>What the child says of ADLX and its cards in its next line, for the host's log.</summary>
+    AdlxNews News { get; }
+
+    /// <summary>
+    /// The host's line came, as fan control is on or a card goes back: ADLX starts, and is tried again from then on, so it
+    /// never runs on a PC whose person never turned fan control on.
+    /// </summary>
+    void Wake();
+
+    /// <summary>
+    /// Whether ADLX tunes, or may yet tune, the card of this control, which LibreHardwareMonitor's control then never writes:
+    /// a card it matched, and any AMD GPU it has not answered for, unless its library is missing or too old, which the first
+    /// question settles, starting nothing.
+    /// </summary>
+    bool MayTune(string control);
+
+    /// <summary>
+    /// The control is Overdrive 5's for the life of the process, as a line handed it over held through it: ADLX never takes
+    /// it, unless it already tunes its card here.
+    /// </summary>
+    void Free(string control);
 }
 
 /// <summary>A card ADLX says it tunes the fan of: <c>IsSupportedManualFanTuning</c> answered yes, and its fan tuning states read.</summary>
@@ -61,4 +83,18 @@ internal sealed class NoAdlxFans : IAdlxFans
     public static NoAdlxFans Instance { get; } = new();
 
     public IReadOnlyList<IAdlxCard> Cards() => [];
+
+    public AdlxNews News { get; } = new();
+
+    public void Wake()
+    {
+        // Nothing to start.
+    }
+
+    public bool MayTune(string control) => false;
+
+    public void Free(string control)
+    {
+        // ADLX takes no control.
+    }
 }

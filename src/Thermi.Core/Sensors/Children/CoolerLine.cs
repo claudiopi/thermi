@@ -72,6 +72,13 @@ public sealed record CoolerLine(IReadOnlyDictionary<string, double> Duties)
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<string>? Find { get; init; }
+
+    /// <summary>
+    /// The coolers the line hands over whose mark says Overdrive 5 held them, which stay LibreHardwareMonitor's in the child
+    /// whatever ADLX answers (docs/adr/0047-amd-gpus-fans-are-set-through-adlx.md); null for none.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<string>? Overdrive { get; init; }
 }
 
 /// <summary>
@@ -111,7 +118,7 @@ public static class CoolerLines
                 && read.Duties.All(duty => duty is { Key.Length: > 0 and <= MaxControlLength, Value: >= 0 and <= 100 })
                 && read.Adopt.All(Named)
                 && (read.Found is null || (read.Found.Count <= MaxCards && read.Found.Keys.All(Named)))
-                && Few(read.Reset) && Few(read.Find)
+                && Few(read.Reset) && Few(read.Find) && (read.Overdrive is null || read.Overdrive.All(Named))
                 ? read with { Found = read.Found?.Where(found => CardFans.IsComplete(found.Value)).ToDictionary(StringComparer.Ordinal) }
                 : null;
         }

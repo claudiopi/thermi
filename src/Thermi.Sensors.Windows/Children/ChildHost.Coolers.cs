@@ -114,18 +114,21 @@ internal sealed partial class ChildHost
         }
     }
 
-    /// <summary>Every cooler, as a run of the service that ended with fans.json unread may have held any.</summary>
+    /// <summary>
+    /// Every cooler, as a run of the service that ended with fans.json unread may have held any: the child read adopts them
+    /// as it offers them once a line woke ADLX in it, which one is sent for.
+    /// </summary>
     public void GiveEveryCoolerBack()
     {
         lock (_lock)
         {
+            _giveBackAll = true;
             if (_read is not null)
             {
-                _adopt.UnionWith(Coolers.Select(cooler => cooler.Control));
+                _sendWaiting = true;
                 return;
             }
 
-            _giveBackAll = true;
             GiveBackNow();
         }
     }
@@ -210,7 +213,8 @@ internal sealed partial class ChildHost
     }
 
     // Each line of the child read tells what it holds once it read the lines it says it did; once it read the one that
-    // gave it coolers to adopt, it holds those itself.
+    // gave it coolers to adopt, it holds those itself. Every cooler, where no file told which were held, is adopted as offered
+    // once a line woke ADLX in the child, so an AMD card goes to the one that tunes it.
     private void Holding(HostedChild child, ChildLine line)
     {
         child.Holding = line.Holding ?? [];
@@ -221,7 +225,11 @@ internal sealed partial class ChildHost
             (_adoptSent, _adoptLine) = ([], null);
         }
 
-        if (_giveBackAll && child == _read && line.Coolers is { } coolers)
+        if (_giveBackAll && child == _read && line.HeardLine == 0)
+        {
+            _sendWaiting = true;
+        }
+        else if (_giveBackAll && child == _read && line.Coolers is { } coolers)
         {
             _adopt.UnionWith(coolers.Select(cooler => cooler.Control));
             _giveBackAll = false;

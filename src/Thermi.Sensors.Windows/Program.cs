@@ -92,7 +92,7 @@ internal static class Program
 
         var say = log.Warns();
         using var source = HostSensorSource.Open(
-            environment, said => log.Said(LogLevel.Information, said), say, (device, took, failed) => say(HostSensorSource.Slow(device, took, failed)));
+            environment, said => log.Said(LogLevel.Information, said), say, (device, took, failed) => say(HostSensorSource.Slow(device, took, failed)), log);
         return await RunOrServeAsync(source, environment, log, service: request is not SensorServe { Console: true }, stop);
     }
 

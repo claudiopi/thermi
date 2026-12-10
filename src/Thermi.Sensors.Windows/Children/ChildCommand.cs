@@ -1,3 +1,5 @@
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using Thermi.Core.Sensors.Children;
 using Thermi.Sensors.Windows.Reading;
 
@@ -57,4 +59,8 @@ internal sealed record ChildCommand(ChildKind Kind, string Name, string Exe, IRe
 }
 
 /// <summary>Where a host says a child's start, its trouble, and a slow read of a device it took from it.</summary>
-internal sealed record ChildLogs(Action<string> Tell, Action<string> Warn, Action<string, TimeSpan, string?> Slow);
+internal sealed record ChildLogs(Action<string> Tell, Action<string> Warn, Action<string, TimeSpan, string?> Slow)
+{
+    /// <summary>Where the host logs what the GPUs' child says of AMD's ADLX and its cards.</summary>
+    public ILogger Logger { get; init; } = NullLogger.Instance;
+}
