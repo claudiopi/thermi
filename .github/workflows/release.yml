@@ -14,7 +14,7 @@ on:
     # The monthly signing, which scripts/release-plan.ps1 tells from the daily beta by its day of the month.
     - cron: '17 6 1 * *'
     - cron: '41 6 * * *'
-    # The day's beta again, which publishes only where GitHub dropped the first: its schedules run hours late, or not at all.
+    # The day's beta again, as GitHub runs schedules hours late or not at all; a day still gets one beta at most.
     - cron: '41 14 * * *'
   workflow_call:
     inputs:

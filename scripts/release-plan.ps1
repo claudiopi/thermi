@@ -8,7 +8,7 @@ platforms it acts on, and version, lever, channel, rollout, tag, any, builds, pu
 .DESCRIPTION
 Once a day main's head goes to beta as <version>-beta.<run>, unless a run published it already (PUBLISHED, from
 scripts/last-published.ps1, against HEAD) or published anything that UTC day (PUBLISHED_ON, against NOW or the clock), as
-each beta spends Certum's signatures, and the day's second schedule only stands in for a first that GitHub dropped; the monthly run, the schedule
+each beta spends Certum's signatures: at most one beta a UTC day, from the first daily schedule that finds main moved; the monthly run, the schedule
 (SCHEDULE, its cron) of one day of the month, signs every channel again; a tag's call releases the tag's version to
 stable; a run by hand pulls its lever, a beta of main's head now, or a release to stable alone, as a release's version
 on beta would hold back every beta of that version after it. A run by hand or a tag's call acts on the platforms it
