@@ -143,7 +143,7 @@ public sealed class GpuProcessWindowsTests
             "late" => "firstWait=1",
             "resting" => "firstWait=20;rest=60;linger=2",
             "asking" => "firstWait=20;rest=60",
-            "ended" => "firstWait=20;linger=2",
+            "ended" => "firstWait=20;linger=2;tick=4",
             _ => "firstWait=20",
         };
         await using var rig = new ChildRig(kind == "user" ? "user" : "console", periods, first: kind == "in time" ? "gpus:line" : "");
@@ -181,11 +181,13 @@ public sealed class GpuProcessWindowsTests
                 await rig.SnapshotAsync(ChildRig.HasGpus, what: "with the GPUs");
                 await rig.LeaveAsync();
                 Assert.True(ChildProcesses.Exits(child.Id, Patience), "The child outlived the host's last read.");
+                // At once, before the host's next tick could see the child gone: its first read still waits for the next.
+                var again = Now;
                 await rig.ListenAsync();
                 using (var next = await rig.NextChildAsync())
                 {
                     next.Tell("line");
-                    Assert.True(ChildRig.HasGpus(await rig.SnapshotAsync(_ => true, Now, "once listened again")));
+                    Assert.True(ChildRig.HasGpus(await rig.SnapshotAsync(_ => true, again, "once listened again")), "The first read did not wait.");
                 }
 
                 Assert.DoesNotContain(rig.Log, said => Died(said, child.Id));
