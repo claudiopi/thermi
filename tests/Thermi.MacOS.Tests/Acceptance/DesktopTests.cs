@@ -92,9 +92,10 @@ public sealed partial class DesktopTests
         behind.Kill();
 
         // Dark for the Mac's dark, unless Settings chose a theme; the accent and the contrast change what the page draws. Each
-        // opening dithers the page's backdrop gradient anew, and the title bar's buttons, a level apart: the same look.
+        // opening dithers the page's backdrop gradient anew, and the title bar's buttons, a level apart: the same look. The
+        // window's rounded corners, a little within 32 pixels, are what is behind it.
         Assert.Equal(row == Look.Dark, page.Brightness() < 128);
-        Assert.Equal(row is Look.OtherAccent or Look.IncreaseContrast or Look.Dark, page.Differing(plain, levels: 1) > 0);
+        Assert.Equal(row is Look.OtherAccent or Look.IncreaseContrast or Look.Dark, page.Differing(plain, levels: 1, corners: 32) > 0);
         Assert.Equal("running", (string?)status["service"]);
     }
 
