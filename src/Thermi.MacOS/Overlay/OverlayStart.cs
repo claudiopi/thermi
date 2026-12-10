@@ -8,11 +8,13 @@ using Thermi.App.Overlay;
 using Thermi.App.Releases;
 using Thermi.App.SettingsFile;
 using Thermi.Cli.Commands;
+using Thermi.Core.Updates;
 using Thermi.MacOS.Agents;
 using Thermi.MacOS.Cli.Agents;
 using Thermi.MacOS.Cli.Sensors;
 using Thermi.MacOS.Logging;
 using Thermi.MacOS.Updates;
+using Thermi.Sensors.MacOS.Updates;
 
 namespace Thermi.MacOS.Overlay;
 
@@ -89,9 +91,12 @@ internal static class OverlayStart
     // The sensors' reads and, in a build that tells releases, the asks of GitHub, until the overlay stops.
     private static Task Read(MacSocketFeed sensors, TimeProvider time, ILoggerFactory logs, CancellationToken stop)
     {
-        ReleaseWatch.Start(ReleaseAsk.MacChannel, ReleaseAsk.MacTurnedOff, time, logs, stop);
+        ReleaseWatch.Start(ReleaseAsk.MacChannel, TurnedOff, time, logs, stop);
         return Task.Run(() => sensors.RunAsync(stop), stop);
     }
+
+    // The person's choice, read before each ask from the service's state, where the window writes it.
+    private static bool TurnedOff() => UpdatePolicy.OnMac(ReleaseAsk.MacChannel, UpdateStateFile.OfPerson.ReadOrNone()).OffByChoice;
 
     // The history's minute in progress is written once no reading or tick is left to come, in the end both ways share: a
     // logout's quit runs it before AppKit ends the process, which nothing after AppKit's loop would outlive.

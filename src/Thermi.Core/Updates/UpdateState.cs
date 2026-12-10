@@ -17,9 +17,10 @@ public sealed record Probation(ReleaseVersion From, DateTimeOffset At, int Crash
 public sealed record PendingSwitch(ReleaseVersion From, ReleaseVersion To, int Cuts = 0, bool Running = false, bool Back = false);
 
 /// <summary>
-/// What the service knows of its updates, in <c>update\state.json</c>, which only it writes and the overlay and the window
-/// read: the versions installed, kept and ready, the ones that failed here, the last sequence taken of each channel, the
-/// PC's rollout number, its checks, and a switch on probation.
+/// What the service knows of its updates, in <c>update\state.json</c>, which the overlay and the window read: the versions
+/// installed, kept and ready, the ones that failed here, the last sequence taken of each channel, the PC's rollout number,
+/// its checks, and a switch on probation. The service alone writes all of it, but on a Mac the person's choices, which the
+/// settings window writes while it holds the check's lock.
 /// </summary>
 public sealed record UpdateState
 {
@@ -98,6 +99,15 @@ public sealed record UpdateState
 
     /// <summary>The last "install for everyone" of a per-user install (docs/adr/0016-admin-on-demand.md).</summary>
     public MachineInstall? MachineInstall { get; init; }
+
+    /// <summary>
+    /// A Mac's updates switch, on unless false (docs/adr/0042-one-switch-turns-updates-on-and-off.md): Windows keeps its
+    /// choice in the install's values, and Linux in thermi's repository file.
+    /// </summary>
+    public bool? AutoUpdates { get; init; }
+
+    /// <summary>The channel a Mac's service follows, stable unless it says beta (docs/adr/0046-the-person-picks-the-update-channel.md).</summary>
+    public string? Channel { get; init; }
 
     /// <summary>The state <paramref name="text"/> holds; a file broken or missing is a PC that knows nothing yet. Never throws.</summary>
     public static UpdateState Read(string? text)

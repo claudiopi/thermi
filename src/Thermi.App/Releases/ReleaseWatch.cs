@@ -32,20 +32,6 @@ internal sealed record ReleaseAsk(Uri Latest, Func<HttpMessageHandler> Handler, 
     /// <summary>Whether this build names an update channel, which on a Mac brings a version itself.</summary>
     public static bool MacChannel => UpdateCheck.From(UpdateCheck.Metadata(typeof(ReleaseAsk).Assembly)) is not null;
 
-    /// <summary>A Mac's choice, read before each ask, from the service's state the window writes it in.</summary>
-    public static bool MacTurnedOff()
-    {
-        var state = Path.Combine(UserFolders.Local, "thermi", "update", UpdateState.FileName);
-        try
-        {
-            return ReleaseNotice.MacTurnedOff(System.IO.File.Exists(state) ? System.IO.File.ReadAllText(state) : null);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            return false;
-        }
-    }
-
     /// <summary>The version About tells of, read from the file the overlay keeps, on a PC with <paramref name="channel"/> or none.</summary>
     public static ReleaseVersion? Newer(bool channel, bool turnedOff) =>
         ReleaseNotice.Asks(Tells, channel, turnedOff) ? ReleaseNotice.Newer(asks: true, ReleaseFile.Read(FileOf()) ?? new(), Version) : null;

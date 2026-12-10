@@ -1,6 +1,6 @@
 using Microsoft.Extensions.Time.Testing;
 
-namespace Thermi.Windows.Tests.Updates;
+namespace Thermi.Tests.Shared.Updates;
 
 /// <summary>
 /// A fake clock that says when the code under test waits on it: each timer made is the updater idle until its next tick,

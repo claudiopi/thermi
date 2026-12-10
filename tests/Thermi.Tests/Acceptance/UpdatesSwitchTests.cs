@@ -116,7 +116,7 @@ public sealed class UpdatesSwitchTests
     {
         "win" => UpdatesSwitch.OnWindows(
             UpdatePolicy.Of(facts[1] == "built", Number(facts[2]), facts[3], Number(facts[4]), facts[5]) with { Tells = facts[1] == "tells" }),
-        "mac" => UpdatesSwitch.OnMac(facts[1] == "built", facts[1] == "tells", facts[2] is { } on ? bool.Parse(on) : null, facts[3], facts[4] == "own"),
+        "mac" => UpdatesSwitch.OnMac(MacPolicy(facts), facts[4] == "own"),
         _ => UpdatesSwitch.OnLinux(
             facts[1] == "apt" ? RepoFile(string.Join(' ', facts[1..])) : null,
             facts[1] == "dnf" ? RepoFile(string.Join(' ', facts[1..])) : null,
@@ -124,6 +124,12 @@ public sealed class UpdatesSwitchTests
             tells: false,
             noticeChoice: null),
     };
+
+    private static UpdatePolicy MacPolicy(string?[] facts)
+    {
+        var state = new UpdateState { AutoUpdates = facts[2] is { } on ? bool.Parse(on) : null, Channel = facts[3] };
+        return UpdatePolicy.OnMac(facts[1] == "built", state) with { Tells = facts[1] == "tells" };
+    }
 
     private static int? Number(string? value) => value is null ? null : int.Parse(value, CultureInfo.InvariantCulture);
 
