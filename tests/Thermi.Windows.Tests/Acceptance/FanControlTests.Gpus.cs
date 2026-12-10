@@ -1,6 +1,5 @@
 extern alias sensors;
 
-using LibreHardwareMonitor.Hardware;
 using Microsoft.Extensions.Time.Testing;
 using sensors::Thermi.Sensors.Windows.Children;
 using sensors::Thermi.Sensors.Windows.Gpus;
@@ -262,40 +261,6 @@ public sealed partial class FanControlTests
         }
 
         public void Dispose() => _changed.Dispose();
-    }
-
-    /// <summary>A process's handle on the card, through the library's control: nothing once the process is gone.</summary>
-    private sealed class CardControl(NvidiaCard card) : IControl
-    {
-        public bool Gone { get; set; }
-
-        public ControlMode ControlMode => card.Manual ? ControlMode.Software : ControlMode.Default;
-
-        public Identifier Identifier => throw new NotSupportedException();
-
-        public float MaxSoftwareValue => 100;
-
-        public float MinSoftwareValue => (float)NvidiaCard.Minimum;
-
-        public ISensor Sensor => throw new NotSupportedException();
-
-        public float SoftwareValue => (float)card.Duty;
-
-        public void SetDefault()
-        {
-            if (!Gone)
-            {
-                card.Default();
-            }
-        }
-
-        public void SetSoftware(float value)
-        {
-            if (!Gone)
-            {
-                card.Set(value);
-            }
-        }
     }
 
     /// <summary>
