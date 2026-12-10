@@ -9,6 +9,7 @@ using Thermi.Sensors.Linux.Fans;
 using Thermi.Sensors.Linux.Kernel;
 using Thermi.Sensors.Linux.Reading;
 using Thermi.Sensors.Linux.Serving;
+using Thermi.Linux.Tests.Readers;
 
 namespace Thermi.Linux.Tests.Acceptance;
 
@@ -32,9 +33,9 @@ public sealed partial class FanControlTests
     // The start gives back what a crashed run of this boot held and clears an earlier boot's mark, writing nothing; control
     // on holds every header at 60 %, a socket's client reads and asks, a person's choice and "Run fans at full" are set, a
     // resume and a renumbered hwmonN have them set again, a known fan program and control off give them back, and a
-    // calibration that finds no fan following any header gives each back to the board, as the stop does after it; then
-    // steps that keep failing and the service's failure give back, as the unit's stop does after a death, and a folder
-    // others may change holds every header at 100 %.
+    // calibration that finds no fan following any header gives each back to the board, as the stop does after it; a chip
+    // costly to read, read less often, holds a person's choice; then steps that keep failing and the service's failure give
+    // back, as the unit's stop does after a death, and a folder others may change holds every header at 100 %.
     [Fact(Timeout = Bound.Test)]
     public async Task LinuxStepsHoldWhatTheRulesSayAndGiveItBack()
     {
@@ -56,6 +57,8 @@ public sealed partial class FanControlTests
             Assert.Matches(Calibrating, run.Modes());
         }
 
+        run.Chose60();
+        Costly(run);
         run.Chose60();
         await FailedAsync(run, cancel);
         await DiedAsync(session, run, cancel);
@@ -153,13 +156,16 @@ public sealed partial class FanControlTests
             return run.Said.Count(line => line.StartsWith("thermi calibrated ", StringComparison.Ordinal));
         }
 
+        var checking = new HashSet<ChipId?>();
         for (var second = 0; second < 1200 && Ended() < run.Controls.Count; second++)
         {
             run.Seconds(fans, 1);
+            checking.Add(fans.Checking());
         }
 
         run.Seconds(fans, 1);
         Assert.Equal(run.Controls.Count, Ended());
+        Assert.Equal([run.Board, null], checking);
         Assert.Equal(1, run.Store.Calibrated());
         Assert.All(run.Store.Read()!.Fans, fan => Assert.Equal((false, null), (fan.Calibration?.Offered, fan.Held)));
         Assert.Matches(Calibrating, run.Modes());
@@ -217,6 +223,21 @@ public sealed partial class FanControlTests
         Assert.Equal(2, (await session.RunAsync(sensors, ["fans", "on"], cancel: cancel)).Exit);
     }
 
+    // Its chip costs the CPU 5 ms for each file read, so it is read again only seconds later, its values sent again between:
+    // a person's choice holds, never judged taken from the duty the chip read before it, until the chip reads it.
+    private static void Costly(Steps run)
+    {
+        using var fans = run.Control(TimeSpan.FromMilliseconds(5));
+        run.Until(fans, Held);
+        var wait = run.Wait;
+        Assert.True(wait > FanRules.Settled, $"The chip waits {wait}.");
+        fans.Answer(new FanMessage(FanMessageKind.Set) { Control = run.Controls[2], Choice = Fixed(80) });
+        run.Seconds(fans, (int)(FanRules.Settled + (2 * wait)).TotalSeconds);
+        Assert.Equal("1 153 1 153 1 204", run.Modes());
+        Assert.All(fans.Answer(new FanMessage(FanMessageKind.Read)).Fans, fan => Assert.Equal(FanState.Held, fan.State));
+        Assert.True(fans.Stop());
+    }
+
     private static FanChoice Fixed(double duty) => new() { Mode = FanMode.Fixed, Duty = duty };
 
     /// <summary>
@@ -228,6 +249,7 @@ public sealed partial class FanControlTests
         private readonly string _switch;
         private readonly IReadOnlyList<PwmHeader> _headers;
         private string _chip = "hwmon0";
+        private LinuxSensors? _sensors;
 
         public Steps(string home)
         {
@@ -266,18 +288,30 @@ public sealed partial class FanControlTests
 
         private string Chip => Path.Combine(Root, "0", "sys", "class", "hwmon", _chip);
 
-        /// <summary>The service's fans as its start leaves them, over the tree as it is now.</summary>
-        public FanControl Control()
+        public ChipId Board => new(_headers[0].Device, _headers[0].Chip);
+
+        public TimeSpan Wait => _sensors!.Wait(Board);
+
+        /// <summary>
+        /// The service's fans as its start leaves them, over the tree as it is now; its chips cost <paramref name="each"/>
+        /// of CPU for each file read, on the test's clock.
+        /// </summary>
+        public FanControl Control(TimeSpan? each = null)
         {
             var kernel = new RecordedKernel(Root);
-            var sensors = new LinuxSensors(kernel);
+            var start = Time.GetUtcNow();
+            var sensors = _sensors = new LinuxSensors(each is { } cost
+                ? new Costing(kernel, "/sys/class/hwmon/", cost, () => (Time.GetUtcNow() - start).TotalSeconds)
+                : kernel);
             var fans = new FanControl(new FanParts(kernel, Store, Time, Said.Enqueue)
             {
                 Read = _ => Task.FromResult(sensors.Read()),
+                Wait = sensors.Wait,
                 Running = () => FanPrograms.Running(Units),
                 Switch = () => FanSwitchFile.Read(_switch),
             });
             fans.Start();
+            sensors.Calibrating = fans.Checking;
             return fans;
         }
 

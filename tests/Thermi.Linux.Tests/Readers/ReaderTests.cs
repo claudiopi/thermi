@@ -264,36 +264,6 @@ public sealed class ReaderTests
         public TimeSpan Spent() => kernel.Spent();
     }
 
-    // A kernel whose files under a folder cost the CPU as a chip's driver may: each read of one spends that time.
-    private sealed class Costing(IKernel kernel, string costly, TimeSpan each) : IKernel
-    {
-        private TimeSpan _spent;
-
-        public string? Read(string path)
-        {
-            if (path.StartsWith(costly, StringComparison.Ordinal))
-            {
-                _spent += each;
-            }
-
-            return kernel.Read(path);
-        }
-
-        public IReadOnlyList<string> List(string folder) => kernel.List(folder);
-
-        public string? Resolve(string path) => kernel.Resolve(path);
-
-        public Moment? Now() => kernel.Now();
-
-        public IReadOnlyList<GpuAnswer>? Nvml() => kernel.Nvml();
-
-        public void LetGoOfNvml() => kernel.LetGoOfNvml();
-
-        public void Next() => kernel.Next();
-
-        public TimeSpan Spent() => _spent;
-    }
-
     // A tree as thermi-sensors --tree records one: each second's files at their escaped paths, its links and its moment.
     private sealed class Tree(string root)
     {

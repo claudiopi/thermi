@@ -19,7 +19,10 @@ public sealed partial class FanRules(TimeProvider time)
     /// <summary>How long a lost temperature or speed reads again before its fan is held again.</summary>
     public static readonly TimeSpan Fresh = TimeSpan.FromSeconds(30);
 
-    /// <summary>How long a duty holds before its fan's speed and read-back are judged, and how long a fan that read 0 runs at 100 %.</summary>
+    /// <summary>
+    /// How long a duty holds before its fan's speed and read-back are judged, and how long a fan that read 0 runs at 100 %,
+    /// unless its <see cref="FanSetup.Settles"/> is longer.
+    /// </summary>
     public static readonly TimeSpan Settled = TimeSpan.FromSeconds(5);
 
     /// <summary>How long after a resume nothing is judged, as fans spin up again.</summary>
@@ -160,8 +163,9 @@ public sealed partial class FanRules(TimeProvider time)
         return track.Lost;
     }
 
-    // Only on a fresh snapshot, a duty the service holds that has held 5 s, out of the 10 s after a resume, is judged: read back off, another
-    // program writes it; a fan at 0 RPM or under half its calibrated speed runs at 100 % for 5 s, and stalled if still at 0.
+    // Only on a fresh snapshot, a duty the service holds that has settled, out of the 10 s after a resume, is judged: read back
+    // off, another program writes it; a fan at 0 RPM or under half its calibrated speed runs at 100 % until it settles again,
+    // and stalled if still at 0.
     private FanState? Judge(FanSetup fan, Track track, long now, bool fresh)
     {
         if (track.CheckingSince is { } checking)
@@ -233,12 +237,18 @@ public sealed partial class FanRules(TimeProvider time)
     }
 
     // The board answers a give-back by moving the duty: one that stays still above the fan's floor while the CPU warms 10 °C
-    // was never taken back.
+    // was never taken back. A chip read less often sends the duty thermi held again until it is read, so where a duty settles
+    // longer, the duty and the CPU are taken only once that longer while has passed.
     private bool Caught(FanSetup fan, Track track, long now)
     {
         if (track.Watch is not { } watch || Since(watch.Since, now) > Watched)
         {
             track.Watch = null;
+            return false;
+        }
+
+        if (Since(watch.Since, now) < fan.Settles - Settled)
+        {
             return false;
         }
 

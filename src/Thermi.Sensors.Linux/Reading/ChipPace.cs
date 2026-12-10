@@ -13,7 +13,7 @@ namespace Thermi.Sensors.Linux.Reading;
 /// A chip whose fan a calibration checks is read each second, as the calibration steps its duty each second; the rules
 /// judge a held fan's duty only once its chip's <see cref="Wait"/> has passed. The chips found anew start each second again.
 /// </summary>
-internal sealed class ChipPace
+internal sealed class ChipPace(ChipPace? replaced = null)
 {
     public static readonly TimeSpan Costly = TimeSpan.FromMilliseconds(10);
 
@@ -22,6 +22,12 @@ internal sealed class ChipPace
     // Each costly chip's last sensors, when they were read, in seconds on the kernel's clock that only goes forward, and how
     // long its cost has it wait; the fans' thread asks for the wait.
     private readonly ConcurrentDictionary<Chip, (double At, double Wait, IReadOnlyList<RawSensor> Last)> _held = [];
+
+    // The waits of the pace this one replaced as hwmon was found again, each until its chip is read: the fans' thread may ask
+    // before that read ends, judging a snapshot the earlier pace sent.
+    private readonly ConcurrentDictionary<ChipId, double> _before = new(replaced?._held
+        .GroupBy(pair => new ChipId(pair.Key.Device, pair.Key.Name), pair => pair.Value.Wait)
+        .ToDictionary(waits => waits.Key, waits => waits.Max()) ?? []);
 
     /// <summary>
     /// <paramref name="chip"/>'s sensors at <paramref name="at"/>: read now, or a costly chip's last ones until it is due,
@@ -51,12 +57,13 @@ internal sealed class ChipPace
             _held.TryRemove(chip, out _);
         }
 
+        _before.TryRemove(new ChipId(chip.Device, chip.Name), out _);
         return sensors;
     }
 
     /// <summary>The longest the chip goes unread, its values sent again between; zero for one read each second.</summary>
     public TimeSpan Wait(ChipId chip) =>
-        TimeSpan.FromSeconds(_held.Where(pair => chip.Is(pair.Key)).Select(pair => pair.Value.Wait).DefaultIfEmpty(0).Max());
+        TimeSpan.FromSeconds(_held.Where(pair => chip.Is(pair.Key)).Select(pair => pair.Value.Wait).Append(_before.GetValueOrDefault(chip)).Max());
 }
 
 /// <summary>A chip by the device it measures and its driver's name, as a fan's header names it.</summary>

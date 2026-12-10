@@ -28,6 +28,7 @@ internal sealed class LinuxSensors(IKernel kernel, bool scrubbed = false)
     private readonly Counters _drives = new();
     private readonly NetworkReader _network = new();
     private Found? _found;
+    private ChipPace? _pace;
     private string? _chips;
     private int _reads;
 
@@ -93,7 +94,7 @@ internal sealed class LinuxSensors(IKernel kernel, bool scrubbed = false)
     }
 
     /// <summary>The longest the chip goes unread as its cost paces it, as the fans' thread asks; zero for one read each second.</summary>
-    public TimeSpan Wait(ChipId chip) => Volatile.Read(ref _found)?.Pace.Wait(chip) ?? TimeSpan.Zero;
+    public TimeSpan Wait(ChipId chip) => Volatile.Read(ref _pace)?.Wait(chip) ?? TimeSpan.Zero;
 
     private static uint? Address(string? address) =>
         IPAddress.TryParse(address, out var parsed) && parsed.GetAddressBytes() is { Length: 4 } bytes ? SystemSensors.AddressOf(bytes) : null;
@@ -106,13 +107,14 @@ internal sealed class LinuxSensors(IKernel kernel, bool scrubbed = false)
             return [.. chips.Where(chip => kinds.Contains(chip.Kind))];
         }
 
+        Volatile.Write(ref _pace, new ChipPace(_pace));
         return new Found(
             new CpuReader(kernel, Of(ChipKind.Cpu), _cpu),
             new GpuReader(kernel, Of(ChipKind.GpuAmd, ChipKind.GpuIntel)),
             Of(ChipKind.SuperIO, ChipKind.EmbeddedController, ChipKind.Motherboard),
             new DriveReader(kernel, Of(ChipKind.Storage), _drives),
             new BatteryReader(kernel),
-            new ChipPace());
+            _pace);
     }
 
     private sealed record Found(

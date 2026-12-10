@@ -123,14 +123,16 @@ public sealed partial class FanControlTests
         };
     }
 
-    // The fan reads 0 RPM throughout: nothing is judged until 10 s after the resume, then it runs at 100 % for 5 s. A person
+    // The fan reads 0 RPM throughout, on a chip read less often, so a duty settles over 8 s: nothing is judged until 10 s
+    // after the resume, then it runs at 100 % for 8 s. A person
     // sets Auto at 20 s and the fixed duty again at 22 s, and the service restarts at 25 s with the stall's mark it kept.
     private static Untrusted StalledAfterResume(Board board, List<FanSetup> fans)
     {
         board.Values[IntelFan] = 0;
+        fans[0] = fans[0] with { Settles = TimeSpan.FromSeconds(8) };
         return new(
             [
-                (9, 0, 50, FanState.Held), (10, 0, 100, FanState.Checking), (14, 0, 100, FanState.Checking), (15, 0, null, FanState.Stalled),
+                (9, 0, 50, FanState.Held), (10, 0, 100, FanState.Checking), (17, 0, 100, FanState.Checking), (18, 0, null, FanState.Stalled),
                 (20, 0, null, FanState.Auto), (22, 0, null, FanState.Stalled), (30, 0, null, FanState.Stalled),
             ])
         {
@@ -214,15 +216,16 @@ public sealed partial class FanControlTests
         };
     }
 
-    // A person sets Auto at 10 s, but the board never takes the fan back: its duty stays at 50 % as the CPU warms to 60 °C.
-    // The fan is watched from its give-back until it is caught.
+    // A person sets Auto at 10 s, but the board never takes the fan back: its duty stays at 50 % as the CPU warms to 60 °C
+    // at 15 s and 70 °C at 30 s. Its chip is read less often, so a duty settles over 16 s, and the duty and the CPU are
+    // taken 11 s after the give-back, the first warming already in them. The fan is watched from its give-back until it is caught.
     private static Untrusted StillAfterGiveBack(Board board, List<FanSetup> fans)
     {
         FanRules? rules = null;
         return new(
             [
-                (9, 0, 50, FanState.Held), (10, 0, null, FanState.Auto), (19, 0, null, FanState.Auto), (20, 0, 100, FanState.NoWayBack),
-                (30, 0, 100, FanState.NoWayBack),
+                (9, 0, 50, FanState.Held), (10, 0, null, FanState.Auto), (29, 0, null, FanState.Auto), (30, 0, 100, FanState.NoWayBack),
+                (40, 0, 100, FanState.NoWayBack),
             ])
         {
             Timeline = new Timeline
@@ -230,9 +233,9 @@ public sealed partial class FanControlTests
                 Start = started => rules = started,
                 Change = second =>
                 {
-                    Assert.Equal(second is > 10 and <= 20, rules!.Watching);
-                    fans[0] = fans[0] with { Choice = second < 10 ? Fixed50 : FanChoice.Auto };
-                    board.Values[IntelCpu] = second < 20 ? 50 : 60;
+                    Assert.Equal(second is > 10 and <= 30, rules!.Watching);
+                    fans[0] = fans[0] with { Choice = second < 10 ? Fixed50 : FanChoice.Auto, Settles = TimeSpan.FromSeconds(16) };
+                    board.Values[IntelCpu] = second switch { < 15 => 50, < 30 => 60, _ => 70 };
                     if (second >= 10)
                     {
                         board.Values[IntelControl] = 50;
