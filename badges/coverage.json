@@ -1,6 +1,6 @@
 {
   "color": "brightgreen",
-  "message": "96 %",
+  "schemaVersion": 1,
   "label": "Core coverage",
-  "schemaVersion": 1
+  "message": "96 %"
 }
