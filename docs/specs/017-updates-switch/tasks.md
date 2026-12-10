@@ -1,6 +1,6 @@
 # 017-updates-switch: Tasks
 
-**Status**: approved on 2026-12-05, with the channel (R15 to R17) on 2026-12-08. Progress: 6 of 8 tasks. Current block: B3, for 0.11.0, Windows first, then Linux, then the Mac.
+**Status**: approved on 2026-12-05, with the channel (R15 to R17) on 2026-12-08. Progress: 7 of 8 tasks. Current block: B3, for 0.11.0: the Mac's T6.
 
 Each step's layer: A1, A4, A7, A10 and A11 in `Thermi.Tests`, on Core's rules, `PageBridge` with a host of the test's and the contract; A2, A3 and A12 in the page's Playwright tests; A5, A6 and A13 in `Thermi.Windows.Tests`; A6's and A13's Mac rows in `Thermi.MacOS.Tests` where Core cannot hold them; A8 and A9 in `Thermi.Linux.Tests`, A9 in `PackageTests`' containers.
 
@@ -22,4 +22,4 @@ Each step's layer: A1, A4, A7, A10 and A11 in `Thermi.Tests`, on Core's rules, `
 ## B4. Agents and docs
 
 - [x] T7. `status`'s `autoUpdates` and `updateChannel`, its schema and `docs/agents/README.md` (R13, R17); spec 016's notice read from the switch's source on each OS, Linux's with no repository in `updates.json`, and `THERMI_UPDATES` gone (R14).
-- [ ] T8. Spec 004's R7, R23, R37 and its "Off at install" design, `docs/PRIVACY.md`'s line on Linux's repository, `docs/RELEASES.md`'s "The updates switch" on each OS with the channel, and its line on changing `Suites:` by hand (R4, R7, R11, R16).
+- [x] T8. Spec 004's R7, R23, R37 and its "Off at install" design, `docs/PRIVACY.md`'s line on Linux's repository, `docs/RELEASES.md`'s "The updates switch" on each OS with the channel, and its line on changing `Suites:` by hand (R4, R7, R11, R16).

@@ -11,7 +11,7 @@ Bug fixes, dependency updates and docs need no spec: a bug fix starts with a tes
 | [001. The overlay](001-overlay/spec.md) | `done` | Shipped. |
 | [002. The settings window](002-settings-window/spec.md) | `done` | Shipped. |
 | [003. AI agents](003-agents/spec.md) | `done` | Shipped: `thermi-cli` and its MCP server. |
-| [004. Updates](004-updates/spec.md) | `done` | On from 0.10, whose release builds name the channels (`docs/RELEASES.md`). The installer may turn the checks off, and About back on. A tag's release is signed on Living with Certum's certificate since 0.10 (ADR 0035). |
+| [004. Updates](004-updates/spec.md) | `done` | On from 0.10, whose release builds name the channels (`docs/RELEASES.md`). The installer may turn the checks off, and General's switch turns them on and off (spec 017). A tag's release is signed on Living with Certum's certificate since 0.10 (ADR 0035). |
 | [005. FPS and voltages](005-fps/spec.md) | `approved` | Shipped, FPS on Windows, and on Linux through spec 007; macOS reads none (spec 008's R23); Only while playing and the marked apps (R16 to R21) in progress. |
 | [006. Linux](006-linux/spec.md) | `approved` | In progress: every acceptance step passes and Linux ships in 0.9; the last task, the Linux release checks on the test machines and the physical PC, is open. Its apt and dnf repositories are on from 0.10; the AUR is built but not turned on. |
 | [007. FPS on Linux](007-fps-linux/spec.md) | `done` | Shipped: FPS read on Linux by a Vulkan layer of thermi's that tells the service each present (ADR 0032), for the game in front on GNOME, KDE Plasma 6, Hyprland, Sway and X11. What only real games show comes from the hardware report. |
