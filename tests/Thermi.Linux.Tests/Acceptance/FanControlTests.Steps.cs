@@ -126,7 +126,8 @@ public sealed partial class FanControlTests
     }
 
     // The PC sleeps, its chip waking in its own mode, which is set again once the service waited; then the chip's driver
-    // reloads as hwmon9, where every header is held again by its device.
+    // reloads as hwmon9, each header in the mode it was found in, as the next snapshot reads before any write: every header
+    // is held again by its device, never judged taken.
     private static void WokeAndRenumbered(Steps run, FanControl fans)
     {
         run.Woke();
@@ -135,7 +136,10 @@ public sealed partial class FanControlTests
         run.Seconds(fans, 3);
         Assert.Equal(Held, run.Modes());
 
+        // Past the rules' while after a resume, in which nothing is judged.
+        run.Seconds(fans, 5);
         run.Renumber("hwmon9");
+        run.AsFound();
         run.Until(fans, Held);
     }
 
