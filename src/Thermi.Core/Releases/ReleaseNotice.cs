@@ -33,9 +33,6 @@ public static class ReleaseNotice
     /// <summary>The metadata a release build carries, set only by the workflows that build a release, so no other build ever asks.</summary>
     public const string Metadata = "ThermiTellsReleases";
 
-    /// <summary>The environment's switch on Linux, as Windows' <see cref="UpdatePolicy.UpdatesValue"/>.</summary>
-    public const string LinuxSwitch = "THERMI_UPDATES";
-
     /// <summary>The longest answer read: a release's notes and files fit many times over.</summary>
     public const int Longest = 1024 * 1024;
 

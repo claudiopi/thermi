@@ -53,10 +53,12 @@ internal sealed class FanLoop : IDisposable
         var completed = time.GetTimestamp();
         while (WaitHandle.WaitAny(waits) == 0)
         {
+            // The second the step ran for, read before it: the clock may move on before a slow step returns.
+            var stepping = time.GetTimestamp();
             try
             {
                 step();
-                completed = time.GetTimestamp();
+                completed = stepping;
                 Systemd.Notify("WATCHDOG=1");
             }
 #pragma warning disable CA1031 // Any error of the fans is theirs alone: the sensors run on.

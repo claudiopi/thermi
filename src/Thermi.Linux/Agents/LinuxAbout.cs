@@ -25,9 +25,9 @@ internal static class LinuxAbout
 
     /// <summary>
     /// Whether the person turned off the asks of GitHub for a newer release, which a PC with no repository of thermi's makes
-    /// (docs/adr/0040-a-new-version-is-told-from-githubs-releases.md).
+    /// (docs/adr/0040-a-new-version-is-told-from-githubs-releases.md), with General's switch.
     /// </summary>
-    public static bool NoticeOff() => Environment.GetEnvironmentVariable(ReleaseNotice.LinuxSwitch) == "0";
+    public static bool NoticeOff() => !NoticeFile.OfPerson.On();
 
     /// <summary>The line on updates, which offers a restart into the version a package put <paramref name="inPlace"/> of this one.</summary>
     public static UpdateLine Updates(ReleaseVersion? inPlace = null)

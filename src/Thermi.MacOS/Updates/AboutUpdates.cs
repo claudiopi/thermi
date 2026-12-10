@@ -75,10 +75,7 @@ internal sealed partial class AboutUpdates(TimeProvider time, ILogger log)
     }
 
     /// <summary>General's switch and channel, from the state the service reads before each check.</summary>
-    public UpdatesSwitch Switch()
-    {
-        return UpdatesSwitch.OnMac(Policy(UpdateStateFile.OfPerson.ReadOrNone()), Replaceable());
-    }
+    public UpdatesSwitch Switch() => Build.Switch(UpdateStateFile.OfPerson.ReadOrNone(), ReleaseAsk.Tells, Replaceable());
 
     /// <summary>
     /// Turns updates on or off, refused where the switch cannot change. In a build that only tells of a newer release, the
@@ -108,14 +105,12 @@ internal sealed partial class AboutUpdates(TimeProvider time, ILogger log)
     {
         var app = new MacApp(Build.Version, _app.Swapped, Replaceable());
         var state = UpdateStateFile.OfPerson.ReadOrNone();
-        var policy = Policy(state);
+        var policy = Build.Policy(state, ReleaseAsk.Tells);
         var line = UpdateStatus.OnMac(policy, state, app, now, asked);
 
         // A build with no channel tells of a newer release in its line (docs/adr/0040-a-new-version-is-told-from-githubs-releases.md).
-        return ReleaseNotice.Line(line, ReleaseAsk.Newer(Build.Built, policy.OffByChoice));
+        return ReleaseNotice.Line(line, ReleaseAsk.Newer(Build.Built, policy.Off));
     }
-
-    private static UpdatePolicy Policy(UpdateState state) => UpdatePolicy.OnMac(Build.Built, state) with { Tells = ReleaseAsk.Tells };
 
     // The service writes the state it read as a check ends, so a choice waits for one under way to let go of the lock.
     private async Task<UpdatesChange> WriteAsync(Func<UpdateState, UpdateState> change, string control, string choice)

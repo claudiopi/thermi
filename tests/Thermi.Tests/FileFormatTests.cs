@@ -1,12 +1,13 @@
 using System.Globalization;
 using Thermi.Core.Sensors;
 using Thermi.Core.Settings;
+using Thermi.Core.Updates.Choice;
 
 namespace Thermi.Tests;
 
 /// <summary>
-/// The two things thermi reads from outside: lines from the sensor host and the user's config file.
-/// Neither may crash the overlay, whatever it contains.
+/// What thermi reads from outside: lines from the sensor host, the user's config file and Linux's <c>updates.json</c>.
+/// None may crash the overlay, whatever it contains.
 /// </summary>
 public sealed class FileFormatTests
 {
@@ -46,6 +47,16 @@ public sealed class FileFormatTests
     [InlineData("{ broken", false)]
     public void AFileCutShortIsToldFromABrokenOne(string? json, bool unfinished) =>
         Assert.Equal(unfinished, ThermiConfigJson.IsUnfinished(json));
+
+    // Linux's updates.json, with no repository of thermi's: only a false autoUpdates is the person's choice to turn the
+    // notice of a new version off, so nothing else left there silences a security fix.
+    [Theory] // Rows: no file, and each operand of the reader's test
+    [InlineData(null, true)]
+    [InlineData("{\"autoUpdates\":", true)]
+    [InlineData("false", true)]
+    [InlineData("{\"autoUpdates\":\"false\"}", true)]
+    [InlineData("{\"autoUpdates\":false}", false)]
+    public void OnlyAFalseInUpdatesJsonTurnsTheNoticeOff(string? file, bool on) => Assert.Equal(on, UpdatesFile.On(file));
 
     // With the field a broken rule names, when it is one.
     [Theory] // Rows: each a rule of its own, a range's end or one side of a combination's test

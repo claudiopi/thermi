@@ -9,8 +9,9 @@ namespace Thermi.Linux.Updates;
 /// <summary>
 /// General's updates switch and channel on Linux (docs/adr/0042-one-switch-turns-updates-on-and-off.md): read from thermi's
 /// repository file, and changed by <c>thermi-sensors updates</c> as root, behind pkexec's one prompt under the polkit action
-/// the package ships; thermi itself never runs as root. Tests give a tree of their own as <paramref name="root"/>, and a
-/// pkexec of their own.
+/// the package ships; thermi itself never runs as root. With no repository, in a build that tells of releases, the switch
+/// holds the notice of a new version alone, in the person's own file, written with no prompt through
+/// <see cref="NoticeFile"/>. Tests give a tree of their own as <paramref name="root"/>, and a pkexec of their own.
 /// </summary>
 internal sealed partial class SystemUpdates(ILogger log, string root = "", string pkexec = SystemUpdates.Pkexec)
 {
@@ -25,17 +26,17 @@ internal sealed partial class SystemUpdates(ILogger log, string root = "", strin
     private const string NoAgentFound = "No authentication agent found";
 
     public UpdatesSwitch Switch() => UpdatesSwitch.OnLinux(
-        Text(RepositoryFile.AptPath), Text(RepositoryFile.DnfPath), LinuxAbout.FromAur(root), ReleaseAsk.Tells, LinuxAbout.NoticeOff() ? false : null);
+        Text(RepositoryFile.AptPath), Text(RepositoryFile.DnfPath), LinuxAbout.FromAur(root), ReleaseAsk.Tells, NoticeFile.OfPerson.On());
 
     /// <summary>
-    /// Turns thermi's repository on or off; with no prompt, refused where a lock holds the switch, and failed where it only
-    /// tells of a newer version, as no repository is there to turn.
+    /// Turns thermi's repository on or off, or where the switch holds only the notice of a new version, the person's own
+    /// choice of it; refused where a lock holds the switch.
     /// </summary>
     public Task<UpdatesChange> SetAutoUpdates(bool on) => Switch() switch
     {
         { Lock: not null } => Task.FromResult(UpdatesChange.Refused),
-        { NoticeOnly: true } => Task.FromResult(UpdatesChange.Failed),
         var shown when shown.On == on => Task.FromResult(UpdatesChange.Done),
+        { NoticeOnly: true } => WriteNoticeAsync(on),
         _ => ChangeAsync(on ? "on" : "off"),
     };
 
@@ -72,8 +73,25 @@ internal sealed partial class SystemUpdates(ILogger log, string root = "", strin
         return change;
     }
 
+    private async Task<UpdatesChange> WriteNoticeAsync(bool on)
+    {
+        try
+        {
+            await NoticeFile.OfPerson.WriteAsync(on, log, CancellationToken.None);
+            return UpdatesChange.Done;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            NoticeNotChanged(log, on ? "on" : "off", ex.Message);
+            return UpdatesChange.Failed;
+        }
+    }
+
     private string? Text(string path) => File.Exists(root + path) ? File.ReadAllText(root + path) : null;
 
     [LoggerMessage(Level = LogLevel.Error, Message = "thermi-sensors updates {Verb} ended with exit code {Exit}: {Error}")]
     private static partial void NotChanged(ILogger logger, string verb, int exit, string error);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "The window could not turn the notice of a new version {Choice}: {Why}")]
+    private static partial void NoticeNotChanged(ILogger logger, string choice, string why);
 }

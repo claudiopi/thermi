@@ -139,27 +139,15 @@ internal sealed partial class ReleaseWatch(ReleaseAsk ask, TimeProvider time, IL
         await KeepAsync(stop);
     }
 
-    // Written aside, under a name of this write's own, and moved in whole, so another overlay never reads half of it.
     private async Task KeepAsync(CancellationToken stop)
     {
-        var aside = $"{ask.File}.{Guid.NewGuid():N}";
         try
         {
-            Directory.CreateDirectory(Path.GetDirectoryName(ask.File)!);
-            await File.WriteAllTextAsync(aside, _news.Write(), stop);
-            File.Move(aside, ask.File, overwrite: true);
+            await WholeFile.WriteAsync(ask.File, _news.Write(), log, stop);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             NotKept(log, ask.File, ex);
-            try
-            {
-                File.Delete(aside);
-            }
-            catch (Exception left) when (left is IOException or UnauthorizedAccessException)
-            {
-                NotKept(log, aside, left);
-            }
         }
     }
 

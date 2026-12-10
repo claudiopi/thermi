@@ -9,4 +9,6 @@
 | `Processes` | The person's own processes as libproc tells them, which `top` lists and `end` ends, and which `thermi` builds in too, for its Busiest processes page and a critical value's tooltip. |
 | `Sensors` | The service's socket, read only when the person serves it, or launchd from a file of the person's, which the overlay reads too. |
 
+It builds in three files of the service's `Updates` folder, `AppOwner.cs`, `MacUpdateBuild.cs` and `UpdateStateFile.cs`, so `status` reads General's updates switch as the window reads it, without loading the service.
+
 It targets plain `net10.0`, marked for macOS in `Program.cs`. Its tests, from zsh, bash and SSH, are in `tests/Thermi.MacOS.Tests`.

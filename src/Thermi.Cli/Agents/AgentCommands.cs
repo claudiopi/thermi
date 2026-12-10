@@ -245,6 +245,7 @@ internal sealed partial class AgentCommands(IAgentEnvironment environment, TimeP
             Os = environment.Os,
             OverlayCannotShow = environment.OverlayCannotShow(),
             About = environment.About(),
+            Updates = environment.Updates(),
         };
 
     private AgentReply Unread(Core.Tray.ServiceState state, bool taken, bool denied, Snapshot? latest)
