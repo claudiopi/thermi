@@ -492,6 +492,7 @@ export interface Sensor {
   type: string;
   name: string;
   value: number | null;
+  board?: string;
 }
 
 export type SensorKind = 'temperature' | 'load' | 'clock' | 'power' | 'fan' | 'control' | 'data' | 'throughput' | 'duration' | 'time' | 'address' | 'frame-rate' | 'frame-time' | 'voltage' | 'latency';

@@ -18,7 +18,12 @@ public sealed record RawSensor(
     string Hardware,
     string Type,
     string Name,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] double? Value);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] double? Value)
+{
+    /// <summary>The board's model as its maker names it, as "Gigabyte B650 GAMING X AX V2", on its Super I/O chips' sensors; else null.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Board { get; init; }
+}
 
 /// <summary>Every sensor read at one moment.</summary>
 public sealed record Snapshot(IReadOnlyList<RawSensor> Sensors)

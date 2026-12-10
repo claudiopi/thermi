@@ -252,7 +252,10 @@ internal sealed class LhmSensorSource(TimeProvider time, Action<string> say, Act
                 ReadingRules.NameOf(device.Name),
                 type.ToString(),
                 name,
-                sensor is null || read == DeviceRead.Missing || (speed && !speedsHold) ? null : ValueOf(device, sensor));
+                sensor is null || read == DeviceRead.Missing || (speed && !speedsHold) ? null : ValueOf(device, sensor))
+            {
+                Board = device is { HardwareType: HardwareType.SuperIO, Parent: { } board } ? ReadingRules.NameOf(board.Name) : null,
+            };
 
             // The types thermi cannot show (currents, energy, ...) never leave this process.
             if (SensorMap.KindOf(raw) is not null)
