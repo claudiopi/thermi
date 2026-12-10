@@ -125,7 +125,7 @@ public sealed partial class FanControlTests
 
     /// <summary>
     /// Runs the rules a second at a time, as the timeline changes the board, holds back snapshots, runs programs or restarts
-    /// the service, and sets each decision on the board. Index n holds second n's.
+    /// the service, and sets each decision of a fan the service holds on the board. Index n holds second n's.
     /// </summary>
     private static List<IReadOnlyList<FanDecision>> Run(Board board, IReadOnlyList<FanSetup> fans, int seconds, Timeline? timeline = null)
     {
@@ -149,7 +149,7 @@ public sealed partial class FanControlTests
             var decisions = rules.Step(timeline?.Silent?.Invoke(second) == true ? null : board.Read(), fans, timeline?.Running?.Invoke(second) ?? []);
             foreach (var decision in decisions)
             {
-                board.Set(decision.Control, decision.Duty);
+                board.Set(decision.Control, fans.Single(fan => fan.Control == decision.Control).Held ? decision.Duty : null);
             }
 
             steps.Add(decisions);

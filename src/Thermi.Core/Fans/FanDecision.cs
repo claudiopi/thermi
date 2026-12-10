@@ -73,6 +73,12 @@ public sealed record FanSetup(string Control, FanChoice Choice)
     /// <summary>False for a fan with no way back to the board, as one a crashed run held on Windows: it goes to 100 % in its place.</summary>
     public bool CanGiveBack { get; init; } = true;
 
+    /// <summary>
+    /// Whether the service holds the fan, writing its duty: false until its way back is marked, at the step that first writes
+    /// it, from which a duty settles before its read-back and speed are judged.
+    /// </summary>
+    public bool Held { get; init; } = true;
+
     internal string? Fan => Calibration is { } calibration ? calibration.Fan : SensorMap.OwnFan(Control);
 
     internal bool Cooler => Minimum is not null;
