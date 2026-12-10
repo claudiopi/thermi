@@ -65,7 +65,8 @@ internal sealed partial class ChildHost
     {
         lock (_lock)
         {
-            if (_giveBackAll || _toGiveBack.Contains(control) || _adopt.Contains(control))
+            if (_giveBackAll || _toGiveBack.Contains(control) || _adopt.Contains(control)
+                || _ending.Exists(child => child.Manual.Contains(control, StringComparer.Ordinal)))
             {
                 return true;
             }
