@@ -4,6 +4,7 @@ import { bridge } from '../bridge/useWindow';
 import { Button, Card, Dialog, Icon, Tabs } from '../kit';
 import { useNews } from '../status/useNews';
 import { useText, type TextKey } from '../texts/Texts';
+import { PageLoading } from '../app/PageLoading';
 import './processes.css';
 
 // Each program's face, asked once while the page shows: a program's file keeps its icon and title.
@@ -16,17 +17,21 @@ const second = 1000;
  * The view by `sort`, read at once and each second while the page shows, none while the window is hidden: undefined until
  * C# answers, then its last answer until the next, so a sort draws no gap.
  */
-function useProcesses(sort: ProgramSort): ProcessView | null | undefined {
+function useProcesses(sort: ProgramSort): { view: ProcessView | null | undefined; failed: boolean } {
   const [view, setView] = useState<ProcessView | null | undefined>(undefined);
+  const [failed, setFailed] = useState(false);
   useEffect(() => {
     const from: Bridge | null = bridge();
     if (from === null) return undefined;
     let live = true;
     const read = (): void => {
       if (document.hidden) return;
-      void from.processes(sort).then((next) => {
-        if (live && !document.hidden) setView(next);
-      });
+      void from
+        .processes(sort)
+        .then((next) => {
+          if (live && !document.hidden) setView(next);
+        })
+        .catch(() => live && setFailed(true));
     };
     // A hidden window lets go of what it read, as the page does as it closes, and reads again as it shows.
     const shown = (): void => {
@@ -45,7 +50,7 @@ function useProcesses(sort: ProgramSort): ProcessView | null | undefined {
       document.removeEventListener('visibilitychange', shown);
     };
   }, [sort]);
-  return view;
+  return { view, failed };
 }
 
 const keptKeys: Record<NonNullable<ProgramView['kept']>, TextKey> = {
@@ -306,7 +311,7 @@ export function ProcessesPage({ sort: asked }: { sort: ProgramSort }) {
   const [picked, setSort] = useState<ProgramSort | null>(null);
   const sort = picked ?? asked;
   const [ending, setEnding] = useState<ProgramView | null>(null);
-  const view = useProcesses(sort);
+  const { view, failed } = useProcesses(sort);
   const monitor = useSystemMonitor();
   useEffect(
     () => () => {
@@ -343,7 +348,9 @@ export function ProcessesPage({ sort: asked }: { sort: ProgramSort }) {
         </div>
         {monitor !== null && <Button id="t-system-monitor" onClick={() => void bridge()?.openSystemMonitor()}>{t(monitorTexts[monitor])}</Button>}
       </div>
-      {view === undefined ? null : view === null ? (
+      {view === undefined ? (
+        <PageLoading failed={failed} />
+      ) : view === null ? (
         <p className="t-subtitle">{t('ProcessText.ProcessesNone')}</p>
       ) : (
         <ProgramTabs view={view} sort={sort} onSort={setSort} onEnd={setEnding} />

@@ -5,6 +5,7 @@ import { Button, Card, CardRow, CardStack, InfoBar, Progress, Segmented, Switch 
 import { useText, type TextKey } from '../texts/Texts';
 import { FanLine } from './FanLine';
 import { presets, presetText } from './fanWords';
+import { PageLoading } from '../app/PageLoading';
 import './fans.css';
 
 const blockedText: Record<FansBlocked, TextKey> = {
@@ -117,14 +118,18 @@ export function FansPage({ version, open = null }: FansPageProps) {
   const [view, setView] = useState<FansPageView | null>(null);
   const [said, setSaid] = useState<TextKey | null>(null);
   const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
   useEffect(() => {
     let live = true;
-    void bridge()?.fans().then((next) => live && setView(next));
+    void bridge()
+      ?.fans()
+      .then((next) => live && setView(next))
+      .catch(() => live && setFailed(true));
     return () => {
       live = false;
     };
   }, [version]);
-  if (view === null) return null;
+  if (view === null) return <PageLoading failed={failed} />;
   // A change C# refused says so until the person's next change, as a prompt refused does: the fans read again each
   // second come back unrefused.
   const answered = (next: Promise<FansPageView> | undefined): void =>

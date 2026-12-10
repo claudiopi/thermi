@@ -30,7 +30,9 @@ test('ThePageStartsWithoutErrorsOrTheNetwork', async ({ page, baseURL }) => {
 // A page that waits on C#, Fans and Processes alike: it shows it is loading from its first frame, says it is still working
 // once a few seconds pass with no answer, and shows what C# answered once it comes.
 test('APageThatWaitsOnCSharpShowsItIsLoading', async ({ page }) => {
-  await openWindow(page, fakeState({ fans: 'off', lateTabs: true }));
+  const program = { name: 'chrome', cpu: 30, cpuText: '30 %', memory: 1, memoryText: '1 GB', processes: 12 };
+  const processes = { programs: [program], kept: [], sort: 'cpu' as const, measured: true, ownOnly: false, raised: false };
+  await openWindow(page, fakeState({ fans: 'off', processes, lateTabs: true }));
   await page.clock.install();
   for (const [tab, answered] of [['FanText.FansTab', 'switch'], ['ProcessText.ProcessesTab', 'row']] as const) {
     await page.getByRole('tab', { name: text(tab) }).click();
