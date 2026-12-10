@@ -66,12 +66,20 @@ public sealed record ChildLine(IReadOnlyList<RawSensor> Sensors)
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<string>? Taken { get; init; }
+
+    /// <summary>
+    /// From the GPUs' child, what it says of ADLX since its last line, for the host's log: each state ADLX entered as it
+    /// changed, and what its cards did; null for nothing.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<AdlxSaid>? Adlx { get; init; }
 }
 
 /// <summary>
 /// What the host makes of its children's lines. A child is untrusted input, as a client is: a line that is too long, which
 /// the host's <see cref="Pipe.LineBuffer"/> drops, or not a line counts as none, and of one that is, only the child's own
-/// kind of device goes out, none of the host's own, each as missing once its read is older than a snapshot may be.
+/// kind of device goes out, none of the host's own, each as missing once its read is older than a snapshot may be; of what
+/// it says of ADLX, only what the host may log, at most <see cref="AdlxSaid.Most"/>.
 /// </summary>
 public static class ChildLines
 {
@@ -99,7 +107,11 @@ public static class ChildLines
                 && (read.Coolers is null || read.Coolers.All(CoolerLines.IsComplete))
                 && (read.Holding is null || read.Holding.All(control => control is not null))
                 && (read.Taken is null || read.Taken.All(control => control is not null))
-                ? read with { Coolers = read.Coolers?.Where(CoolerLines.FoundComplete).ToList() }
+                ? read with
+                {
+                    Coolers = read.Coolers?.Where(CoolerLines.FoundComplete).ToList(),
+                    Adlx = read.Adlx?.Where(AdlxSaid.IsComplete).Take(AdlxSaid.Most).ToList(),
+                }
                 : null;
         }
         catch (JsonException)

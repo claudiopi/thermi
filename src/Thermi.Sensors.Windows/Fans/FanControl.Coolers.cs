@@ -7,11 +7,12 @@ namespace Thermi.Sensors.Windows.Fans;
 /// <summary>
 /// The GPUs' coolers (docs/adr/0044-fans-are-set-by-the-sensor-service-within-limits-it-keeps.md): the rules run them as a
 /// board's fans, NVIDIA's with no calibration, AMD's once one saw their fan follow, with the driver's minimum as their
-/// floor, and each is marked in <c>fans.json</c> before its first duty; but the GPUs' child sets them, which is sent every
-/// held cooler's duty each second, and a line each second after one went back until the child no longer holds it. Its way
-/// back, which the child takes for a cooler a line leaves out, and for every one once the host is silent for 5 s, is its
-/// card's own mode, or for a card ADLX tunes the curve and Zero RPM state its mark found
-/// (docs/adr/0047-amd-gpus-fans-are-set-through-adlx.md); its mark is cleared once the child's line no longer holds it.
+/// floor, and each is marked in <c>fans.json</c> before its first duty; but the GPUs' child sets them, which is sent a line
+/// each second while fan control is on, which wakes ADLX, or a cooler is held, with every held cooler's duty, and after one
+/// went back until the child no longer holds it. Its way back, which the child takes for a cooler a line leaves out, and
+/// for every one once the host is silent for 5 s, is its card's own mode, or for a card ADLX tunes the curve and Zero RPM
+/// state its mark found (docs/adr/0047-amd-gpus-fans-are-set-through-adlx.md); its mark is cleared once the child's line no
+/// longer holds it.
 /// </summary>
 internal sealed partial class FanControl
 {
@@ -30,13 +31,14 @@ internal sealed partial class FanControl
     // Whether a cooler went back since the child was last told, which it learns from the next line.
     private bool _coolerBack;
 
-    // Each step runs the coolers the child offered as it began, and the door takes a choice for one it offers now; one held
-    // that no child offers now, as its child died, still runs, so the rules find its card reading nothing and send it back;
-    // and one a calibration checks, as only the calibration's duty sets it.
+    // Each step runs the coolers the child offered as it began, once a line woke ADLX in it, and the door takes a choice for
+    // one it offers now; one held that no child offers now, as its child died, still runs, so the rules find its card reading
+    // nothing and send it back; and one a calibration checks, as only the calibration's duty sets it.
     private IEnumerable<FanSetup> CoolerSetups(bool on, bool full)
     {
         var calibrating = _calibrations.Current?.Control;
-        List<CoolerOffer> offered = [.. (parts.Coolers?.Coolers ?? []).Where(cooler => cooler.Control == calibrating || CoolerOffer(cooler).Offered)];
+        IReadOnlyList<CoolerOffer> settled = parts.Coolers?.Settled == true ? parts.Coolers.Coolers : [];
+        List<CoolerOffer> offered = [.. settled.Where(cooler => cooler.Control == calibrating || CoolerOffer(cooler).Offered)];
         var gone = _coolerOffers.Where(cooler => _coolers.ContainsKey(cooler.Control) && !offered.Exists(each => each.Control == cooler.Control));
         _coolerOffers = [.. offered, .. gone];
         return _coolerOffers.Where(cooler => cooler.Control != calibrating).Select(cooler =>
@@ -116,7 +118,8 @@ internal sealed partial class FanControl
         Counted();
     }
 
-    // Each second while a cooler is held, whatever else the step does: the child's dead-man switch counts on the lines.
+    // Each second while fan control is on or a cooler is held, whatever else the step does: the first line wakes ADLX in the
+    // child, so what it tunes is known before a curve, and the child's dead-man switch counts on the lines.
     private void SendCoolers()
     {
         if (parts.Coolers is not { } coolers)
@@ -126,9 +129,9 @@ internal sealed partial class FanControl
 
         CardsTaken(coolers);
         var find = Finding();
-        coolers.Tune(FoundCards(), [.. _resetNext], find);
+        coolers.Tune(FoundCards(), [.. _resetNext], find, OverdriveMarks());
         _resetNext.Clear();
-        if (_coolers.Count > 0 || _coolerBack || _unmarked.Count > 0 || find.Count > 0)
+        if (_on || _coolers.Count > 0 || _coolerBack || _unmarked.Count > 0 || find.Count > 0)
         {
             coolers.Send(new Dictionary<string, double>(_coolers, StringComparer.Ordinal));
             _coolerBack = false;
@@ -159,6 +162,11 @@ internal sealed partial class FanControl
             Save();
         }
     }
+
+    // A cooler marked without a card's found state was held through Overdrive 5, or NVAPI: the host holds a card ADLX tunes
+    // only with it.
+    private HashSet<string> OverdriveMarks() =>
+        [.. _file.Fans.Where(fan => fan.Held is { Card: null }).Select(fan => fan.Control)];
 
     private Dictionary<string, CardFans> FoundCards() =>
         _file.Fans.Where(fan => CardFans.IsComplete(fan.Held?.Card)).ToDictionary(fan => fan.Control, fan => fan.Held!.Card!, StringComparer.Ordinal);
@@ -205,6 +213,12 @@ internal interface IGpuCoolers
     /// <summary>The coolers the child now read says it can set; none while it has not stopped the library's NVIDIA loop.</summary>
     IReadOnlyList<CoolerOffer> Coolers { get; }
 
+    /// <summary>
+    /// Whether <see cref="Coolers"/> come after a line of the host's woke ADLX in the child: before, an AMD card ADLX may tune
+    /// waits for its calibration as Overdrive 5's, and is neither calibrated nor held.
+    /// </summary>
+    bool Settled { get; }
+
     /// <summary>Tells the child every held cooler's duty: one it holds that is not among them goes back to its card's own mode.</summary>
     void Send(IReadOnlyDictionary<string, double> duties);
 
@@ -226,7 +240,8 @@ internal interface IGpuCoolers
     /// <summary>
     /// Each marked card ADLX tunes's curve and Zero RPM state as found, which its way back writes; the cards whose next line
     /// is their first write after the person's yes, which may reset AMD Software's tuning to factory once; and the cards
-    /// that may be held soon, whose found state the child reads.
+    /// that may be held soon, whose found state the child reads; and the coolers marked as held through Overdrive 5, which
+    /// ADLX never takes from the child they are handed to.
     /// </summary>
-    void Tune(IReadOnlyDictionary<string, CardFans> found, IReadOnlyCollection<string> reset, IReadOnlyList<string> find);
+    void Tune(IReadOnlyDictionary<string, CardFans> found, IReadOnlyCollection<string> reset, IReadOnlyList<string> find, IReadOnlySet<string> overdrive);
 }

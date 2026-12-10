@@ -135,6 +135,11 @@ internal sealed partial class FanControl(FanParts parts) : IDisposable
                 {
                     Run(snapshot, running);
                 }
+
+                if (_calibrateSettled && _on && parts.Coolers?.Settled != false)
+                {
+                    AskedToCalibrate();
+                }
             }
 
             SendCoolers();

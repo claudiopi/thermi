@@ -1,5 +1,7 @@
 using System.Globalization;
 using LibreHardwareMonitor.Hardware;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using Thermi.Core.Sensors;
 using Thermi.Core.Sensors.Children;
 using Thermi.Sensors.Windows.Fans;
@@ -52,9 +54,11 @@ internal sealed class HostSensorSource(ISensorSource own, ChildHost? cpu, ChildH
     /// <summary>
     /// A host's sensors: its own devices, and the CPU and the GPUs through their own processes, whose starts
     /// <paramref name="tell"/> is told, whose deaths <paramref name="say"/> is, and whose slow reads <paramref name="slow"/>
-    /// is, as the host's own devices' are. Without a child's command, the host reads no device of that kind.
+    /// is, as the host's own devices' are, and what the GPUs' child says of ADLX <paramref name="logger"/> logs. Without a
+    /// child's command, the host reads no device of that kind.
     /// </summary>
-    public static ISensorSource Open(SensorHostEnvironment environment, Action<string> tell, Action<string> say, Action<string, TimeSpan, string?> slow)
+    public static ISensorSource Open(
+        SensorHostEnvironment environment, Action<string> tell, Action<string> say, Action<string, TimeSpan, string?> slow, ILogger? logger = null)
     {
         var own = environment.Open(say, (device, took, failed) => slow(device, took, Failure(failed)), DeviceUpdates.Patience, false);
         if (environment.Cpu is null && environment.Gpus is null)
@@ -62,7 +66,7 @@ internal sealed class HostSensorSource(ISensorSource own, ChildHost? cpu, ChildH
             return own;
         }
 
-        var logs = new ChildLogs(tell, say, slow);
+        var logs = new ChildLogs(tell, say, slow) { Logger = logger ?? NullLogger.Instance };
         return new HostSensorSource(own, Host(environment, environment.Cpu, logs), Host(environment, environment.Gpus, logs));
     }
 

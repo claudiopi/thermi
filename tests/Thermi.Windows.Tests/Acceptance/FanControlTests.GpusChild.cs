@@ -3,6 +3,7 @@ extern alias sensors;
 using System.IO.Pipes;
 using sensors::Thermi.Sensors.Windows.Children;
 using sensors::Thermi.Sensors.Windows.Gpus;
+using sensors::Thermi.Sensors.Windows.Gpus.Adlx;
 using Thermi.Core.Sensors.Children;
 
 namespace Thermi.Windows.Tests.Acceptance;
@@ -20,7 +21,7 @@ public sealed partial class FanControlTests
         private readonly Action<IChild, ChildLine> _line;
         private long _lastSent;
 
-        public Child(TimeProvider time, CoolerControl cooler, Action<IChild, ChildLine> line, bool givesBack, IAdlxFans? adlx)
+        public Child(TimeProvider time, CoolerControl cooler, Action<IChild, ChildLine> line, bool givesBack, AdlxCard? adlx)
         {
             (_cooler, _line, GivesBack) = (cooler, line, givesBack);
             _read = new AnonymousPipeClientStream(PipeDirection.In, _input.ClientSafePipeHandle);
@@ -46,7 +47,7 @@ public sealed partial class FanControlTests
             {
                 Successor = Successor,
                 NvidiaLoopStopped = true,
-                Coolers = said.Offers,
+                Coolers = said.Offers is { Count: > 0 } offers ? offers : null,
                 Holding = said.Holding is { Count: > 0 } held ? held : null,
                 Taken = said.Taken is { Count: > 0 } taken ? taken : null,
                 Kept = said.Kept,
@@ -96,9 +97,35 @@ public sealed partial class FanControlTests
         }
     }
 
-    /// <summary>A process's handle on ADLX's cards: nothing once the process is gone.</summary>
-    private sealed class Handle(IAdlxFans adlx, Child child) : IAdlxFans
+    /// <summary>
+    /// A process's handle on ADLX's cards, as the real one answers: none once the process is gone, nor before the host's
+    /// first line woke ADLX, until which every AMD GPU's control may be ADLX's; a card it matched stays listed while ADLX is
+    /// down, answering an orphan's result; and a control freed for Overdrive 5 is the library's for the life of the process.
+    /// </summary>
+    private sealed class Handle(AdlxCard adlx, Child child) : IAdlxFans
     {
-        public IReadOnlyList<IAdlxCard> Cards() => child.Exit is null ? adlx.Cards() : [];
+        private readonly HashSet<string> _free = new(StringComparer.Ordinal);
+        private bool _woken;
+        private bool _matched;
+
+        public IReadOnlyList<IAdlxCard> Cards()
+        {
+            _matched |= _woken && adlx.Cards().Count > 0 && !_free.Contains(adlx.Control);
+            return child.Exit is null && _matched ? [adlx] : [];
+        }
+
+        public bool MayTune(string control) => !_free.Contains(control) && adlx.MayTune(control, answered: _woken);
+
+        public AdlxNews News => adlx.News;
+
+        public void Wake() => _woken = true;
+
+        public void Free(string control)
+        {
+            if (Cards().All(card => card.Control != control))
+            {
+                _free.Add(control);
+            }
+        }
     }
 }

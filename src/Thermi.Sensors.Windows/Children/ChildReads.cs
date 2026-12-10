@@ -1,6 +1,7 @@
 using Thermi.Core.Sensors;
 using Thermi.Core.Sensors.Children;
 using Thermi.Sensors.Windows.Gpus;
+using Thermi.Sensors.Windows.Gpus.Adlx;
 using Thermi.Sensors.Windows.Reading;
 
 namespace Thermi.Sensors.Windows.Children;
@@ -20,7 +21,7 @@ internal interface IChildDevices : IDisposable
     /// <summary>The coolers the child can set once its devices opened: the GPUs' child's NVIDIA and AMD ones; none before.</summary>
     IReadOnlyList<CoolerControl> Coolers => [];
 
-    /// <summary>The cards AMD's ADLX library tunes, which only the GPUs' child sets; none until ADLX is bound.</summary>
+    /// <summary>The cards AMD's ADLX library tunes, which only the GPUs' child sets; none in a child of any other kind.</summary>
     IAdlxFans Adlx => NoAdlxFans.Instance;
 
     Task<IReadOnlyList<ChildDevice>> OpenAsync();
@@ -70,7 +71,7 @@ internal sealed class ChildReads : IChildSource
         if (_givesBack)
         {
             // A give-back child reads no device, which may be what a driver's fault left stuck: it only says it opened.
-            return new ChildLine([]) { NvidiaLoopStopped = _source.NvidiaLoopStopped, HeardLine = said?.Heard ?? 0 };
+            return new ChildLine([]) { NvidiaLoopStopped = _source.NvidiaLoopStopped, HeardLine = said?.Heard ?? 0, Adlx = _source.Adlx.News.Take() };
         }
 
         var updates = _devices.Select(device => new DeviceUpdate(device.Id, device.Name, device.Update, Due: true) { Rest = _rest });
@@ -98,6 +99,7 @@ internal sealed class ChildReads : IChildSource
             Kept = said?.Kept == true,
             HeardLine = said?.Heard ?? 0,
             Taken = said?.Taken is { Count: > 0 } taken ? taken : null,
+            Adlx = _source.Adlx.News.Take(),
         };
     }
 

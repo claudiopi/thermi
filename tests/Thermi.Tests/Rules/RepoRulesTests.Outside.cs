@@ -113,4 +113,100 @@ public sealed partial class RepoRulesTests
 
     [GeneratedRegex(@"//.*$", RegexOptions.Multiline, matchTimeoutMilliseconds: 1000)]
     private static partial Regex CodeComment();
+
+    // The libraries a Linux project calls by hand, and why: GirCore generates the rest from GObject's introspection data
+    // (docs/adr/0019-linux.md), as CsWin32 does Win32's.
+    private static readonly Dictionary<string, string> DeclaredByHand = new(StringComparer.Ordinal)
+    {
+        ["libnvidia-ml.so.1"] = "NVML, NVIDIA's driver library, has no introspection data, and loads only where the driver is installed",
+        ["libgtk4-layer-shell.so.0"] = "gtk4-layer-shell's few calls, which GirCore does not ship",
+        ["libc"] = "dlopen, to load gtk4-layer-shell before GTK, which .NET's NativeLibrary cannot load for every library after; "
+            + "mallopt, to cap malloc's arenas in an overlay no unit started, as no API of .NET's does; "
+            + "and syscall, for pidfd_open and pidfd_send_signal, which end a process checked by its start, as .NET has no pidfd",
+        ["libX11.so.6"] = "Xlib's few calls for an overlay's window on X11, which has no introspection data",
+        ["libgtk-4.so.1"] = "GDK's X11 calls, gdk_x11_*, which GTK's introspection data leaves out",
+        ["libXext.so.6"] = "X11's input shape of an overlay's window, which GDK 4 does not set from its input region",
+        ["libxcb.so.1"] = "XCB's few calls to grab hotkeys and watch the root window on X11, on connections of thermi's own; it has no introspection data",
+        ["libXrandr.so.2"] = "RandR's EDID of a monitor's output on X11, which GDK does not tell, for its id",
+    };
+
+    // The libraries a macOS project calls by hand, and why: .NET's macOS bindings call the frameworks (docs/adr/0021-macos.md),
+    // and what they leave out, and what a project of plain .NET with no bindings calls, is listed here.
+    private static readonly Dictionary<string, string> MacDeclaredByHand = new(StringComparer.Ordinal)
+    {
+        ["/System/Library/Frameworks/IOKit.framework/IOKit"] =
+            "the registry, the SMC's user client and the HID event system's sensors, for the service, which is plain .NET with no bindings",
+        ["/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation"] =
+            "the strings, numbers and dictionaries IOKit and IOReport answer in, for the service, which is plain .NET with no bindings; "
+            + "and in thermi the window server's list of windows and the attributed strings a text is laid out from, read each second, "
+            + "which .NET's bindings would wrap anew each time, each wrapper holding a GC handle until a full collection",
+        ["/System/Library/Frameworks/CoreText.framework/CoreText"] =
+            "a text's line laid out from CoreFoundation's attributed string, which .NET's bindings take only as their own NSAttributedString",
+        ["/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics"] =
+            "the windows on the screen and each monitor's maker, model and serial numbers, which .NET's bindings leave out, and the window "
+            + "server's switch that lets an app never active set the pointer's shape, and whether a session has the window server at all",
+        ["/System/Library/Frameworks/Carbon.framework/Carbon"] = "Carbon's hot keys, which reach an app that is never active with no permission asked",
+        ["/System/Library/Frameworks/Security.framework/Security"] =
+            "SessionGetInfo's session of the caller, which tells thermi-cli, plain .NET with no bindings, a login over SSH",
+        ["/usr/lib/libIOReport.dylib"] = "IOReport, the chip's energy and performance states, which macOS ships with no header and nothing binds",
+        ["/usr/lib/libSystem.B.dylib"] =
+            "Mach's counters, sysctl, launchd's launch_activate_socket, geteuid, lstat's owner of a file, realpath, "
+            + "proc_pidpath and proc_pidpath_audittoken's programs of a link's ends, setsid, kill's end of thermi's other processes "
+            + "and of a process the person ends, proc_listallpids and proc_pidinfo's processes with mach_timebase_info's unit of their "
+            + "CPU time, clock_gettime_nsec_np's clock that counts the time asleep, and for an update renamex_np's swap of two folders and "
+            + "access, which .NET does not wrap",
+    };
+
+    // The libraries a Windows project calls by hand, and why: CsWin32 generates every Win32 call from a NativeMethods.txt.
+    private static readonly Dictionary<string, string> WindowsDeclaredByHand = new(StringComparer.Ordinal)
+    {
+        ["amdadlx64.dll"] = "ADLX, the library AMD's driver puts in System32 that sets its newer cards' fans: C++ interfaces CsWin32 cannot "
+            + "generate, called through their C tables' few slots (docs/adr/0047-amd-gpus-fans-are-set-through-adlx.md)",
+    };
+
+    // CsWin32 generates every Win32 declaration from a NativeMethods.txt, GirCore every GObject library's, and .NET's macOS
+    // bindings every framework's; one written by hand is a layout nobody checks. A Linux, macOS or Windows project's may call by
+    // hand, or load with .NET's NativeLibrary, only its OS's libraries listed, by name or by a constant of its file; a shared
+    // project's none.
+    [Fact]
+    public void NoWin32CallIsDeclaredByHand()
+    {
+        var declared = RepoFiles([".cs"]).SelectMany(path =>
+        {
+            var text = File.ReadAllText(path);
+            var file = Relative(path).Replace('\\', '/');
+            (Dictionary<string, string>? Listed, string How) rule = LinuxProject().IsMatch(file) ? (DeclaredByHand, "generate it with GirCore")
+                : MacOSProject().IsMatch(file) ? (MacDeclaredByHand, "call it through .NET's macOS bindings")
+                : WindowsProject().IsMatch(file) ? (WindowsDeclaredByHand, "list it in NativeMethods.txt")
+                : (null, "list it in NativeMethods.txt");
+            var (listed, how) = rule;
+            return File.ReadLines(path)
+                .Select((line, index) => (Import: HandImport().Match(line), Load: HandLoad().Match(line), Number: index + 1))
+                .Select(entry => (Found: entry.Import.Success ? entry.Import : entry.Load, entry.Number))
+                .Where(entry => entry.Found.Success && listed?.ContainsKey(Library(entry.Found.Groups["library"].Value, text)) != true)
+                .Select(entry => $"{Relative(path)}:{entry.Number} calls a library by hand: {how}, or list its library here with why");
+        });
+
+        AssertNone(declared);
+    }
+
+    // The library an import names: a string, or a constant its file declares.
+    private static string Library(string named, string text)
+    {
+        var constant = $@"\bconst\s+string\s+{Regex.Escape(named.Split('.')[^1])}\s*=\s*""(?<library>[^""]*)""";
+        return named.StartsWith('"') ? named.Trim('"') : Regex.Match(text, constant, RegexOptions.None, TimeSpan.FromSeconds(1)).Groups["library"].Value;
+    }
+
+    // The attribute anywhere in a line: qualified, with its Attribute suffix, or after another one in the same brackets.
+    [GeneratedRegex(
+        @"\b(DllImport|LibraryImport)(Attribute)?\s*\(\s*(?<library>""[^""]*""|[\w.]+)?", RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex HandImport();
+
+    // A library .NET's NativeLibrary loads, by a string or a constant.
+    [GeneratedRegex(@"\bNativeLibrary\.(Try)?Load\s*\(\s*(?<library>""[^""]*""|[\w.]+)", RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex HandLoad();
+
+    // A file of a Windows project, or of the Windows tests.
+    [GeneratedRegex(@"^(src|tests)/Thermi(\.\w+)*\.Windows(\.Tests)?/", RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex WindowsProject();
 }
