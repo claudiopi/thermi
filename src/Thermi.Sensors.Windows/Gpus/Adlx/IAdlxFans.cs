@@ -42,6 +42,12 @@ internal interface IAdlxFans
     /// nor writes: a card it matched, and any AMD GPU it has not answered for, until it is known missing or too old.
     /// </summary>
     bool MayTune(string control);
+
+    /// <summary>
+    /// The control is Overdrive 5's for the life of the process, as a line handed it over held through it: ADLX never takes
+    /// it, unless it already tunes its card here.
+    /// </summary>
+    void Free(string control);
 }
 
 /// <summary>A card ADLX says it tunes the fan of: <c>IsSupportedManualFanTuning</c> answered yes, and its fan tuning states read.</summary>
@@ -85,4 +91,9 @@ internal sealed class NoAdlxFans : IAdlxFans
     }
 
     public bool MayTune(string control) => false;
+
+    public void Free(string control)
+    {
+        // ADLX takes no control.
+    }
 }

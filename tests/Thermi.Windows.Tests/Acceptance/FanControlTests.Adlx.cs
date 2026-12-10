@@ -155,9 +155,9 @@ public sealed partial class FanControlTests
     /// <summary>
     /// An AMD card's fan as ADLX tunes it: a curve and Zero RPM within its ranges, kept in whole degrees and percents, which
     /// outlive the process that set them; a write AMD Software's automatic tuning refuses until a reset to factory, which
-    /// resets the curve too; and reads and writes that fail when told to.
+    /// resets the curve too; and reads and writes that fail when told to. Or a card ADLX does not tune, which Overdrive 5 sets.
     /// </summary>
-    private sealed class AdlxCard : IAdlxFans, IAdlxCard
+    private sealed class AdlxCard : IAdlxCard
     {
         private readonly Lock _lock = new();
         private CardFans _fans = Person;
@@ -195,19 +195,19 @@ public sealed partial class FanControlTests
 
         public int Resets { get; private set; }
 
-        /// <summary>ADLX is down, as before anyone signs in: no card is listed, though the control stays ADLX's.</summary>
+        /// <summary>Whether ADLX tunes the card's fan; otherwise only Overdrive 5 sets it.</summary>
+        public bool Tunes { get; init; } = true;
+
+        /// <summary>ADLX is down, as before anyone signs in: it answers for no card, so the card's control may yet be ADLX's.</summary>
         public bool Down { get; set; }
 
-        public IReadOnlyList<IAdlxCard> Cards() => Down ? [] : [this];
+        /// <summary>The cards a process whose ADLX answered lists.</summary>
+        public IReadOnlyList<IAdlxCard> Cards() => Down || !Tunes ? [] : [this];
 
-        public bool MayTune(string control) => control == GpuControl;
+        /// <summary>Whether ADLX tunes, or may yet tune, the control, as the real one answers: every AMD GPU's, until ADLX answers.</summary>
+        public bool MayTune(string control, bool answered) => control == GpuControl && (!answered || Down || Tunes);
 
         public AdlxNews News { get; } = new();
-
-        public void Wake()
-        {
-            // The fake's card is there from the start.
-        }
 
         public CardRead Read() => Locked(() => ReadFails-- > 0 ? new CardRead(AdlxResult.Failed, null) : new CardRead(AdlxResult.Ok, _fans));
 

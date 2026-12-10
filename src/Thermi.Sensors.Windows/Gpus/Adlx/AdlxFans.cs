@@ -74,6 +74,17 @@ internal sealed class AdlxFans(Func<AdlxExports?> load, Func<IReadOnlyList<AmdCo
         }
     }
 
+    public void Free(string control)
+    {
+        lock (_lock)
+        {
+            if (!_kept.ContainsKey(control))
+            {
+                _free.Add(control);
+            }
+        }
+    }
+
     public void Dispose()
     {
         lock (_lock)

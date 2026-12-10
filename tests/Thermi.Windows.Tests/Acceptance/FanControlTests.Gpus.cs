@@ -4,7 +4,6 @@ using LibreHardwareMonitor.Hardware;
 using Microsoft.Extensions.Time.Testing;
 using sensors::Thermi.Sensors.Windows.Children;
 using sensors::Thermi.Sensors.Windows.Gpus;
-using sensors::Thermi.Sensors.Windows.Gpus.Adlx;
 using Thermi.Core.Fans;
 using Thermi.Core.Sensors.Children;
 using Thermi.Windows.Commands;
@@ -26,19 +25,22 @@ public sealed partial class FanControlTests
     // silent, the host writes nothing for 5 s, and the child hands it back to its card and ends; replaced, the old child
     // keeps it as it is until it exits, and only then does its successor write; died, a give-back child hands it back at
     // once, the rest holding the next child back, and after the host's own death the restarted service does the same. An
-    // AMD card's cooler, through Overdrive 5, is offered only once a calibration saw its fan follow; held, a restart that
-    // cannot read fans.json gives it back with every other; and one whose fan never follows goes back after its calibration.
+    // AMD card's cooler, through Overdrive 5, is offered only once a calibration saw its fan follow, and a death hands it
+    // back through it, even on a PC whose ADLX tunes no card and has not answered the give-back child yet; held, a restart
+    // that cannot read fans.json gives it back with every other; and one whose fan never follows goes back after its calibration.
     [Theory]
     [InlineData("silent")]
     [InlineData("replaced")]
     [InlineData("died")]
     [InlineData("amd")]
+    [InlineData("amd adlx down")]
     [InlineData("amd unread file")]
     [InlineData("amd no fan")]
     public void TheGpusFansGoBackToTheirCard(string row)
     {
         using var pc = Pc.Intel();
-        using var gpus = new GpusChild(pc.Time, row.StartsWith("amd", StringComparison.Ordinal) ? "GpuAmd" : "GpuNvidia");
+        using var gpus = new GpusChild(
+            pc.Time, row.StartsWith("amd", StringComparison.Ordinal) ? "GpuAmd" : "GpuNvidia", row == "amd adlx down" ? new AdlxCard { Tunes = false } : null);
         (pc.Coolers, pc.Reading, pc.Unread) = (gpus.Host, gpus.Read, gpus.Unread);
         pc.Run();
         Assert.Equal(0, FanVerbs.Run(FanVerbs.On, pc.Elevated));
@@ -148,6 +150,11 @@ public sealed partial class FanControlTests
         pc.Service.Resumed();
         Assert.NotNull(CalibrationOf(pc, gpus)?.Fan);
         Held(pc, gpus, 60);
+        if (gpus.Adlx is { } adlx)
+        {
+            adlx.Down = true;
+        }
+
         gpus.Last.Crash();
         pc.Seconds(2);
         gpus.Card.Until(() => !gpus.Card.Manual);
@@ -156,7 +163,7 @@ public sealed partial class FanControlTests
 
     private static void Amd(Pc pc, GpusChild gpus, string row)
     {
-        if (row == "amd")
+        if (row is "amd" or "amd adlx down")
         {
             Checked(pc, gpus);
             return;
@@ -300,11 +307,10 @@ public sealed partial class FanControlTests
         private readonly List<Child> _children = [];
 
         private readonly string _kind;
-        private readonly IAdlxFans? _adlx;
 
-        public GpusChild(FakeTimeProvider time, string kind, IAdlxFans? adlx = null)
+        public GpusChild(FakeTimeProvider time, string kind, AdlxCard? adlx = null)
         {
-            (_time, _kind, _adlx) = (time, kind, adlx);
+            (_time, _kind, Adlx) = (time, kind, adlx);
             Host = NewHost();
             _ = Host.BeginAsync();
             Last.Line();
@@ -314,6 +320,9 @@ public sealed partial class FanControlTests
         public ChildHost Host { get; private set; }
 
         public NvidiaCard Card { get; } = new();
+
+        /// <summary>ADLX's card, where the PC has ADLX.</summary>
+        public AdlxCard? Adlx { get; }
 
         /// <summary>Whether the next give-back child crashes as it opens, before its first line.</summary>
         public bool GiveBackDies { get; set; }
@@ -377,7 +386,7 @@ public sealed partial class FanControlTests
         private Child Start(Action<IChild, ChildLine> line, bool givesBack)
         {
             var offer = new CoolerOffer(GpuControl, "GPU Fan", _kind, NvidiaCard.Minimum);
-            _children.Add(new Child(_time, new CoolerControl(offer, new CardControl(Card)), line, givesBack, _adlx));
+            _children.Add(new Child(_time, new CoolerControl(offer, new CardControl(Card)), line, givesBack, Adlx));
             if (givesBack && GiveBackDies)
             {
                 GiveBackDies = false;
