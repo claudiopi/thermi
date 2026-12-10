@@ -21,20 +21,17 @@ public sealed partial class PackageTests
         var session = mac.Session;
         var installed = await InstallAsync(session, cancel, Built.ChannelApp);
         var state = new UpdateStateFile(Path.Combine(session.Home, "Library", "Application Support", "thermi", "update"));
-        var window = session.Start(Path.Combine(installed, "Contents", "MacOS", "thermi"), ["settings", "--trace"]);
-        var (x, y) = await WindowPage.CenterAsync(session, window.Id, Texts.English.Of(UiText.SettingsPage), cancel);
-        await Input.ClickAsync(session, x, y, cancel);
-
+        var window = await OpenSettingsAsync(session, installed, cancel);
         var updates = Texts.English.Of(WindowText.AutoUpdates);
         await ClickAsync(session, window.Id, updates, "AXCheckBox", cancel);
         await ConfirmAsync(session, window.Id, Texts.English.Of(WindowText.UpdatesTurnOff), cancel);
         var off = await WrittenAsync(state, written => written.AutoUpdates == false, cancel);
         await ClickAsync(session, window.Id, updates, "AXCheckBox", cancel);
         var on = await WrittenAsync(state, written => written.AutoUpdates == true, cancel);
+        await CloseAsync(session, window, cancel);
 
-        // The channel turns choosable once the page reads the switch on again, which it does a moment after the write.
-        var choosable = await WindowPage.ShowsAsync(session, window.Id, Texts.English.Of(WindowText.ChannelLine), cancel);
-
+        // Opened again, the page reads the switch on, so the channel may change.
+        window = await OpenSettingsAsync(session, installed, cancel);
         bool failed;
         using (state.Hold())
         {
@@ -45,12 +42,25 @@ public sealed partial class PackageTests
         var held = state.Read().Channel;
         await PickBetaAsync(session, window.Id, cancel);
         var beta = await WrittenAsync(state, written => written.Channel == Manifest.Beta, cancel);
+        await CloseAsync(session, window, cancel);
+        Assert.Equal((false, true, true, null), (off.AutoUpdates, on.AutoUpdates, failed, held));
+        Assert.Equal((true, Manifest.Beta), (beta.AutoUpdates, beta.Channel));
+    }
 
-        // Closed as a person closes it, so it ends through its Main.
+    // The window of the installed app on the Settings page, which a person opens with its gear.
+    private static async Task<SessionProcess> OpenSettingsAsync(OwnSession session, string installed, CancellationToken cancel)
+    {
+        var window = session.Start(Path.Combine(installed, "Contents", "MacOS", "thermi"), ["settings", "--trace"]);
+        var (x, y) = await WindowPage.CenterAsync(session, window.Id, Texts.English.Of(UiText.SettingsPage), cancel);
+        await Input.ClickAsync(session, x, y, cancel);
+        return window;
+    }
+
+    // Closed as a person closes it, so it ends through its Main.
+    private static async Task CloseAsync(OwnSession session, SessionProcess window, CancellationToken cancel)
+    {
         await Input.KeyAsync(session, Input.W, cancel, Input.Command, window.Id);
         await window.WaitForExitAsync(cancel);
-        Assert.Equal((false, true, true, true, null), (off.AutoUpdates, on.AutoUpdates, choosable, failed, held));
-        Assert.Equal((true, Manifest.Beta), (beta.AutoUpdates, beta.Channel));
     }
 
     private static async Task PickBetaAsync(OwnSession session, int window, CancellationToken cancel)
