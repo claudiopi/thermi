@@ -149,7 +149,7 @@ public sealed partial class FanControlTests
             var decisions = rules.Step(timeline?.Silent?.Invoke(second) == true ? null : board.Read(), fans, timeline?.Running?.Invoke(second) ?? []);
             foreach (var decision in decisions)
             {
-                board.Set(decision.Control, fans.Single(fan => fan.Control == decision.Control).Held ? decision.Duty : null);
+                board.Set(decision.Control, fans.Single(fan => fan.Control == decision.Control).Written ? decision.Duty : null);
             }
 
             steps.Add(decisions);

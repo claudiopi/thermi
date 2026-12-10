@@ -48,7 +48,7 @@ internal sealed partial class FanControl
                 .Select(header => FanSetup.Of(_file.Find(header.Control) ?? new FanEntry(header.Control), _switch.On, header.Hardware, _board, full) with
                 {
                     CanGiveBack = !_full.Contains(header.Control),
-                    Held = (_held.ContainsKey(header.Control) || _full.Contains(header.Control)) && _manual.Contains(header.Control),
+                    Written = (_held.ContainsKey(header.Control) || _full.Contains(header.Control)) && !_unwritten.Contains(header.Control),
                 }),
         ];
     }
@@ -167,6 +167,12 @@ internal sealed partial class FanControl
             return;
         }
 
+        // A chip whose hwmonN moved was found again, as after its driver reloaded, in the modes it was found in.
+        if (listing != _listing)
+        {
+            _unwritten.UnionWith(_held.Keys.Concat(_full));
+        }
+
         (_listing, _lost) = (listing, false);
         _headers = PwmHeaders.Find(parts.Kernel);
         _manual.Clear();
@@ -201,6 +207,7 @@ internal sealed partial class FanControl
     // A write that does not land, as to a folder gone or renumbered, has the next step find the headers again.
     private void Write(PwmHeader header, double duty)
     {
+        _unwritten.Remove(header.Control);
         if (PwmHeaders.Set(parts.Kernel, header, duty, _manual.Contains(header.Control)))
         {
             _manual.Add(header.Control);

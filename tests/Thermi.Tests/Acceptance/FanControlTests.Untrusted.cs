@@ -162,22 +162,33 @@ public sealed partial class FanControlTests
 
     // The service holds the fan only from 7 s, as its way back took that long to mark, and at 15 s its chip's driver reloads,
     // reading the duty it was found with until the service writes it again; each write lands after the next snapshot was
-    // read. The duty settles from each write, and is never judged before it.
-    private static Untrusted HeldLate(Board board, List<FanSetup> fans) => new(
-        [(6, 0, 50, FanState.Held), (7, 0, 50, FanState.Held), (12, 0, 50, FanState.Held), (15, 0, 50, FanState.Held), (21, 0, 50, FanState.Held)])
+    // read. From 23 s to 25 s it calibrates at 20 %, out of the rules, and comes back asking about its old duty. The duty
+    // settles from each write, and is never judged before it.
+    private static Untrusted HeldLate(Board board, List<FanSetup> fans)
     {
-        Timeline = new Timeline
+        var fan = fans[0];
+        return new(
+            [(6, 0, 50, FanState.Held), (7, 0, 50, FanState.Held), (15, 0, 50, FanState.Held), (21, 0, 50, FanState.Held), (26, 0, 50, FanState.Held),
+                (31, 0, 50, FanState.Held)])
         {
-            Change = second =>
+            Timeline = new Timeline
             {
-                fans[0] = fans[0] with { Held = second is >= 7 and not 15 };
-                if (second == 15)
+                Change = second =>
                 {
-                    board.Set(IntelControl, null);
-                }
+                    fans.Clear();
+                    if (second is < 23 or > 25)
+                    {
+                        fans.Add(fan with { Written = second is >= 7 and not 15 });
+                    }
+
+                    if (second is 15 or 23)
+                    {
+                        board.Set(IntelControl, second == 15 ? null : 20);
+                    }
+                },
             },
-        },
-    };
+        };
+    }
 
     // FanControl runs from 5 s to 9 s; the second fan, held by a crashed run, has no way back but 100 %. At 16 s the steps
     // stall and the first fan goes back to its recorded duty outside them; the next step holds it again, not taken.

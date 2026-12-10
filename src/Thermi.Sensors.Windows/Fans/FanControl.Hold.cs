@@ -72,7 +72,7 @@ internal sealed partial class FanControl
             {
                 Together = _offers[header.Control].Together ? _board.Maker : null,
                 CanGiveBack = !_crashed.Contains(header.Control) && !Calibrates(header),
-                Held = _held.ContainsKey(header.Control) || _crashed.Contains(header.Control),
+                Written = _held.ContainsKey(header.Control) || _crashed.Contains(header.Control),
             });
         }
 

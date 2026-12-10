@@ -75,9 +75,9 @@ public sealed record FanSetup(string Control, FanChoice Choice)
 
     /// <summary>
     /// Whether the service's write of the fan's duty stands: false until its way back is marked, and after its chip was found
-    /// again or woke, until the step that writes it again. Until then nothing is judged.
+    /// again, until the step that writes it again. Until then its read-back and speed are not judged.
     /// </summary>
-    public bool Held { get; init; } = true;
+    public bool Written { get; init; } = true;
 
     internal string? Fan => Calibration is { } calibration ? calibration.Fan : SensorMap.OwnFan(Control);
 

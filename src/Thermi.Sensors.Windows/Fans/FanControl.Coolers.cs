@@ -46,7 +46,7 @@ internal sealed partial class FanControl
             var entry = _file.Find(cooler.Control) ?? new FanEntry(cooler.Control);
             return FanSetup.Of(entry, on && (!cooler.AsksYes || entry.Agreed), null, null, full, CoolerFloor(cooler, entry)) with
             {
-                Held = _coolers.ContainsKey(cooler.Control),
+                Written = _coolers.ContainsKey(cooler.Control),
             };
         });
     }

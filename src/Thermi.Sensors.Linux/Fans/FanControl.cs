@@ -44,6 +44,9 @@ internal sealed partial class FanControl(FanParts parts) : IDisposable
     // Headers this run put in their manual mode, whose pwmN alone is written again.
     private readonly HashSet<string> _manual = new(StringComparer.Ordinal);
 
+    // Held headers found again, whose duty the rules judge only once the next write tried it.
+    private readonly HashSet<string> _unwritten = new(StringComparer.Ordinal);
+
     // Headers with no way back but 100 %, as a file that cannot be read says nothing of what was found.
     private readonly HashSet<string> _full = new(StringComparer.Ordinal);
 
