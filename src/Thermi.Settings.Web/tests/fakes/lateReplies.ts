@@ -8,12 +8,15 @@ export function installLateReplies(): void {
   }
   const held: (() => void)[] = [];
   // A method's answer waits for the test to let it go when it was late as it was asked, or is late once it is answered.
-  const hold = (method: string, late: { asked?: () => boolean; answered?: () => boolean }): void => {
+  const hold = (method: string, late: { asked?: () => boolean; answered?: () => boolean; fails?: () => boolean }): void => {
     const answer = bridge[method];
     if (answer === undefined) {
       throw new Error(`The fake has no ${method}.`);
     }
     bridge[method] = async (...args: unknown[]) => {
+      if (late.fails?.() ?? false) {
+        throw new Error(`The C# side threw on ${method}.`);
+      }
       const askedLate = late.asked?.() ?? false;
       const now = await answer(...args);
       return askedLate || (late.answered?.() ?? false) ? new Promise((resolve) => held.push(() => resolve(now))) : now;
@@ -23,7 +26,7 @@ export function installLateReplies(): void {
     hold(method, { answered: () => fake.state.lateReplies });
   }
   for (const method of ['fans', 'processes']) {
-    hold(method, { answered: () => fake.state.lateTabs });
+    hold(method, { answered: () => fake.state.lateTabs, fails: () => fake.state.tabsFail });
   }
   // Whether the page has heard of the last change: a chart it asks as it hears, with the change's own reads, comes, and one
   // asked after, as the change's render asks, is held while the state holds charts late. This listener is the first.

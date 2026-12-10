@@ -115,6 +115,8 @@ export interface FakeState {
   lateReplies: boolean;
   /** While true, the fans and the busiest programs are answered only once a test lets them go, as a slow first listing is. */
   lateTabs: boolean;
+  /** While true, the fans and the busiest programs are refused, as a bridge whose call throws. */
+  tabsFail: boolean;
   /**
    * While true, a chart asked once the page has heard of a change, as the render that change commits asks it, is answered
    * only once a test lets it go: as Edge holds a commit's layout behind a font it looks up for the first time.

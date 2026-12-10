@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { InfoBar, Waiting } from '../kit';
+import { InfoBar, Progress } from '../kit';
 import { useText } from '../texts/Texts';
 
 // Past this with no answer, a wait a person notices: the spinner alone would look stuck.
@@ -17,5 +17,14 @@ export function PageLoading({ failed = false }: { failed?: boolean }) {
     return () => clearTimeout(at);
   }, []);
   if (failed) return <InfoBar intent="error" message={t('UiText.NotLoaded')} />;
-  return <Waiting label={t('UiText.Loading')} still={still ? t('UiText.StillLoading') : undefined} />;
+  return (
+    <div>
+      <Progress label={t('UiText.Loading')} />
+      {still && (
+        <p role="status" className="t-subtitle">
+          {t('UiText.StillLoading')}
+        </p>
+      )}
+    </div>
+  );
 }

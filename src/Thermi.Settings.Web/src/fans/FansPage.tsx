@@ -120,32 +120,38 @@ export function FansPage({ version, open = null }: FansPageProps) {
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   // Each second's readings ask again, and an answer slower than a second is overtaken by the next ask: it still shows
-  // unless a later ask's came first, or the page would show nothing for as long as the service is that slow.
-  const reads = useRef({ asked: 0, shown: 0 });
+  // unless a later ask's, or a change's, came first, or the page would show nothing for as long as the service is that slow.
+  const reads = useRef({ asked: 0, shown: 0, gone: false });
+  const show = (next: FansPageView): void => {
+    reads.current.shown = ++reads.current.asked;
+    setView(next);
+  };
+  useEffect(() => {
+    const all = reads.current;
+    all.gone = false;
+    return () => {
+      all.gone = true;
+    };
+  }, []);
   useEffect(() => {
     const mine = ++reads.current.asked;
     void bridge()
       ?.fans()
       .then((next) => {
-        if (mine <= reads.current.shown) return;
+        if (reads.current.gone || mine <= reads.current.shown) return;
         reads.current.shown = mine;
         setView(next);
+        setFailed(false);
       })
       .catch(() => setFailed(true));
   }, [version]);
-  useEffect(() => {
-    const all = reads.current;
-    return () => {
-      all.shown = Number.POSITIVE_INFINITY;
-    };
-  }, []);
   if (view === null) return <PageLoading failed={failed} />;
   // A change C# refused says so until the person's next change, as a prompt refused does: the fans read again each
   // second come back unrefused.
   const answered = (next: Promise<FansPageView> | undefined): void =>
     void next?.then((answer) => {
       setSaid(answer.refused ? 'FanText.Refused' : null);
-      setView(answer);
+      show(answer);
     });
   // One prompt: turning control on where the fans wait for their calibration calibrates them too, as C# decides.
   const ask = async (what: FanSwitchAsk): Promise<void> => {
@@ -155,7 +161,7 @@ export function FansPage({ version, open = null }: FansPageProps) {
     try {
       const answer = await from.switchFans(what);
       setSaid(answer === 'refused' ? 'FanText.Refused' : answer === 'failed' ? 'FanText.Failed' : null);
-      if (answer === 'done') setView(await from.fans());
+      if (answer === 'done') show(await from.fans());
     } finally {
       setBusy(false);
     }
@@ -165,7 +171,7 @@ export function FansPage({ version, open = null }: FansPageProps) {
     if (from === null) return;
     const ended = await from.installDriver().catch(() => 'not-installed' as const);
     setSaid(ended === 'refused' ? 'FanText.Refused' : ended === 'not-installed' ? 'FanText.Failed' : null);
-    setView(await from.fans());
+    show(await from.fans());
   };
   const program = view.program ?? null;
   const calibrating = view.calibrating !== undefined && view.calibrating !== null;

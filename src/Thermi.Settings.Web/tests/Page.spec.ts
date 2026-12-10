@@ -29,7 +29,7 @@ test('ThePageStartsWithoutErrorsOrTheNetwork', async ({ page, baseURL }) => {
 
 // A page that waits on C#, Fans and Processes alike: it shows it is loading from its first frame, says it is still working
 // once a few seconds pass with no answer, and shows what C# answered once it comes, even where a second's readings asked
-// again meanwhile, as they do each second while C# is slower than that.
+// again meanwhile, as they do each second while C# is slower than that; and where C# throws, it says it could not read.
 test('APageThatWaitsOnCSharpShowsItIsLoading', async ({ page }) => {
   const program = { name: 'chrome', cpu: 30, cpuText: '30 %', memory: 1, memoryText: '1 GB', processes: 12 };
   const processes = { programs: [program], kept: [], sort: 'cpu' as const, measured: true, ownOnly: false, raised: false };
@@ -47,6 +47,11 @@ test('APageThatWaitsOnCSharpShowsItIsLoading', async ({ page }) => {
     await expect(main.getByRole('progressbar')).toHaveCount(0);
     await expect(main.getByRole(answered).first()).toBeVisible();
     await releaseReplies(page);
-    await page.evaluate(() => { if (window.thermiFake) window.thermiFake.state.lateTabs = true; });
+    await setFake(page, { tabsFail: true });
+    await page.getByRole('tab').first().click();
+    await page.getByRole('tab', { name: text(tab) }).click();
+    await expect(main.getByText(text('UiText.NotLoaded'))).toBeVisible();
+    await page.getByRole('tab').first().click();
+    await setFake(page, { tabsFail: false, lateTabs: true });
   }
 });

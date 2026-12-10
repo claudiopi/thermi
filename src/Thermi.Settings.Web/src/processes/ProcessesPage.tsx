@@ -29,7 +29,9 @@ function useProcesses(sort: ProgramSort): { view: ProcessView | null | undefined
       void from
         .processes(sort)
         .then((next) => {
-          if (live && !document.hidden) setView(next);
+          if (!live || document.hidden) return;
+          setView(next);
+          setFailed(false);
         })
         .catch(() => live && setFailed(true));
     };
