@@ -26,7 +26,8 @@ public sealed partial class FanControlTests
     // once, the rest holding the next child back, and after the host's own death the restarted service does the same. An
     // AMD card's cooler, through Overdrive 5, is offered only once a calibration saw its fan follow, and a death hands it
     // back through it, even where the give-back child's ADLX has not answered yet, or now tunes the card; held, a restart
-    // that cannot read fans.json gives it back with every other; and one whose fan never follows goes back after its calibration.
+    // that cannot read fans.json gives it back with every other; and one whose fan never follows goes back after its calibration,
+    // refused, its reason a driver's update where the driver's ADLX is too old to set it.
     [Theory]
     [InlineData("silent")]
     [InlineData("replaced")]
@@ -41,7 +42,7 @@ public sealed partial class FanControlTests
         using var gpus = new GpusChild(
             pc.Time,
             row.StartsWith("amd", StringComparison.Ordinal) ? "GpuAmd" : "GpuNvidia",
-            row is "amd" or "amd adlx down" ? new AdlxCard { Tunes = false } : null);
+            row is "amd" or "amd adlx down" or "amd no fan" ? new AdlxCard { Tunes = false } : null);
         (pc.Coolers, pc.Reading, pc.Unread) = (gpus.Host, gpus.Read, gpus.Unread);
         pc.Run();
         Assert.Equal(0, FanVerbs.Run(FanVerbs.On, pc.Elevated));
@@ -175,6 +176,10 @@ public sealed partial class FanControlTests
             Cooler(pc, 60);
             Steps(pc, gpus, 3);
             gpus.Card.Until(() => !gpus.Card.Manual && gpus.Card.Sets == gpus.Sent);
+            Assert.Equal(FanRefusal.IgnoresItsDuty, Viewed(pc).Refusal);
+            gpus.Adlx!.News.State(AdlxSaying.TooOld, "1.3");
+            Steps(pc, gpus, 1);
+            Assert.Equal(FanRefusal.AdlxTooOld, Viewed(pc).Refusal);
             return;
         }
 

@@ -51,13 +51,13 @@ public sealed partial class FanControlTests
         Steps(pc, gpus, 3);
         Assert.Equal(60, pc.Store.Read()!.Find(GpuControl)?.Choice.Duty);
         Assert.Equal((0, 0, null), (card.Writes, card.Resets, pc.Store.Read()!.Find(GpuControl)?.Calibration));
-        Assert.Null(CardMark(pc));
+        Assert.Equal((null, autoTuned ? FanAsk.Factory : FanAsk.Custom), (CardMark(pc), Viewed(pc).Ask));
         card.ReadFails = row == "first" ? 1 : 0;
         Agree(pc);
         Steps(pc, gpus, 4);
         Assert.False(card.Fans.ZeroRpm);
         Assert.True(CardMark(pc)?.Card?.Same(AdlxCard.Person));
-        Assert.Equal(autoTuned ? 1 : 0, card.Resets);
+        Assert.Equal((autoTuned ? 1 : 0, null), (card.Resets, Viewed(pc).Ask));
         if (row == "later")
         {
             Later(pc, gpus, card);
@@ -164,6 +164,7 @@ public sealed partial class FanControlTests
         Cooler(pc, 70);
         Steps(pc, gpus, 3);
         Assert.True(card.Fans.Same(edited));
+        Assert.Equal(FanAsk.Custom, Viewed(pc).Ask);
 
         Agree(pc);
         Steps(pc, gpus, 3);
