@@ -32,6 +32,12 @@ public enum FanRefusal
 
     /// <summary>A check moved the cooler's duty and it did not follow, as AMD's from RX 6000 on Windows and from RX 7000 on Linux.</summary>
     IgnoresItsDuty,
+
+    /// <summary>
+    /// As <see cref="IgnoresItsDuty"/>, on a PC whose AMD driver's ADLX is older than 1.4, which would set the card: "Update
+    /// AMD's driver" (docs/adr/0047-amd-gpus-fans-are-set-through-adlx.md).
+    /// </summary>
+    AdlxTooOld,
 }
 
 /// <summary>A chip with fans, as a host finds it.</summary>

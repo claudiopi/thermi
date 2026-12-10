@@ -242,6 +242,7 @@ export function FansPage({ version, open = null }: FansPageProps) {
                 view={view}
                 onChoice={(choice) => choose(row.id, choice)}
                 onPump={() => answered(bridge()?.markPump(row.id))}
+                onAgree={() => answered(bridge()?.agreeFan(row.id))}
                 onCalibrate={() => void ask('calibrate')}
                 opened={open !== null && (row.id === open || row.fan === open)}
               />

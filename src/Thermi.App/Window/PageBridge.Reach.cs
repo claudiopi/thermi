@@ -39,6 +39,8 @@ internal partial class PageBridge
 
     public Task<FansPageView> MarkPump(string fan) => _fans.PumpAsync(fan);
 
+    public Task<FansPageView> AgreeFan(string fan) => _fans.AgreeAsync(fan);
+
     public Task<FansPageView> GiveFansBack() => _fans.GiveBackAsync();
 
     public Task<FanSwitchAnswer> SwitchFans(FanSwitchAsk ask) => _fans.SwitchAsync(ask);

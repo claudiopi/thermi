@@ -1,6 +1,7 @@
 using Thermi.Core.Bridge;
 using Thermi.Core.Fans;
 using Thermi.Core.Sensors.Children;
+using Thermi.Sensors.Windows.Gpus.Adlx;
 
 namespace Thermi.Sensors.Windows.Fans;
 
@@ -52,14 +53,21 @@ internal sealed partial class FanControl
 
     // A cooler whose duty has to read back, as AMD's through Overdrive 5, is offered once a calibration saw its fan follow on
     // the card it is on now, and asks for one where none checked it yet; a card ADLX tunes reads its curve back itself.
-    private FanOffer CoolerOffer(CoolerOffer cooler) =>
-        FanChips.Default.Offer(new FanChip(HostOs.Windows, cooler.Kind, cooler.Name)
+    private FanOffer CoolerOffer(CoolerOffer cooler)
+    {
+        var offer = FanChips.Default.Offer(new FanChip(HostOs.Windows, cooler.Kind, cooler.Name)
         {
             Library = parts.Library,
             ReadBack = cooler.AsksYes ? true
                 : _file.Find(cooler.Control)?.Calibration is not { } checkedOn ? null
                 : checkedOn.Fan is not null && Volatile.Read(ref _shown) is { } shown && !checkedOn.Outdated(shown, checkedOn.Board),
         });
+
+        // An AMD card whose fan ignores Overdrive 5 is one ADLX would set, but for a driver older than ADLX 1.4.
+        return offer.Refusal == FanRefusal.IgnoresItsDuty && cooler.Kind == AdlxCoolers.Kind && parts.Coolers?.AdlxTooOld == true
+            ? new FanOffer(FanRefusal.AdlxTooOld)
+            : offer;
+    }
 
     private IEnumerable<string> UncheckedCoolers() =>
         (parts.Coolers?.Coolers ?? []).Where(cooler => CoolerOffer(cooler).Refusal == FanRefusal.IgnoresItsDuty).Select(cooler => cooler.Control);
@@ -195,7 +203,10 @@ internal sealed partial class FanControl
         var pending = CoolerOffer(cooler) is { Refusal: FanRefusal.IgnoresItsDuty } && entry?.Calibration is null;
         var offer = pending ? new FanOffer(null) : CoolerOffer(cooler);
         var state = _takenCards.Contains(cooler.Control) ? FanState.Taken : _states.GetValueOrDefault(cooler.Control, FanState.Auto);
-        var viewed = FanViewFan.Of(cooler.Control, cooler.Name, entry, offer, _shown, state);
+        var viewed = FanViewFan.Of(cooler.Control, cooler.Name, entry, offer, _shown, state) with
+        {
+            Ask = cooler.AsksYes && entry?.Agreed != true ? cooler.Factory ? FanAsk.Factory : FanAsk.Custom : null,
+        };
         return pending ? viewed : viewed with { Floor = CoolerFloor(cooler, entry) };
     }
 
@@ -236,6 +247,9 @@ internal interface IGpuCoolers
     /// (docs/adr/0047-amd-gpus-fans-are-set-through-adlx.md).
     /// </summary>
     IReadOnlyList<string> Taken { get; }
+
+    /// <summary>Whether the driver's ADLX is older than 1.4, so an AMD card Overdrive 5 cannot set waits for a driver's update.</summary>
+    bool AdlxTooOld { get; }
 
     /// <summary>
     /// Each marked card ADLX tunes's curve and Zero RPM state as found, which its way back writes; the cards whose next line

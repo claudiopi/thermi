@@ -71,7 +71,7 @@ internal sealed class AdlxCoolers(IAdlxFans adlx)
     {
         foreach (var card in adlx.Cards())
         {
-            var offer = new CoolerOffer(card.Control, card.Name, Kind, card.Ranges.MinSpeed) { AsksYes = true };
+            var offer = new CoolerOffer(card.Control, card.Name, Kind, card.Ranges.MinSpeed) { AsksYes = true, Factory = card.AutoTuning };
             if (!_find.Contains(card.Control) || _held.ContainsKey(card.Control))
             {
                 yield return offer;

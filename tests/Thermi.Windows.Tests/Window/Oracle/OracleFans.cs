@@ -19,7 +19,11 @@ internal sealed class OracleFans : IFans
         ("/lpc/it8689e/0/control/1", "Fan #2", "/lpc/it8689e/0/fan/1", true),
     ];
 
+    // An AMD card ADLX tunes, under AMD Software's automatic tuning, in the "amd" scene: its first curve asks the person.
+    private const string Card = "/gpu-amd/0/control/0";
+
     private readonly Func<Snapshot?> _shown;
+    private readonly bool _card;
     private readonly string? _program;
     private readonly bool _none;
 
@@ -43,6 +47,7 @@ internal sealed class OracleFans : IFans
         }
 
         _on = scene != "off";
+        _card = scene == "amd";
         _crashed = scene == "crash";
         _lost = _crashed ? ["/lpc/it8689e/0/control/2"] : [];
         _program = scene == "program" ? "FanControl" : null;
@@ -68,7 +73,11 @@ internal sealed class OracleFans : IFans
         {
             _crashed = false;
         }
-        else if (_on && _file.Took(message, [.. Headers.Where(header => Calibrated(header.Control)).Select(header => header.Control)]) is { } took)
+        else if (message.Kind == FanMessageKind.Agree && _card && message.Control == Card)
+        {
+            _file = _file.Agreed(Card, yes: true);
+        }
+        else if (_on && _file.Took(message, Offered()) is { } took)
         {
             _file = took;
         }
@@ -102,6 +111,8 @@ internal sealed class OracleFans : IFans
 
     private bool Calibrated(string control) => _file.Find(control)?.Calibration is not null;
 
+    private string[] Offered() => [.. Headers.Where(header => Calibrated(header.Control)).Select(header => header.Control), .. _card ? [Card] : Array.Empty<string>()];
+
     private void Calibrate()
     {
         foreach (var (control, _, fan, pump) in Headers)
@@ -117,8 +128,21 @@ internal sealed class OracleFans : IFans
         Calibrating = _calibrating,
         Lost = _lost,
         Fans = [.. Headers.Select(header =>
-            FanViewFan.Of(header.Control, header.Name, _file.Find(header.Control), new FanOffer(null), _shown(), State(header.Control)))],
+            FanViewFan.Of(header.Control, header.Name, _file.Find(header.Control), new FanOffer(null), _shown(), State(header.Control))),
+            .. _card ? [CardView()] : Array.Empty<FanViewFan>()],
     };
+
+    // Held only once the person said yes, at the card's own lowest speed for its floor.
+    private FanViewFan CardView()
+    {
+        var entry = _file.Find(Card);
+        var held = _on && entry is { Agreed: true, Choice.Mode: not FanMode.Auto };
+        return FanViewFan.Of(Card, "GPU Fan", entry, new FanOffer(null), _shown(), held ? FanState.Held : FanState.Auto) with
+        {
+            Floor = 20,
+            Ask = entry?.Agreed == true ? null : FanAsk.Factory,
+        };
+    }
 
     private FanState State(string control) =>
         _crashed ? FanState.NoWayBack

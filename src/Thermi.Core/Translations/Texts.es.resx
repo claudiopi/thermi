@@ -3637,6 +3637,18 @@
   <data name="FanText.Keep" xml:space="preserve">
     <value>Conservar</value>
   </data>
+  <data name="FanText.AskTitle" xml:space="preserve">
+    <value>¿Dejar que thermi controle {0}?</value>
+  </data>
+  <data name="FanText.AskFactory" xml:space="preserve">
+    <value>El ajuste automático de AMD Software está activado. Antes de la primera curva de thermi, todos los ajustes de esta tarjeta en AMD Software vuelven a los de fábrica: frecuencias, voltajes, consumo y ventilador.</value>
+  </data>
+  <data name="FanText.AskCustom" xml:space="preserve">
+    <value>AMD Software mostrará el ajuste de esta tarjeta como Personalizado.</value>
+  </data>
+  <data name="FanText.AskYes" xml:space="preserve">
+    <value>Dejar que thermi lo controle</value>
+  </data>
   <data name="FanText.FanSpeed" xml:space="preserve">
     <value>Velocidad de {0}</value>
   </data>

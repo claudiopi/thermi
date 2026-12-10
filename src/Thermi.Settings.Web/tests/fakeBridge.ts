@@ -160,6 +160,7 @@ function installFake(initial: FakeState): void {
     fans: notInstalled,
     setFan: notInstalled,
     markPump: notInstalled,
+    agreeFan: notInstalled,
     giveFansBack: notInstalled,
     switchFans: notInstalled,
     endProgram: async () => null,

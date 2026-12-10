@@ -13,6 +13,8 @@ export interface FanLineProps {
   onChoice: (choice: FanChoice | null) => void;
   onPump: () => void;
   onCalibrate: () => void;
+  /** The person's yes to thermi's first curve on an AMD card, which the row asks for before its choice goes. */
+  onAgree?: () => void;
   /** Whether the row opens as it shows, brought into view, as "Fan speed…" on its value asks. */
   opened?: boolean;
 }
@@ -58,7 +60,7 @@ function FanOpen({ id, row, view, onChoice, onPump, onCalibrate }: FanLineProps 
 
 /** A fan's row: its name and what it does, its speed, its drop-down, and the arrow that opens its curve and options. */
 export function FanLine(props: FanLineProps) {
-  const { row, view, onChoice, opened = false } = props;
+  const { row, view, opened = false } = props;
   const t = useText();
   const id = useId();
   // Only a row with an arrow opens: one a person may set, or one stalled.
@@ -68,6 +70,13 @@ export function FanLine(props: FanLineProps) {
     if (opened) line.current?.scrollIntoView({ block: 'nearest' });
   }, [opened]);
   const [dropping, setDropping] = useState<FanChoice | null | undefined>(undefined);
+  const [asking, setAsking] = useState<FanChoice | null | undefined>(undefined);
+  // A choice that would hold a card ADLX tunes for the first time asks the person first, as C# holds none without a yes.
+  const onChoice = (choice: FanChoice | null): void => {
+    const holds = choice === null ? view.all !== 'auto' : choice.mode !== 'auto';
+    if (row.ask !== undefined && row.ask !== null && holds) setAsking(choice);
+    else props.onChoice(choice);
+  };
   const says = saysOf(row, view);
   const ownShape = row.own && (row.mode === 'curve' || row.mode === 'fixed');
   const chosen = (value: string): void => {
@@ -111,7 +120,7 @@ export function FanLine(props: FanLineProps) {
           />
         )}
       </div>
-      {open && <FanOpen {...props} id={id} />}
+      {open && <FanOpen {...props} onChoice={onChoice} id={id} />}
       <Dialog
         open={dropping !== undefined}
         title={t('FanText.DropTitle', row.name)}
@@ -125,6 +134,20 @@ export function FanLine(props: FanLineProps) {
         onCancel={() => setDropping(undefined)}
       >
         {t('FanText.DropText')}
+      </Dialog>
+      <Dialog
+        open={asking !== undefined}
+        title={t('FanText.AskTitle', row.name)}
+        main={t('FanText.AskYes')}
+        onMain={() => {
+          props.onAgree?.();
+          props.onChoice(asking ?? null);
+          setAsking(undefined);
+        }}
+        cancel={t('FanText.Keep')}
+        onCancel={() => setAsking(undefined)}
+      >
+        {t(row.ask === 'factory' ? 'FanText.AskFactory' : 'FanText.AskCustom')}
       </Dialog>
     </div>
   );

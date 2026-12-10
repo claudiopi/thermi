@@ -137,6 +137,32 @@ const shows: { name: string; fans: FansScene; then: (main: Locator, page: Page) 
       await expect(refused).toBeVisible();
     },
   },
+  {
+    name: "an AMD card's first curve, which asks the person, saying what AMD Software's tuning loses, before it goes",
+    fans: 'amd',
+    then: async (main, page) => {
+      const card = main.getByRole('combobox', { name: text('FanText.FanSpeed', 'GPU Fan') });
+      const pick = async (): Promise<void> => {
+        await card.click();
+        await page.getByRole('option', { name: text('FanText.Quiet') }).click();
+      };
+      await pick();
+      const ask = page.getByRole('dialog', { name: text('FanText.AskTitle', 'GPU Fan') });
+      await expect(ask).toContainText(text('FanText.AskFactory'));
+      await ask.getByRole('button', { name: text('FanText.Keep') }).click();
+      await expect(ask).toHaveCount(0);
+      expect((await fakeOf(page)).fansSet).toBe(0);
+
+      await pick();
+      await ask.getByRole('button', { name: text('FanText.AskYes') }).click();
+      await expect(card).toHaveValue(text('FanText.Quiet'));
+      await card.click();
+      await page.getByRole('option', { name: text('FanText.Max') }).click();
+      await expect(card).toHaveValue(text('FanText.Max'));
+      await expect(ask).toHaveCount(0);
+      expect((await fakeOf(page)).fansSet).toBe(2);
+    },
+  },
 ];
 
 test.describe('TheFansPageSetsACurveWithinItsFloor', () => {

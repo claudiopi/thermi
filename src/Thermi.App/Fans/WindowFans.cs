@@ -24,6 +24,8 @@ internal sealed class WindowFans(IFans? fans, Func<Snapshot?> shown)
 
     public Task<FansPageView> PumpAsync(string fan) => AskAsync(new FanMessage(FanMessageKind.Pump) { Control = fan });
 
+    public Task<FansPageView> AgreeAsync(string fan) => AskAsync(new FanMessage(FanMessageKind.Agree) { Control = fan });
+
     public Task<FansPageView> GiveBackAsync() => AskAsync(new FanMessage(FanMessageKind.GiveBack));
 
     /// <summary>
