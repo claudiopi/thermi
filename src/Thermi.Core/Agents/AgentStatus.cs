@@ -4,6 +4,7 @@ using Thermi.Core.Sensors;
 using Thermi.Core.Settings;
 using Thermi.Core.Translations;
 using Thermi.Core.Tray;
+using Thermi.Core.Updates.Choice;
 
 namespace Thermi.Core.Agents;
 
@@ -120,6 +121,20 @@ public enum AgentText
     FramesSignInFix,
 }
 
+/// <summary>Whether thermi's updates come by themselves, as the person's switch, or on Windows an administrator's policy, says.</summary>
+public enum AutoUpdatesWord
+{
+    On,
+    Off,
+}
+
+/// <summary>The update channel General's switch and its channel's row follow, as status says it.</summary>
+public enum ChannelWord
+{
+    Stable,
+    Beta,
+}
+
 /// <summary>A problem, with why it happens and what a person does about it; nothing an agent may do itself.</summary>
 public sealed record ProblemAnswer(AgentProblem Code, string Cause, string Fix);
 
@@ -134,7 +149,11 @@ public sealed record StatusAnswer(ServiceState Service, bool Overlay, bool Senso
     /// <summary>thermi's version, as About says it, or null where the answer does not say it.</summary>
     public string? Version { get; init; }
 
-    /// <summary>The update channel thermi follows, stable or beta, as About says it, or null where the answer does not say it.</summary>
+    /// <summary>
+    /// The channel of where updates come from, stable or beta, as About says it beside <see cref="Updates"/>: on Linux the
+    /// system's repository, or the AUR's stable; null where About says nothing, as on Windows and macOS. Unlike
+    /// <see cref="UpdateChannel"/>, it is said where nothing of thermi's can be turned too.
+    /// </summary>
     public string? Channel { get; init; }
 
     /// <summary>
@@ -142,6 +161,16 @@ public sealed record StatusAnswer(ServiceState Service, bool Overlay, bool Senso
     /// manager; null where the answer does not say it.
     /// </summary>
     public string? Updates { get; init; }
+
+    /// <summary>Whether updates come by themselves, null where nothing of thermi's updates can be turned; agents only read it.</summary>
+    public AutoUpdatesWord? AutoUpdates { get; init; }
+
+    /// <summary>
+    /// The channel General's switch follows on every OS, its channel's row as the window reads it, from the policy or the
+    /// OS's own record, and stable where the switch holds only the notice of a new version; null where
+    /// <see cref="AutoUpdates"/> is. <see cref="Channel"/> is About's, which only Linux says.
+    /// </summary>
+    public ChannelWord? UpdateChannel { get; init; }
 }
 
 /// <summary>What the service, the pipe, the readings and the settings say, as the status decides it.</summary>
@@ -164,6 +193,9 @@ public sealed record AgentFacts(ServiceState Service, bool Installed, bool Taken
 
     /// <summary>What About says of the version, the channel and where updates come from, which status says too.</summary>
     public AboutFacts About { get; init; } = AboutFacts.None;
+
+    /// <summary>General's updates switch as the host reads it, null where the host does not say it.</summary>
+    public UpdatesSwitch? Updates { get; init; }
 }
 
 /// <summary>
@@ -213,14 +245,23 @@ public static class AgentStatus
         }
 
         var said = problems.Select(problem => Said(problem, facts.SensorsOnly, facts.Os, facts.OverlayCannotShow, framesBlock));
+        var (auto, channel) = Updates(facts.Updates);
         return new StatusAnswer(facts.Service, facts.Overlay, facts.SensorsOnly, [.. said])
         {
             Settings = facts.Settings is { Kind: not ConfigProblemKind.Missing } problem ? problem.Kind : null,
             Version = facts.About.Version,
             Channel = facts.About.Channel,
             Updates = facts.About.Updates,
+            AutoUpdates = auto,
+            UpdateChannel = channel,
         };
     }
+
+    // The channel's row, or stable where the window shows none, as where the switch holds only the notice of a new version,
+    // which asks GitHub's latest release, a stable one, whatever channel a state or install value left behind.
+    private static (AutoUpdatesWord?, ChannelWord?) Updates(UpdatesSwitch? shown) => shown is { Turns: true }
+        ? (shown.On ? AutoUpdatesWord.On : AutoUpdatesWord.Off, shown.Channel?.Beta == true ? ChannelWord.Beta : ChannelWord.Stable)
+        : (null, null);
 
     /// <summary>The problem that keeps the service's readings from a read, or null when they are fresh.</summary>
     public static ProblemAnswer? Unread(AgentFacts facts) =>

@@ -13,7 +13,7 @@ thermi 0.9 updates nothing by itself: its builds name no update channel (spec 00
 - R1. Only a release build asks: one built by `.github/workflows/preview.yml`, from a tag or run by hand to test one, or by `release.yml`, which say so in its metadata. A build from source, the CI's and `scripts/install.ps1`'s never ask.
 - R2. The overlay's process asks, never the sensor service, the settings window or `thermi-cli`: 5 minutes after it starts, then at most once every 24 hours, timed from the last ask whether it worked or not. The time of the last ask and the version it found are kept in a file in the person's own folder, so a restart or a second overlay process asks no sooner.
 - R3. A PC whose updates come from a channel never asks: on Windows a build given an update channel (spec 004), on Linux a package whose repository file is there or one from the AUR, on a Mac a build signed for updates. About's line there stays as spec 004 says.
-- R4. The choice that turns update checks off turns the asks off: on Windows the policy's `Updates` = 0, or the install's (spec 004, R7 and R36), and About's "Turn on updates" turns them back on (spec 004, R37); on Linux `THERMI_UPDATES=0` in the overlay's environment; on a Mac `autoUpdates` = false in the service's `update/state.json`, where spec 017's switch keeps it. Turned off, thermi asks nothing and shows nothing it found before.
+- R4. The choice that turns update checks off turns the asks off, and General's switch "Automatic updates" turns them off and on (spec 017 amends this, R14): on Windows the policy's `Updates` = 0, or the install's (spec 004, R7 and R36), which the switch writes; on Linux with no repository of thermi's `autoUpdates` = false in `updates.json` in the settings folder; on a Mac `autoUpdates` = false in the service's `update/state.json`. Turned off, thermi asks nothing and shows nothing it found before.
 - R5. An ask is one HTTPS GET of `https://api.github.com/repos/claudiopi/thermi/releases/latest`, with no query, cookie, token or identifier, `thermi` as the whole User-Agent and GitHub's JSON as its Accept, given 30 seconds. An answer that is not a 200, is longer than 1 MB, is not JSON, or whose `tag_name` is no version tells nothing, and what was found before stays.
 
 ### What the person sees
@@ -22,7 +22,7 @@ thermi 0.9 updates nothing by itself: its builds name no update channel (spec 00
   Release check: A new version's notice.
 - R7. About shows the same text in place of its line on updates, as a link to the same page; with nothing newer found, About's line stays as spec 004 says.
   Release check: A new version's notice.
-- R8. In a release build with no update channel, each MSI's first page shows the box "Check for updates automatically" as spec 004's R36 says, with "Asks GitHub once a day whether a new version is out. About can turn it back on." under it.
+- R8. In a release build with no update channel, each MSI's first page shows the box "Check for updates automatically" as spec 004's R36 says, with "Asks GitHub once a day whether a new version is out. General, in Settings, turns it back on." under it.
   Release check: Install the release's MSI.
 
 ## Design
@@ -31,7 +31,7 @@ thermi 0.9 updates nothing by itself: its builds name no update channel (spec 00
 | --- | --- |
 | `src/Thermi.Core/Releases` | Pure and table-tested: whether to ask now, from the build, the channel, the choice and the last ask; what an answer of GitHub's says, read with a size cap; the release page's address made from a version. |
 | `src/Thermi.App` | The ask, the only new file listed in `RepoRulesTests`' network rule and in `docs/PRIVACY.md`; the file of the last ask, written as the person; the timer, on the injected `TimeProvider`. |
-| Each host | Reads its choice and its channel, as About reads them today: `UpdatePolicy` on Windows, `THERMI_UPDATES` and `SystemRepository` on Linux, the service's `update/state.json` and the build's channel on a Mac. Its menus take the version found as `MenuState`'s, which replaces `UpdateReady`, always false today; About takes the page's address through `WindowFacts`. |
+| Each host | Reads its choice and its channel, as About reads them today: `UpdatePolicy` on Windows, `updates.json` and `SystemRepository` on Linux (spec 017, R14), the service's `update/state.json` and the build's channel on a Mac. Its menus take the version found as `MenuState`'s, which replaces `UpdateReady`, always false today; About takes the page's address through `WindowFacts`. |
 | `Directory.Build.props`, `.github/workflows/release.yml` | `ThermiTellsReleases`, empty by default, named in the metadata only by the release builds of every OS, in `preview.yml` and `release.yml`; the CI's MSI is checked to name none, as it is for `ThermiUpdatesFrom`. |
 | `src/Thermi.Installer` | The first page's box shown in a build that names the releases too, with its line. |
 

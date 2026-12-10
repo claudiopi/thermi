@@ -125,8 +125,7 @@ public sealed partial class FanControlTests
     }
 
     // The recorded card's sensors, offered as an AMD card's: refused until a calibration pairs its fan, at 100 % as the PC
-    // sleeps mid-calibration, then held, and
-    // handed back by the give-back child, which the host tells to, once its child died.
+    // sleeps mid-calibration, then held, and handed back by the give-back child, which the host tells to, once its child died.
     private static void Checked(Pc pc, GpusChild gpus)
     {
         Cooler(pc, 60);

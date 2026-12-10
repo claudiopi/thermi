@@ -312,7 +312,7 @@ internal sealed class MacUpdater(MacUpdateBuild build, UpdateFolder folder, AppS
         return (SwitchHealth.Stopped(done with { Previous = kept ? done.Previous : null, InstalledUrgent = urgent }), true);
     }
 
-    private bool Off(UpdateState state) => UpdatePolicy.OnMac(build.Built, state).OffByChoice;
+    private bool Off(UpdateState state) => UpdatePolicy.OnMac(build.Built, state).Off;
 
     private async Task<bool> FailedProbationAsync(UpdateState state, ReleaseVersion previous, CancellationToken stop)
     {

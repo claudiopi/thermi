@@ -1,14 +1,16 @@
+extern alias sensors;
+
 using System.Security.Cryptography;
 using System.Text;
 using Microsoft.Extensions.Time.Testing;
 using Thermi.Core.Updates;
 using Thermi.Tests.Shared.Updates;
-using AppSwap = Thermi.Sensors.MacOS.Updates.AppSwap;
-using MacUpdateBuild = Thermi.Sensors.MacOS.Updates.MacUpdateBuild;
-using MacUpdater = Thermi.Sensors.MacOS.Updates.MacUpdater;
-using ManifestClient = Thermi.Sensors.Windows.Updates.ManifestClient;
-using UpdateFolder = Thermi.Sensors.MacOS.Updates.UpdateFolder;
-using UpdateStateFile = Thermi.Sensors.MacOS.Updates.UpdateStateFile;
+using AppSwap = sensors::Thermi.Sensors.MacOS.Updates.AppSwap;
+using MacUpdateBuild = sensors::Thermi.Sensors.MacOS.Updates.MacUpdateBuild;
+using MacUpdater = sensors::Thermi.Sensors.MacOS.Updates.MacUpdater;
+using ManifestClient = sensors::Thermi.Sensors.Windows.Updates.ManifestClient;
+using UpdateFolder = sensors::Thermi.Sensors.MacOS.Updates.UpdateFolder;
+using UpdateStateFile = sensors::Thermi.Sensors.MacOS.Updates.UpdateStateFile;
 
 namespace Thermi.MacOS.Tests.Acceptance;
 

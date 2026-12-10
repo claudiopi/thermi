@@ -1,6 +1,8 @@
+extern alias sensors;
+
 using Thermi.Core.Pipe;
 using Thermi.Core.Sensors;
-using SocketServer = Thermi.Sensors.Linux.Serving.SocketServer;
+using SocketServer = sensors::Thermi.Sensors.Linux.Serving.SocketServer;
 
 namespace Thermi.MacOS.Tests.Acceptance;
 

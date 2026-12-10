@@ -20,7 +20,13 @@ public sealed record UpdatePolicy(bool Built, bool TurnedOff, string Channel, bo
 
     public const string ChannelValue = "UpdateChannel";
 
-    public bool Checks => Built && !TurnedOff && !OffByChoice;
+    public bool Checks => Built && !Off;
+
+    /// <summary>
+    /// Whether updates are off, by the policy or the person's choice beneath it: what General's switch shows, and what turns
+    /// the notice of a new version off in a build that only tells of releases.
+    /// </summary>
+    public bool Off => TurnedOff || OffByChoice;
 
     /// <summary>
     /// A build with no channel that tells of a newer release (docs/adr/0040-a-new-version-is-told-from-githubs-releases.md),

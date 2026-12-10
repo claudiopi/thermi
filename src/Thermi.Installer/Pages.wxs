@@ -17,9 +17,9 @@
   <?define UpdatesNoteY = "150" ?>
 <?endif?>
 <?if $(var.Updates) = "releases" ?>
-  <?define UpdatesNote = "Asks GitHub once a day whether a new version is out. About can turn it back on." ?>
+  <?define UpdatesNote = "Asks GitHub once a day whether a new version is out. General, in Settings, turns it back on." ?>
 <?else?>
-  <?define UpdatesNote = "From thermi's update server. About can turn it back on." ?>
+  <?define UpdatesNote = "From thermi's update server. General, in Settings, turns it back on." ?>
 <?endif?>
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
   <Fragment>

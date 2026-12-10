@@ -1,7 +1,6 @@
 using System.Collections.Concurrent;
 using System.Globalization;
 using System.Net.Sockets;
-using System.Runtime.CompilerServices;
 using System.Text;
 using Microsoft.Extensions.Time.Testing;
 using Thermi.Core.Fans;
@@ -178,59 +177,6 @@ public sealed partial class FanControlTests
         Assert.False(fans.Answer(new FanMessage(FanMessageKind.Read)).On);
         run.Switch(on: true);
         run.Until(fans, Held);
-    }
-
-    // The fans' thread steps each second of the clock; steps that fail for 5 s give every fan back, steps that complete
-    // again hold every fan again, the ones found in their manual mode too, and the service's failure gives them back for good.
-    private static async Task FailedAsync(Steps run, CancellationToken cancel)
-    {
-        using var fans = run.Control();
-        using var stepped = new SemaphoreSlim(0);
-        using var gaveUp = new SemaphoreSlim(0);
-        var failing = new StrongBox<bool>();
-        using (new FanLoop(run.Time, () => Step(fans, failing, stepped), _ => stepped.Release(), () => GaveUp(fans, gaveUp)))
-        {
-            async Task Seconds(int count, string? until = null)
-            {
-                for (var second = 0; second < count && run.Modes() != until; second++)
-                {
-                    run.Time.Advance(TimeSpan.FromSeconds(1));
-                    Assert.True(await stepped.WaitAsync(Bound.Line, cancel));
-                }
-            }
-
-            await Seconds(30, Held);
-            Assert.Equal(Held, run.Modes());
-            failing.Value = true;
-            await Seconds((int)FanLoop.Silence.TotalSeconds + 1);
-            Assert.True(await gaveUp.WaitAsync(Bound.Line, cancel));
-            Assert.Equal(Back, run.Modes());
-            failing.Value = false;
-            await Seconds(30, Held);
-            Assert.Equal(Held, run.Modes());
-        }
-
-        fans.Failed(new InvalidOperationException("A test's failure."));
-        Assert.Equal(Back, run.Modes());
-        run.Seconds(fans, 2);
-        Assert.Equal(Back, run.Modes());
-    }
-
-    private static void Step(FanControl fans, StrongBox<bool> failing, SemaphoreSlim stepped)
-    {
-        if (Volatile.Read(ref failing.Value))
-        {
-            throw new IOException("A test's failing second.");
-        }
-
-        fans.Step();
-        stepped.Release();
-    }
-
-    private static void GaveUp(FanControl fans, SemaphoreSlim gaveUp)
-    {
-        fans.Unstepped();
-        gaveUp.Release();
     }
 
     // A run that held dies with no stop: the unit's stop, thermi-sensors --give-back, gives back from the marks; one whose

@@ -52,7 +52,7 @@ public sealed record UpdatesSwitch(bool On, UpdatesLock? Lock, UpdatesChannel? C
         }
 
         var noticeOnly = !policy.Built;
-        var on = !policy.TurnedOff && !policy.OffByChoice;
+        var on = !policy.Off;
         var locked = policy.UpdatesByPolicy ? UpdatesLock.Policy : (UpdatesLock?)null;
         var channel = noticeOnly
             ? null
@@ -77,7 +77,7 @@ public sealed record UpdatesSwitch(bool On, UpdatesLock? Lock, UpdatesChannel? C
             return new(On: false, UpdatesLock.NotOwner, new UpdatesChannel(beta, UpdatesLock.NotOwner));
         }
 
-        var on = !policy.OffByChoice;
+        var on = !policy.Off;
         return policy.Built
             ? new(on, Lock: null, new UpdatesChannel(beta, OffLock(on)))
             : new(on, Lock: null, Channel: null) { NoticeOnly = true };

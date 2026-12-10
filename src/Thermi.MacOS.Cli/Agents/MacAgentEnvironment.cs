@@ -2,6 +2,7 @@ using Microsoft.Extensions.Logging;
 using Thermi.App.Finder;
 using Thermi.App.Logging;
 using Thermi.App.Processes;
+using Thermi.App.Releases;
 using Thermi.App.SettingsFile;
 using Thermi.Cli.Agents;
 using Thermi.Core.Agents;
@@ -10,9 +11,11 @@ using Thermi.Core.Pipe;
 using Thermi.Core.Placement;
 using Thermi.Core.Sensors;
 using Thermi.Core.Settings;
+using Thermi.Core.Updates.Choice;
 using Thermi.MacOS.Cli.Native;
 using Thermi.MacOS.Cli.Processes;
 using Thermi.MacOS.Cli.Sensors;
+using Thermi.Sensors.MacOS.Updates;
 
 namespace Thermi.MacOS.Cli.Agents;
 
@@ -78,6 +81,12 @@ internal sealed class MacAgentEnvironment(ILogger log, TimeProvider time) : IAge
     public bool HeldElsewhere(IOException error) => error.HResult == WouldBlock;
 
     public HostOs Os => HostOs.MacOS;
+
+    // thermi-cli runs from the app's Contents/MacOS, so the app the service updates is two folders up.
+    public UpdatesSwitch? Updates() => MacUpdateBuild.Of(typeof(MacAgentEnvironment).Assembly).Switch(
+        UpdateStateFile.OfPerson.ReadOrNone(),
+        ReleaseAsk.Tells,
+        AppOwner.MayReplace(Path.GetDirectoryName(Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory)))!));
 
     // Its painter is CoreGraphics', which only thermi.app loads, where thermi-cli loads no AppKit so it answers over SSH.
     public OverlayPng Paint(ThermiConfig settings, int overlay, Snapshot snapshot, float scale) => throw new InvalidOperationException(NoPainter);
