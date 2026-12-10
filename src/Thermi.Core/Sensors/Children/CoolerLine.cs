@@ -18,6 +18,10 @@ public sealed record CoolerOffer(string Control, string Name, string Kind, doubl
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool AsksYes { get; init; }
 
+    /// <summary>A card ADLX tunes whose automatic tuning in AMD Software is on, which its first curve resets to factory.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Factory { get; init; }
+
     /// <summary>
     /// A card ADLX tunes's curve and Zero RPM state as the child finds them, while it does not hold the card and the host's
     /// line asks for them; null otherwise.

@@ -4,6 +4,7 @@ using Thermi.Core.Fans;
 using Thermi.Core.Updates;
 using Thermi.Sensors.Windows.Fans;
 using Thermi.Sensors.Windows.Fans.Board;
+using Thermi.Sensors.Windows.Service;
 using Thermi.Sensors.Windows.Updates;
 
 namespace Thermi.Sensors.Windows;
@@ -43,8 +44,12 @@ internal sealed class SensorService : ServiceBase
 
     public Updater? Updates { get; init; }
 
-    /// <summary>The fans the service sets, which every way out gives back.</summary>
-    public FanControl? Fans { get; init; }
+    /// <summary>The fans the service sets, which every way out gives back; and which a sign-in or a sign-out is told to.</summary>
+    public FanControl? Fans
+    {
+        get;
+        init => (field, CanHandleSessionChangeEvent) = (value, value is not null);
+    }
 
     /// <summary>How many more times a stop tries to give the fans back while another program holds the board's bus.</summary>
     public const int StopTries = 10;
@@ -132,6 +137,19 @@ internal sealed class SensorService : ServiceBase
 #endif
 
     protected override void OnShutdown() => OnStop();
+
+    // ADLX answers only while someone is signed in at the PC, so the last sign-out gives back the cards it tunes.
+    protected override void OnSessionChange(SessionChangeDescription changeDescription)
+    {
+        if (changeDescription.Reason == SessionChangeReason.SessionLogon)
+        {
+            Fans?.SignedIn(true);
+        }
+        else if (changeDescription.Reason == SessionChangeReason.SessionLogoff)
+        {
+            Fans?.SignedIn(SignedIn.Anyone(changeDescription.SessionId));
+        }
+    }
 
     // What the updater meets is written to the log and never stops the service.
     private void Update(Action<Updater> step)

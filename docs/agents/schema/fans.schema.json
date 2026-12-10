@@ -137,6 +137,14 @@
               "out-of-tree-driver",
               "resource-conflict",
               "ignores-its-duty",
+              "adlx-too-old",
+              null
+            ]
+          },
+          "ask": {
+            "enum": [
+              "custom",
+              "factory",
               null
             ]
           }

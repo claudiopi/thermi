@@ -3579,6 +3579,21 @@
   <data name="FanText.Keep" xml:space="preserve">
     <value>Keep</value>
   </data>
+  <data name="FanText.AskTitle" xml:space="preserve">
+    <value>Let thermi set {0}?</value>
+  </data>
+  <data name="FanText.AskFactory" xml:space="preserve">
+    <value>AMD Software's automatic tuning is on. Before thermi's first curve, every tuning of this card in AMD Software goes back to its factory values: clocks, voltages, power and fan.</value>
+  </data>
+  <data name="FanText.AskCustom" xml:space="preserve">
+    <value>AMD Software will show this card's tuning as Custom.</value>
+  </data>
+  <data name="FanText.AskYes" xml:space="preserve">
+    <value>Let thermi set it</value>
+  </data>
+  <data name="FanText.AskLine" xml:space="preserve">
+    <value>AMD Software sets it until you let thermi.</value>
+  </data>
   <data name="FanText.FanSpeed" xml:space="preserve">
     <value>{0}'s speed</value>
   </data>

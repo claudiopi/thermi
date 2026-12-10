@@ -155,6 +155,8 @@ export type Edit =
 
 export type ExtensionState = 'missing' | 'disabled' | 'all-off' | 'other-version' | 'next-sign-in' | 'enabled';
 
+export type FanAsk = 'custom' | 'factory';
+
 export interface FanChoice {
   mode: FanMode;
   duty?: number;
@@ -187,6 +189,7 @@ export interface FanRow {
   pump: boolean;
   stalled: boolean;
   settable: boolean;
+  ask?: FanAsk;
 }
 
 export type FanState = 'auto' | 'held' | 'held-with-chip' | 'checking' | 'temperature-lost' | 'cpu-temperature-lost' | 'speed-lost' | 'stalled' | 'taken' | 'fan-program' | 'no-way-back';
@@ -712,6 +715,7 @@ export interface Bridge {
   fans(): Promise<FansPageView>;
   setFan(fan: string | null, choice: FanChoice | null): Promise<FansPageView>;
   markPump(fan: string): Promise<FansPageView>;
+  agreeFan(fan: string): Promise<FansPageView>;
   giveFansBack(): Promise<FansPageView>;
   switchFans(ask: FanSwitchAsk): Promise<FanSwitchAnswer>;
   undo(): Promise<Undone | null>;

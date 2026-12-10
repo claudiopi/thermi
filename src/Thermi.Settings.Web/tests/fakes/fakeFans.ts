@@ -27,6 +27,7 @@ export function installFakeFans(): void {
     return oracle('setFan', fan, choice);
   };
   bridge.markPump = async (fan) => oracle('markPump', fan);
+  bridge.agreeFan = async (fan) => oracle('agreeFan', fan);
   bridge.giveFansBack = async () => oracle('giveFansBack');
   bridge.switchFans = async (change) => oracle('switchFans', change);
 }
