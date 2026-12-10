@@ -233,10 +233,13 @@ internal sealed class ChildRig : IAsyncDisposable
                     0, 0, SignalsSecurity());
 #pragma warning restore CA2000
                 await server.WaitForConnectionAsync(stop);
-                using var reader = new StreamReader(server, Encoding.UTF8, leaveOpen: true);
-                var (kind, id) = (await reader.ReadLineAsync(stop))!.Split(' ') is [var said, var number]
-                    ? (said, int.Parse(number, CultureInfo.InvariantCulture))
-                    : throw new InvalidDataException("A child joined without its kind and id.");
+                if (await JoinedAsync(server, stop) is not var (kind, id))
+                {
+                    // A child its host replaced before this read what it said, as a held test reads late: the next one joins.
+                    await server.DisposeAsync();
+                    continue;
+                }
+
 #pragma warning disable CA2000 // The test it is handed to disposes it.
                 await _children[kind].Writer.WriteAsync(new TestChild(id, server), stop);
 #pragma warning restore CA2000
@@ -246,6 +249,28 @@ internal sealed class ChildRig : IAsyncDisposable
         {
             // The test is done.
         }
+    }
+
+    // The kind and id a child says first; none from one that ended before it said them.
+    private static async Task<(string Kind, int Id)?> JoinedAsync(NamedPipeServerStream server, CancellationToken stop)
+    {
+        using var reader = new StreamReader(server, Encoding.UTF8, leaveOpen: true);
+        string? said;
+        try
+        {
+            said = await reader.ReadLineAsync(stop);
+        }
+        catch (IOException)
+        {
+            return null;
+        }
+
+        return said?.Split(' ') switch
+        {
+            null => null,
+            [var kind, var number] => (kind, int.Parse(number, CultureInfo.InvariantCulture)),
+            _ => throw new InvalidDataException("A child joined without its kind and id."),
+        };
     }
 
     private async Task ReadAsync(NamedPipeClientStream client, CancellationToken stop)
