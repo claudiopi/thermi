@@ -358,7 +358,8 @@ public sealed partial class FanControlTests
         private Child Start(Action<IChild, ChildLine> line, bool givesBack)
         {
             List<CoolerControl> coolers = [new(new CoolerOffer(GpuControl, "GPU Fan", _kind, NvidiaCard.Minimum), new CardControl(Card))];
-            coolers.AddRange(Beside.Select(each => new CoolerControl(new CoolerOffer(each.Control, "GPU Fan", each.Kind, NvidiaCard.Minimum), new CardControl(each.Card))));
+            coolers.AddRange(Beside.Select(each =>
+                new CoolerControl(new CoolerOffer(each.Control, "GPU Fan", each.Kind, NvidiaCard.Minimum), new CardControl(each.Card))));
 
             _children.Add(new Child(_time, coolers, line, givesBack, Adlx));
             if (givesBack && GiveBackDies)
