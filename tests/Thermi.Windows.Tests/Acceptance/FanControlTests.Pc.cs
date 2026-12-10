@@ -170,6 +170,9 @@ public sealed partial class FanControlTests
             }
         }
 
+        /// <summary><c>fans.json</c> no longer parses, as after a hand edit or a disk that lost its data.</summary>
+        public void Unreadable() => File.WriteAllText(Path.Combine(_folder.FullName, FansStore.Name), "{");
+
         /// <summary>From now, every write of <c>fans.json</c> fails, as a full disk's would; its reads still land.</summary>
         public void Unwritable() => Directory.CreateDirectory(Path.Combine(_folder.FullName, FansStore.Name + ".new"));
 
