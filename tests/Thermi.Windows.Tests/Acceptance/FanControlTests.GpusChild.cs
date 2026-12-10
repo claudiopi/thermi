@@ -18,12 +18,13 @@ public sealed partial class FanControlTests
         private readonly Thread _listens;
         private readonly CoolerControl _cooler;
         private readonly Action<IChild, ChildLine> _line;
+        private long _lastSent;
 
-        public Child(TimeProvider time, CoolerControl cooler, Action<IChild, ChildLine> line, bool givesBack)
+        public Child(TimeProvider time, CoolerControl cooler, Action<IChild, ChildLine> line, bool givesBack, IAdlxFans? adlx)
         {
             (_cooler, _line, GivesBack) = (cooler, line, givesBack);
             _read = new AnonymousPipeClientStream(PipeDirection.In, _input.ClientSafePipeHandle);
-            _coolers = new GpuCoolers(time, () => [cooler], code => Exit ??= code, givesBack);
+            _coolers = new GpuCoolers(time, () => [cooler], code => Exit ??= code, givesBack, adlx is null ? null : new Handle(adlx, this));
             _listens = new Thread(() => _coolers.Listen(_read)) { IsBackground = true };
             _listens.Start();
         }
@@ -45,8 +46,9 @@ public sealed partial class FanControlTests
             {
                 Successor = Successor,
                 NvidiaLoopStopped = true,
-                Coolers = [_cooler.Offer],
+                Coolers = said.Offers,
                 Holding = said.Holding is { Count: > 0 } held ? held : null,
+                Taken = said.Taken is { Count: > 0 } taken ? taken : null,
                 Kept = said.Kept,
                 HeardLine = said.Heard,
             });
@@ -54,11 +56,15 @@ public sealed partial class FanControlTests
 
         public int Sent { get; private set; }
 
+        /// <summary>Whether it read every line the host wrote it, done with each, or exited.</summary>
+        public bool Caught => Exit is not null || _coolers.Said().Heard >= _lastSent;
+
         public void Send(ReadOnlySpan<byte> line)
         {
             if (Exit is null)
             {
-                Sent += CoolerLines.Read(line.TrimEnd("\n"u8))!.Duties.Count > 0 ? 1 : 0;
+                var read = CoolerLines.Read(line.TrimEnd("\n"u8))!;
+                (Sent, _lastSent) = (Sent + (read.Duties.Count > 0 ? 1 : 0), read.Seq);
                 _input.Write(line);
             }
         }
@@ -88,5 +94,11 @@ public sealed partial class FanControlTests
             ((CardControl)_cooler.Control).Gone = true;
             Exit ??= code;
         }
+    }
+
+    /// <summary>A process's handle on ADLX's cards: nothing once the process is gone.</summary>
+    private sealed class Handle(IAdlxFans adlx, Child child) : IAdlxFans
+    {
+        public IReadOnlyList<IAdlxCard> Cards() => child.Exit is null ? adlx.Cards() : [];
     }
 }

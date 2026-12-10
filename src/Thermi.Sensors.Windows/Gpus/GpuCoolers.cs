@@ -8,7 +8,14 @@ namespace Thermi.Sensors.Windows.Gpus;
 internal sealed record CoolerControl(CoolerOffer Offer, IControl Control);
 
 /// <summary>What the child's line tells of its coolers, taken at once: those held, whether it kept them, and the host's last line it read.</summary>
-internal sealed record CoolersSaid(IReadOnlyList<string> Holding, bool Kept, long Heard);
+internal sealed record CoolersSaid(IReadOnlyList<string> Holding, bool Kept, long Heard)
+{
+    /// <summary>The coolers it can set: LibreHardwareMonitor's, but on a card ADLX tunes, and ADLX's.</summary>
+    public IReadOnlyList<CoolerOffer> Offers { get; init; } = [];
+
+    /// <summary>The cards ADLX tunes it let go of, writing nothing, as another program set their curve.</summary>
+    public IReadOnlyList<string> Taken { get; init; } = [];
+}
 
 /// <summary>
 /// The GPUs' child's side of the coolers (docs/adr/0044-fans-are-set-by-the-sensor-service-within-limits-it-keeps.md): it
@@ -43,9 +50,11 @@ internal sealed class GpuCoolers : IDisposable
     /// <param name="controls">The coolers the child opened; none before its GPUs opened.</param>
     /// <param name="end">Ends the process with its code, once every cooler went back.</param>
     /// <param name="givesBack">A give-back child's: it ends once the host's first line handed every cooler back.</param>
-    public GpuCoolers(TimeProvider time, Func<IReadOnlyList<CoolerControl>> controls, Action<int> end, bool givesBack = false)
+    /// <param name="adlx">The cards ADLX tunes, which LibreHardwareMonitor's control then never touches.</param>
+    public GpuCoolers(TimeProvider time, Func<IReadOnlyList<CoolerControl>> controls, Action<int> end, bool givesBack = false, IAdlxFans? adlx = null)
     {
         (_time, _controls, _end, _givesBack) = (time, controls, end, givesBack);
+        _ = adlx;
         _heardAt = time.GetTimestamp();
         _ticks = time.CreateTimer(_ => Ticked(), null, Tick, Tick);
     }
@@ -102,7 +111,7 @@ internal sealed class GpuCoolers : IDisposable
     {
         lock (_lock)
         {
-            return new([.. _held], _kept, _heard);
+            return new([.. _held], _kept, _heard) { Offers = [.. _controls().Select(cooler => cooler.Offer)] };
         }
     }
 

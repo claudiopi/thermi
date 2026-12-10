@@ -311,7 +311,7 @@ public sealed partial class FanControlTests
                 && took.Find(IntelControl) is { Own: false } intel && intel.Choice == all,
             // A pump's mark on a fan met first, not yet calibrated, leaves it running the choice of all.
             FanMessageKind.Pump => new FansFile { All = all }.Took(message, [IntelControl]) is { } took && took.Find(IntelControl)?.Choice == all,
-            FanMessageKind.Read or FanMessageKind.Set or FanMessageKind.Full or FanMessageKind.GiveBack =>
+            FanMessageKind.Read or FanMessageKind.Set or FanMessageKind.Full or FanMessageKind.GiveBack or FanMessageKind.Agree =>
                 new FansFile().Took(message, [IntelControl]) is not null,
             _ => false,
         };

@@ -59,6 +59,13 @@ public sealed record ChildLine(IReadOnlyList<RawSensor> Sensors)
     /// <summary>From the GPUs' child, the number of the host's last cooler line it read, with what it holds since.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public long HeardLine { get; init; }
+
+    /// <summary>
+    /// From the GPUs' child, the cards ADLX tunes it let go of, writing nothing, as another program set their curve
+    /// (docs/adr/0047-amd-gpus-fans-are-set-through-adlx.md); null for none.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<string>? Taken { get; init; }
 }
 
 /// <summary>
@@ -91,6 +98,7 @@ public static class ChildLines
             return read is { Sensors: not null, Read: not null, Slow: not null } && read.Sensors.All(SnapshotJson.IsComplete) && read.Slow.All(IsComplete)
                 && (read.Coolers is null || read.Coolers.All(CoolerLines.IsComplete))
                 && (read.Holding is null || read.Holding.All(control => control is not null))
+                && (read.Taken is null || read.Taken.All(control => control is not null))
                 ? read
                 : null;
         }

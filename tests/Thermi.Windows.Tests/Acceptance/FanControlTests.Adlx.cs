@@ -1,0 +1,225 @@
+extern alias sensors;
+
+using System.Text;
+using sensors::Thermi.Sensors.Windows.Gpus;
+using Thermi.Core.Fans;
+using Thermi.Core.Sensors.Children;
+using Thermi.Windows.Commands;
+
+namespace Thermi.Windows.Tests.Acceptance;
+
+/// <summary>AMD's cards whose fan ADLX tunes, which the service holds through the GPUs' child over a fake of ADLX.</summary>
+public sealed partial class FanControlTests
+{
+    // A card ADLX tunes, its fan at 60 %: first, under AMD Software's automatic tuning, it is offered but held only once the
+    // person said yes, which an agent's full speed is not, and reset to factory once before its first curve; later, each
+    // duty goes out as a curve never under the safety ramp, Zero RPM off, written only as it changes; died, the give-back
+    // child writes back the curve thermi found, and after the host's death and a restart of the PC the mark still stands,
+    // and the card's defaults go back where the found curve is no longer valid; taken, AMD Software's edit of the curve, or
+    // its automatic tuning on again, lets the card go, writing nothing, and its next curve asks again.
+    [Theory]
+    [InlineData("first")]
+    [InlineData("later")]
+    [InlineData("died")]
+    [InlineData("taken")]
+    public void AmdGpusAskBeforeTheirFirstCurve(string row)
+    {
+        using var pc = Pc.Intel();
+        var autoTuned = row is "first" or "died";
+        var card = new AdlxCard { AutoTuning = autoTuned };
+        using var gpus = new GpusChild(pc.Time, "GpuAmd", card);
+        (pc.Coolers, pc.Reading, pc.Unread) = (gpus.Host, read => { gpus.Read(read); card.Reading(read); }, gpus.Unread);
+        pc.Run();
+        Assert.Equal(0, FanVerbs.Run(FanVerbs.On, pc.Elevated));
+        Cooler(pc, 60);
+        if (row == "first")
+        {
+            pc.Service.Answer(new FanMessage(FanMessageKind.Full));
+        }
+
+        Steps(pc, gpus, 3);
+        Assert.Equal(60, pc.Store.Read()!.Find(GpuControl)?.Choice.Duty);
+        Assert.Equal((0, 0), (card.Writes, card.Resets));
+        Assert.Null(CardMark(pc));
+        Agree(pc);
+        Steps(pc, gpus, 3);
+        Assert.False(card.Fans.ZeroRpm);
+        Assert.True(CardMark(pc)?.Card?.Same(AdlxCard.Person));
+        Assert.Equal(autoTuned ? 1 : 0, card.Resets);
+        if (row == "later")
+        {
+            Later(pc, gpus, card);
+        }
+        else if (row == "died")
+        {
+            AdlxDied(pc, gpus, card);
+        }
+        else if (row == "taken")
+        {
+            AdlxTaken(pc, gpus, card);
+        }
+    }
+
+    private static void Later(Pc pc, GpusChild gpus, AdlxCard card)
+    {
+        Cooler(pc, 40);
+        Steps(pc, gpus, 8);
+        Assert.Equal(40, card.Fans.Curve[0].Speed, 0.5);
+        Assert.All(card.Fans.Curve, point =>
+            Assert.True(point.Speed >= Math.Max(40, FanCurves.Ramp(card.Ranges.MinSpeed, point.Temperature, PartLimits.Card("GpuAmd"))) - 0.01));
+        Assert.True(card.Fans.Curve[^1].Speed < 100);
+        var writes = card.Writes;
+        Steps(pc, gpus, 5);
+        Assert.Equal(writes, card.Writes);
+    }
+
+    // The give-back child writes the found curve back, never a reset; held again after the rest, then the host dies and the
+    // PC restarts with a driver whose ranges the found curve is out of: the mark outlives it, and the card's defaults go back.
+    private static void AdlxDied(Pc pc, GpusChild gpus, AdlxCard card)
+    {
+        gpus.Last.Crash();
+        Steps(pc, gpus, 2);
+        Assert.True(gpus.Last.GivesBack);
+        Assert.True(card.Fans.Same(AdlxCard.Person));
+        Steps(pc, gpus, 1);
+        Assert.Null(CardMark(pc));
+        Steps(pc, gpus, 160);
+        Assert.False(card.Fans.ZeroRpm);
+        gpus.HostDies(pc, () => (pc.Boot, card.Ranges) = ("the next boot", card.Ranges with { MinTemperature = 35 }));
+        Assert.NotNull(CardMark(pc));
+        Steps(pc, gpus, 2);
+        Assert.True(gpus.Last.GivesBack);
+        Assert.True(card.Fans.Same(card.Defaults));
+        Steps(pc, gpus, 1);
+        Assert.Null(CardMark(pc));
+        Assert.Equal(1, card.Resets);
+    }
+
+    // AMD Software's edit, then its automatic tuning on again: each lets the card go as it stands, and the next curve asks.
+    private static void AdlxTaken(Pc pc, GpusChild gpus, AdlxCard card)
+    {
+        var edited = AdlxCard.Person with { ZeroRpm = false };
+        card.Edit(edited);
+        Steps(pc, gpus, 4);
+        Assert.Null(CardMark(pc));
+        Assert.Equal(FanState.Taken, Viewed(pc).State);
+        Cooler(pc, 70);
+        Steps(pc, gpus, 3);
+        Assert.True(card.Fans.Same(edited));
+
+        Agree(pc);
+        Steps(pc, gpus, 3);
+        var held = card.Fans;
+        Assert.Equal(70, held.Curve[0].Speed, 0.5);
+        card.AutoTuning = true;
+        Cooler(pc, 80);
+        Steps(pc, gpus, 4);
+        Assert.Null(CardMark(pc));
+        Assert.Equal(FanState.Taken, Viewed(pc).State);
+        Assert.True(card.Fans.Same(held));
+        Assert.Equal(0, card.Resets);
+    }
+
+    private static FanMark? CardMark(Pc pc) => pc.Store.Read()!.Find(GpuControl)?.Held;
+
+    // As the page will send the person's yes, through the door's parse.
+    private static void Agree(Pc pc) =>
+        pc.Service.Answer(FanMessage.Parse(Encoding.UTF8.GetBytes(new FanMessage(FanMessageKind.Agree) { Control = GpuControl }.Write())).Message!);
+
+    private static FanViewFan Viewed(Pc pc) => pc.Service.Answer(new FanMessage(FanMessageKind.Read)).Fans.Single(fan => fan.Id == GpuControl);
+
+    // Each second once every child alive read every line the host wrote it.
+    private static void Steps(Pc pc, GpusChild gpus, int seconds)
+    {
+        for (var second = 0; second < seconds; second++)
+        {
+            pc.Seconds(1);
+            gpus.Caught();
+        }
+    }
+
+    /// <summary>
+    /// An AMD card's fan as ADLX tunes it: a curve and Zero RPM within its ranges, which outlive the process that set them,
+    /// and a write AMD Software's automatic tuning refuses until a reset to factory, which resets the curve too.
+    /// </summary>
+    private sealed class AdlxCard : IAdlxFans, IAdlxCard
+    {
+        private readonly Lock _lock = new();
+        private CardFans _fans = Person;
+        private bool _autoTuning;
+
+        /// <summary>The person's own curve in AMD Software, as thermi finds it.</summary>
+        public static CardFans Person { get; } = Curve(zeroRpm: true, (30, 25), (50, 35), (65, 50), (80, 75), (95, 100));
+
+        public string Control => GpuControl;
+
+        public string Name => "GPU Fan";
+
+        public bool AutoTuning
+        {
+            get => Locked(() => _autoTuning);
+            set => Locked(() => _autoTuning = value);
+        }
+
+        public CardRanges Ranges { get; set; } = new(20, 100, 25, 100);
+
+        public CardFans Defaults { get; } = Curve(zeroRpm: true, (40, 20), (55, 30), (70, 45), (85, 70), (95, 100));
+
+        public CardFans Fans => Locked(() => _fans);
+
+        public int Writes { get; private set; }
+
+        public int Resets { get; private set; }
+
+        public IReadOnlyList<IAdlxCard> Cards() => [this];
+
+        public CardRead Read() => Locked(() => new CardRead(AdlxResult.Ok, _fans));
+
+        public bool IsValid(CardFans fans) =>
+            fans.Curve.All(point => point.Temperature >= Ranges.MinTemperature && point.Temperature <= Ranges.MaxTemperature
+                && point.Speed >= Ranges.MinSpeed && point.Speed <= Ranges.MaxSpeed);
+
+        public AdlxResult Write(CardFans fans) => Locked(() =>
+        {
+            if (_autoTuning)
+            {
+                return AdlxResult.ResetNeeded;
+            }
+
+            if (!IsValid(fans))
+            {
+                return AdlxResult.Failed;
+            }
+
+            (_fans, Writes) = (fans, Writes + 1);
+            return AdlxResult.Ok;
+        });
+
+        public AdlxResult ResetToFactory() => Locked(() =>
+        {
+            (_autoTuning, _fans, Resets) = (false, Defaults, Resets + 1);
+            return AdlxResult.Ok;
+        });
+
+        /// <summary>AMD Software's own edit of the curve.</summary>
+        public void Edit(CardFans fans) => Locked(() => _fans = fans);
+
+        /// <summary>The card's control reads its coolest point's speed, and its fan follows; Zero RPM stops it.</summary>
+        public void Reading(Dictionary<string, double?> read)
+        {
+            var speed = Fans.ZeroRpm ? 0 : Fans.Curve[0].Speed;
+            (read[GpuControl], read[GpuFan]) = (speed, 30 * speed);
+        }
+
+        private static CardFans Curve(bool zeroRpm, params (double Temperature, double Speed)[] points) =>
+            new([.. points.Select(point => new CardPoint(point.Temperature, point.Speed))], zeroRpm);
+
+        private T Locked<T>(Func<T> read)
+        {
+            lock (_lock)
+            {
+                return read();
+            }
+        }
+    }
+}

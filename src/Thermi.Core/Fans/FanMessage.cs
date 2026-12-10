@@ -26,6 +26,12 @@ public enum FanMessageKind
 
     /// <summary>A fan back to the choice of all, its own dropped.</summary>
     Same,
+
+    /// <summary>
+    /// The person's yes to an AMD card's first curve through ADLX, which may reset AMD Software's tuning
+    /// (docs/adr/0047-amd-gpus-fans-are-set-through-adlx.md): only the page sends it, and no agent's verb.
+    /// </summary>
+    Agree,
 }
 
 /// <summary>Why a fans' message changes nothing.</summary>
@@ -108,6 +114,7 @@ public sealed record FanMessage(FanMessageKind Kind)
         FanMessageKind.GiveBack => true,
         FanMessageKind.All => Choice is { Mode: FanMode.Auto or FanMode.Quiet or FanMode.Balanced or FanMode.Max },
         FanMessageKind.Same => Named,
+        FanMessageKind.Agree => Named,
         _ => false,
     };
 

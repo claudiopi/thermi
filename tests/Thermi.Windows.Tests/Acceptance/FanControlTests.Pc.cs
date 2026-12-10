@@ -76,6 +76,9 @@ public sealed partial class FanControlTests
 
         public double Cpu { get; set; } = 50;
 
+        /// <summary>Windows' id of this boot, which a restart of the PC changes.</summary>
+        public string Boot { get; set; } = "this boot";
+
         public int Reads { get; private set; }
 
         public ManualResetEventSlim? Blocking { get; set; }
@@ -132,7 +135,7 @@ public sealed partial class FanControlTests
             _library = new SuperIO(Registers, controller, Bus);
             (_leftOpen, _ended) = (false, false);
             var library = _library;
-            Service = new FanControl(new FanParts(again => Board(library, again), () => new IsaBus(Bus), Store, () => "this boot", Time, Log)
+            Service = new FanControl(new FanParts(again => Board(library, again), () => new IsaBus(Bus), Store, () => Boot, Time, Log)
             {
                 Read = _ => Task.FromResult(Read()),
                 Running = Running,
