@@ -32,7 +32,7 @@
     {
       "id": "A5",
       "covers": ["R4", "R7", "R16"],
-      "description": "Given a machine install and a per-user one on a desktop of the tests' own, for a table of changes (the elevated mode's updates-off, updates-on, channel-beta and channel-stable; a refused UAC prompt; a per-user change), when the switch turns off and on and the channel changes, then the machine's values are written only by the elevated mode, with nothing else under its key, the per-user value with no prompt, and a refused prompt changes nothing.",
+      "description": "Given a machine install and a per-user one on a desktop of the tests' own, for a table of changes (the elevated mode's updates-off, updates-on, channel-beta and channel-stable; a refused UAC prompt; a per-user change), when the switch turns off and on and the channel changes, then the machine's values are written only by the elevated mode, with nothing else under its key, the per-user value with no prompt, and a refused prompt changes nothing; and on a Mac, the switch and the channel clicked in the window of an app given a channel are written into the person's state with no prompt, and a pick while a check holds the state's lock past its minute writes nothing and says it failed.",
       "check": "TheUpdatesSwitchWritesTheInstallsChoice",
       "passes": true
     },
