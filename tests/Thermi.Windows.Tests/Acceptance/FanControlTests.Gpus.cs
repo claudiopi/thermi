@@ -53,16 +53,16 @@ public sealed partial class FanControlTests
         }
 
         Cooler(pc, 20);
-        pc.Seconds(3);
+        Steps(pc, gpus, 3);
         gpus.Card.Until(() => gpus.Card is { Manual: true, Duty: NvidiaCard.Minimum });
         Assert.NotNull(Mark(pc));
         Assert.Equal(NvidiaCard.Minimum, pc.Service.Answer(new FanMessage(FanMessageKind.Read)).Fans.Single(fan => fan.Id == GpuControl).Floor);
 
         Cooler(pc, 0);
-        pc.Seconds(1);
+        Steps(pc, gpus, 1);
         gpus.Card.Until(() => !gpus.Card.Manual);
         Assert.NotNull(Mark(pc));
-        pc.Seconds(1);
+        Steps(pc, gpus, 1);
         Assert.Null(Mark(pc));
 
         Held(pc, gpus, 60);
@@ -92,7 +92,7 @@ public sealed partial class FanControlTests
         old.Successor = true;
         for (var second = 0; second < 10 && old.Exit is null; second++)
         {
-            pc.Seconds(1);
+            Steps(pc, gpus, 1);
         }
 
         var next = gpus.Last;
@@ -100,7 +100,7 @@ public sealed partial class FanControlTests
         Assert.Equal(0, old.Exit);
         Assert.Equal(defaults, gpus.Card.Defaults);
         Cooler(pc, 70);
-        pc.Seconds(2);
+        Steps(pc, gpus, 2);
         gpus.Card.Until(() => gpus.Card is { Manual: true, Duty: 70 });
         Assert.Equal(defaults, gpus.Card.Defaults);
         Assert.Equal([GpuControl], next.Holding);
@@ -113,22 +113,22 @@ public sealed partial class FanControlTests
     {
         gpus.GiveBackDies = true;
         gpus.Last.Crash();
-        pc.Seconds(2);
+        Steps(pc, gpus, 2);
         Assert.True(gpus.Last.GivesBack);
         Assert.Equal(Fault, gpus.Last.Exit);
         Assert.True(gpus.Card.Manual);
-        pc.Seconds(120);
+        Steps(pc, gpus, 120);
         gpus.Card.Until(() => !gpus.Card.Manual);
         Assert.False(gpus.Last.GivesBack);
-        pc.Seconds(35);
+        Steps(pc, gpus, 35);
         gpus.Card.Until(() => gpus.Card.Manual && gpus.Card.Sets == gpus.Sent);
         gpus.HostDies(pc);
         Assert.True(gpus.Card.Manual);
         Assert.NotNull(Mark(pc));
-        pc.Seconds(2);
+        Steps(pc, gpus, 2);
         gpus.Card.Until(() => !gpus.Card.Manual);
         Assert.True(gpus.Last.GivesBack);
-        pc.Seconds(1);
+        Steps(pc, gpus, 1);
         Assert.Null(Mark(pc));
     }
 
@@ -137,12 +137,12 @@ public sealed partial class FanControlTests
     private static void Checked(Pc pc, GpusChild gpus, string row)
     {
         Cooler(pc, 60);
-        pc.Seconds(3);
+        Steps(pc, gpus, 3);
         Assert.Equal(0, gpus.Card.Sets);
         Assert.Equal(0, FanVerbs.Run(FanVerbs.Calibrate, pc.Elevated));
         for (var second = 0; second < 900 && !(gpus.Card.Manual && gpus.Card.Duty < 99.5); second++)
         {
-            pc.Seconds(1);
+            Steps(pc, gpus, 1);
             gpus.Card.Until(() => gpus.Card.Sets == gpus.Sent);
         }
 
@@ -154,7 +154,7 @@ public sealed partial class FanControlTests
         Held(pc, gpus, 60);
         gpus.Adlx?.Next(down: row == "amd adlx down");
         gpus.Last.Crash();
-        pc.Seconds(2);
+        Steps(pc, gpus, 2);
         gpus.Card.Until(() => !gpus.Card.Manual);
         Assert.True(gpus.Last.GivesBack);
     }
@@ -174,14 +174,14 @@ public sealed partial class FanControlTests
         {
             Assert.Null(calibration.Fan);
             Cooler(pc, 60);
-            pc.Seconds(3);
+            Steps(pc, gpus, 3);
             gpus.Card.Until(() => !gpus.Card.Manual && gpus.Card.Sets == gpus.Sent);
             return;
         }
 
         Held(pc, gpus, 60);
         gpus.HostDies(pc, pc.Unreadable);
-        pc.Seconds(2);
+        Steps(pc, gpus, 2);
         Assert.Contains(pc.Log.Entries, entry => entry.Event == "BrokenFile");
         gpus.Card.Until(() => !gpus.Card.Manual);
         Assert.True(gpus.Last.GivesBack);
@@ -193,7 +193,7 @@ public sealed partial class FanControlTests
         Assert.Equal(0, FanVerbs.Run(FanVerbs.Calibrate, pc.Elevated));
         for (var second = 0; second < 900 && pc.Store.Read()!.Find(GpuControl)?.Calibration is null; second++)
         {
-            pc.Seconds(1);
+            Steps(pc, gpus, 1);
             gpus.Card.Until(() => gpus.Card.Sets == gpus.Sent);
         }
 
@@ -203,7 +203,7 @@ public sealed partial class FanControlTests
     private static void Held(Pc pc, GpusChild gpus, double duty)
     {
         Cooler(pc, duty);
-        pc.Seconds(2);
+        Steps(pc, gpus, 2);
         gpus.Card.Until(() => gpus.Card.Manual && Math.Abs(gpus.Card.Duty - duty) < 0.5 && gpus.Card.Sets == gpus.Sent);
     }
 
