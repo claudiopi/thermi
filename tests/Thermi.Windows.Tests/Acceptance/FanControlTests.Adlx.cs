@@ -19,12 +19,14 @@ public sealed partial class FanControlTests
     // ramp, Zero RPM off, written only as it changes, and a give-back that does not read back keeps the card held until one
     // does; died, the give-back child writes back the curve thermi found, and after the host's death and a restart of the
     // PC the mark still stands, and the card's defaults go back where the found curve is no longer valid; taken, AMD
-    // Software's edit of the curve, or its automatic tuning on again, lets the card go, writing nothing, and its next curve asks again.
+    // Software's edit of the curve, or its automatic tuning on again, lets the card go, writing nothing, and its next curve asks again;
+    // signed out, the card goes back while ADLX answers, or keeps thermi's curve and its mark until the next sign-in.
     [Theory]
     [InlineData("first")]
     [InlineData("later")]
     [InlineData("died")]
     [InlineData("taken")]
+    [InlineData("signed out")]
     public void AmdGpusAskBeforeTheirFirstCurve(string row)
     {
         using var pc = Pc.Intel();
@@ -67,6 +69,10 @@ public sealed partial class FanControlTests
         else if (row == "taken")
         {
             AdlxTaken(pc, gpus, card);
+        }
+        else if (row == "signed out")
+        {
+            AdlxSignedOut(pc, gpus, card);
         }
         else
         {
@@ -122,12 +128,14 @@ public sealed partial class FanControlTests
     }
 
     // The host dies and fans.json reads no more, ADLX down: neither the give-back child nor the next one, before ADLX
-    // answers, can tell whose the card is, so it goes back through ADLX once it does, to its defaults, never Overdrive 5's.
+    // answers, can tell whose the card is, so it goes back through ADLX once it does, to its defaults, never Overdrive 5's,
+    // though the next child offered an NVIDIA card beside it, which it adopted first.
     private static void AdlxUnread(Pc pc, GpusChild gpus, AdlxCard card)
     {
         gpus.HostDies(pc, () =>
         {
             card.Down = true;
+            gpus.Beside = new NvidiaCard();
             pc.Unreadable();
         });
         for (var second = 0; second < 160 && gpus.Last is not { Exit: null, GivesBack: false }; second++)
@@ -164,6 +172,34 @@ public sealed partial class FanControlTests
         Assert.Equal(FanState.Taken, Viewed(pc).State);
         Assert.True(card.Fans.Same(held));
         Assert.Equal(0, card.Resets);
+    }
+
+    // The last person signs out while ADLX still answers: the card goes back to what was found, and a sign-in holds it again.
+    // Then once ADLX is down: the card keeps thermi's curve and its mark, and the next sign-in writes the found curve back
+    // before thermi's.
+    private static void AdlxSignedOut(Pc pc, GpusChild gpus, AdlxCard card)
+    {
+        pc.Service.SignedIn(false);
+        Steps(pc, gpus, 3);
+        Assert.True(card.Fans.Same(AdlxCard.Person));
+        Assert.Null(CardMark(pc));
+        pc.Service.SignedIn(true);
+        Steps(pc, gpus, 3);
+        var held = card.Fans;
+        Assert.False(held.ZeroRpm);
+        Assert.NotNull(CardMark(pc));
+
+        card.Down = true;
+        pc.Service.SignedIn(false);
+        Steps(pc, gpus, 3);
+        var writes = card.Writes;
+        Steps(pc, gpus, 3);
+        Assert.Equal((writes, true, true), (card.Writes, card.Fans.Same(held), CardMark(pc) is not null));
+        card.Down = false;
+        pc.Service.SignedIn(true);
+        Steps(pc, gpus, 3);
+        Assert.True(card.Written[writes].Same(AdlxCard.Person));
+        Assert.True(card.Fans.Same(held));
     }
 
     private static FanMark? CardMark(Pc pc) => pc.Store.Read()!.Find(GpuControl)?.Held;

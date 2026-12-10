@@ -17,6 +17,10 @@ public sealed partial class FanControlTests
 
     private const string GpuFan = "/gpu-nvidia/0/fan/1";
 
+    private const string SecondControl = "/gpu-nvidia/1/control/1";
+
+    private const string SecondFan = "/gpu-nvidia/1/fan/1";
+
     // A crash's exit code, as an access violation's.
     private const int Fault = unchecked((int)0xC0000005);
 
@@ -322,6 +326,9 @@ public sealed partial class FanControlTests
         /// <summary>ADLX's card, where the PC has ADLX.</summary>
         public AdlxCard? Adlx { get; }
 
+        /// <summary>An NVIDIA card beside it, which the children started from then on offer too.</summary>
+        public NvidiaCard? Beside { get; set; }
+
         /// <summary>Whether the next give-back child crashes as it opens, before its first line.</summary>
         public bool GiveBackDies { get; set; }
 
@@ -352,6 +359,10 @@ public sealed partial class FanControlTests
 
             Host.End();
             (read[GpuControl], read[GpuFan]) = (Card.Manual ? Card.Duty : 0, Deaf ? 1500 : Card.Manual ? 30 * Card.Duty : 0);
+            if (Beside is { } second)
+            {
+                (read[SecondControl], read[SecondFan]) = (second.Manual ? second.Duty : 0, second.Manual ? 30 * second.Duty : 0);
+            }
         }
 
         /// <summary>The service's process dies, its children with it in their job; then Windows starts the service again.</summary>
@@ -371,6 +382,7 @@ public sealed partial class FanControlTests
             Host.Dispose();
             _children.ForEach(child => child.Dispose());
             Card.Dispose();
+            Beside?.Dispose();
         }
 
         private ChildHost NewHost() =>
@@ -383,8 +395,13 @@ public sealed partial class FanControlTests
 
         private Child Start(Action<IChild, ChildLine> line, bool givesBack)
         {
-            var offer = new CoolerOffer(GpuControl, "GPU Fan", _kind, NvidiaCard.Minimum);
-            _children.Add(new Child(_time, new CoolerControl(offer, new CardControl(Card)), line, givesBack, Adlx));
+            List<CoolerControl> coolers = [new(new CoolerOffer(GpuControl, "GPU Fan", _kind, NvidiaCard.Minimum), new CardControl(Card))];
+            if (Beside is { } second)
+            {
+                coolers.Add(new(new CoolerOffer(SecondControl, "GPU Fan", "GpuNvidia", NvidiaCard.Minimum), new CardControl(second)));
+            }
+
+            _children.Add(new Child(_time, coolers, line, givesBack, Adlx));
             if (givesBack && GiveBackDies)
             {
                 GiveBackDies = false;

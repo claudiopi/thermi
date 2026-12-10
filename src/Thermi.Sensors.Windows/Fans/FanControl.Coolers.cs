@@ -31,6 +31,8 @@ internal sealed partial class FanControl
     // Whether a cooler went back since the child was last told, which it learns from the next line.
     private bool _coolerBack;
 
+    private bool _signedOut;
+
     // Each step runs the coolers the child offered as it began, once a line woke ADLX in it, and the door takes a choice for
     // one it offers now; one held that no child offers now, as its child died, still runs, so the rules find its card reading
     // nothing and send it back; and one a calibration checks, as only the calibration's duty sets it.
@@ -44,9 +46,16 @@ internal sealed partial class FanControl
         return _coolerOffers.Where(cooler => cooler.Control != calibrating).Select(cooler =>
         {
             var entry = _file.Find(cooler.Control) ?? new FanEntry(cooler.Control);
-            return FanSetup.Of(entry, on && (!cooler.AsksYes || entry.Agreed), null, null, full, CoolerFloor(cooler, entry));
+            var mayHold = !cooler.AsksYes || (entry.Agreed && !Volatile.Read(ref _signedOut));
+            return FanSetup.Of(entry, on && mayHold, null, null, full, CoolerFloor(cooler, entry));
         });
     }
+
+    /// <summary>
+    /// Whether anyone is signed in at the PC, which ADLX answers only while someone is: from the last sign-out no card it
+    /// tunes is held, so the next step gives each back while ADLX may still answer, until a sign-in.
+    /// </summary>
+    public void SignedIn(bool anyone) => Volatile.Write(ref _signedOut, !anyone);
 
     private List<CoolerOffer> OfferedCoolers() => [.. (parts.Coolers?.Coolers ?? []).Where(cooler => CoolerOffer(cooler).Offered)];
 

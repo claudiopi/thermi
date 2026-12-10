@@ -17,15 +17,15 @@ public sealed partial class FanControlTests
         private readonly AnonymousPipeClientStream _read;
         private readonly GpuCoolers _coolers;
         private readonly Thread _listens;
-        private readonly CoolerControl _cooler;
+        private readonly IReadOnlyList<CoolerControl> _cards;
         private readonly Action<IChild, ChildLine> _line;
         private long _lastSent;
 
-        public Child(TimeProvider time, CoolerControl cooler, Action<IChild, ChildLine> line, bool givesBack, AdlxCard? adlx)
+        public Child(TimeProvider time, IReadOnlyList<CoolerControl> cards, Action<IChild, ChildLine> line, bool givesBack, AdlxCard? adlx)
         {
-            (_cooler, _line, GivesBack) = (cooler, line, givesBack);
+            (_cards, _line, GivesBack) = (cards, line, givesBack);
             _read = new AnonymousPipeClientStream(PipeDirection.In, _input.ClientSafePipeHandle);
-            _coolers = new GpuCoolers(time, () => [cooler], code => Exit ??= code, givesBack, adlx is null ? null : new Handle(adlx, this));
+            _coolers = new GpuCoolers(time, () => cards, code => Exit ??= code, givesBack, adlx is null ? null : new Handle(adlx, this));
             _listens = new Thread(() => _coolers.Listen(_read)) { IsBackground = true };
             _listens.Start();
         }
@@ -92,7 +92,11 @@ public sealed partial class FanControlTests
 
         private void Gone(int code)
         {
-            ((CardControl)_cooler.Control).Gone = true;
+            foreach (var card in _cards)
+            {
+                ((CardControl)card.Control).Gone = true;
+            }
+
             Exit ??= code;
         }
     }

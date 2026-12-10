@@ -101,3 +101,6 @@ SetHandleInformation
 HANDLE_FLAGS
 // A crash-test build's fault in native code, for the release check "A crash report" (docs/specs/010-crash-reports/spec.md)
 RaiseException
+// Whether anyone is still signed in at the PC, which ADLX needs (docs/adr/0047-amd-gpus-fans-are-set-through-adlx.md)
+WTSEnumerateSessions
+WTSFreeMemory
