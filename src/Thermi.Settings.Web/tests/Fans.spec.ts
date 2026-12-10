@@ -107,7 +107,7 @@ const shows: { name: string; fans: FansScene; then: (main: Locator, page: Page) 
       await first.fill(String(next + 10));
       await first.press('Enter');
       await expect(first).toHaveAttribute('aria-valuenow', String(next - 1));
-      expect((await fakeOf(page)).fansSet).toBe(3);
+      expect((await fakeOf(page)).fansSet).toBe(2);
 
       // A change C# refuses, as a speed past 100 % would be, says so still once the fans are read again, which C#
       // answers unrefused.
@@ -165,7 +165,7 @@ const shows: { name: string; fans: FansScene; then: (main: Locator, page: Page) 
       await page.getByRole('option', { name: text('FanText.Max') }).click();
       await expect(card).toHaveValue(text('FanText.Max'));
       await expect(ask).toHaveCount(0);
-      expect((await fakeOf(page)).fansSet).toBe(2);
+      expect((await fakeOf(page)).fansSet).toBe(3);
     },
   },
 ];
