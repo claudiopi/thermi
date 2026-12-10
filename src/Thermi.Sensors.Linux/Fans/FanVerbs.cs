@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Globalization;
 using Thermi.Core.Fans;
+using Thermi.Sensors.Linux.Serving;
 
 namespace Thermi.Sensors.Linux.Fans;
 
@@ -96,11 +97,7 @@ internal static class FanVerbs
             const UnixFileMode Shared = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute
                 | UnixFileMode.GroupRead | UnixFileMode.GroupExecute | UnixFileMode.OtherRead | UnixFileMode.OtherExecute;
             Directory.CreateDirectory(folder, Shared);
-            var next = FanSwitchFile.Path + ".new";
-            File.Delete(next);
-            File.WriteAllText(next, FanSwitchFile.Text(values));
-            File.SetUnixFileMode(next, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.GroupRead | UnixFileMode.OtherRead);
-            File.Move(next, FanSwitchFile.Path, overwrite: true);
+            RootFile.Replace(FanSwitchFile.Path, FanSwitchFile.Text(values), RootFile.Readable);
             return true;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)

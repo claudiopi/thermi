@@ -74,6 +74,8 @@ public sealed partial class RepoRulesTests
         ["Thermi.Linux/Overlay/OverlayParts.cs"] = "what the overlays on Linux share on the host's GLib main loop, the desktop's surfaces among it",
         ["Thermi.Linux/Overlay/OverlayPointer.cs"] = "the pointer on an overlay as Linux's surfaces tell it, each event by the kind the extension names",
         ["Thermi.Linux/Sensors/DatagramEcho.cs"] = "the ping over the datagram ICMP socket and IP_RECVERR, as only Linux gives them a user",
+        ["Thermi.Linux/Updates/SystemUpdates.cs"] =
+            "the updates switch as thermi's apt or dnf repository file, changed behind pkexec under polkit's action, which only Linux has",
         ["Thermi.Linux/Window/LinuxFixes.cs"] = "the overlay and the sensor service started through systemd and polkit, which only Linux has",
         ["Thermi.Linux/Window/SignIn.cs"] = "the overlay's start at sign-in where a Linux desktop brings no graphical session for systemd",
         ["Thermi.Linux/Window/WindowPainter.cs"] = "the window's previews painted by Linux's Cairo painter, as Windows' Painter paints them with GDI+",
@@ -83,6 +85,7 @@ public sealed partial class RepoRulesTests
         ["Thermi.Sensors.Linux/Frames/FrameRecording.cs"] = "--frames on Linux, on the frames' abstract socket only Linux has",
         ["Thermi.Sensors.Linux/Frames/LayerFrames.cs"] = "the frames of the Linux service's own socket, named as only Linux's abstract sockets are",
         ["Thermi.Sensors.Linux/Serving/SensorCommands.cs"] = "the Linux service's own command line, whose trees and roots are the kernel's files",
+        ["Thermi.Sensors.Linux/Serving/RootFile.cs"] = "a file under /etc the Linux verbs swap in as root through pkexec, with a Unix mode from its creation",
         ["Thermi.Sensors.Linux/Fans/FanControl.Calibrate.cs"] = "FanControl's calibration and its answers to the fans' socket, beside it",
         ["Thermi.Sensors.Linux/Fans/FanControl.Hold.cs"] = "FanControl's holds and give-backs of hwmon's pwm files, beside it",
         ["Thermi.Sensors.Linux/Fans/FanLoop.cs"] = "the Linux service's fans' thread, which tells systemd's watchdog each second",
@@ -90,6 +93,7 @@ public sealed partial class RepoRulesTests
         ["Thermi.Sensors.Linux/Fans/FanVerbs.cs"] = "fans on, off and calibrate: /etc/thermi/fans and the unit's start at boot, through systemctl",
         ["Thermi.Sensors.Linux/Fans/FansSocket.cs"] = "the fans' Unix socket systemd hands the service, and logind's session of each client",
         ["Thermi.Sensors.Linux/Fans/FansStore.cs"] = "fans.json in the state folder systemd makes the Linux service, with Unix modes only its user reads",
+        ["Thermi.Sensors.Linux/Updates/UpdatesVerbs.cs"] = "the updates verbs: apt's or dnf's repository file and unattended-upgrades' drop-in, as root",
     };
 
     // The libraries a Linux project calls by hand, and why: GirCore generates the rest from GObject's introspection data

@@ -613,7 +613,7 @@ export interface Undone {
   overlay: number | null;
 }
 
-export type UpdatesChange = 'done' | 'cancelled' | 'refused' | 'failed';
+export type UpdatesChange = 'done' | 'cancelled' | 'refused' | 'failed' | 'no-agent';
 
 export interface UpdatesChannel {
   beta: boolean;

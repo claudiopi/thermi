@@ -11,6 +11,7 @@ using Thermi.Core.Messages;
 using Thermi.Core.Placement;
 using Thermi.Core.Settings;
 using Thermi.Core.Updates;
+using Thermi.Core.Updates.Choice;
 using Thermi.Linux.Agents;
 using Thermi.Linux.Desktop;
 using Thermi.Linux.Processes;
@@ -21,11 +22,6 @@ namespace Thermi.Linux.Window;
 /// <summary>What the window's bridge asks of Linux, on GTK's loop, from the session's bus and the desktop's prompts.</summary>
 internal sealed partial class LinuxHost : IWindowHost, IDisposable
 {
-    // GTK's minor version from which it has GtkInterfaceColorScheme, and that enum's dark and light.
-    private const int InterfaceColorScheme = 20;
-    private const int SchemeDark = 2;
-    private const int SchemeLight = 3;
-
     private readonly ILogger _log;
     private readonly DesktopPortal _portal;
     private readonly UserUnit _signInUnit;
@@ -33,6 +29,7 @@ internal sealed partial class LinuxHost : IWindowHost, IDisposable
     private readonly Gnome.ShellLink? _link;
     private readonly WindowScreens _screens;
     private readonly BusObjects? _objects;
+    private readonly SystemUpdates _updates;
 
     // GNOME as the overlay tells it, by its Shell on the bus, so a window started without the session's variables names the
     // top bar as the overlay sits on it, and Budgie's, which names GNOME, none.
@@ -47,6 +44,7 @@ internal sealed partial class LinuxHost : IWindowHost, IDisposable
     {
         _log = log;
         (_signInUnit, _fans) = (new UserUnit(time), new Fans.LinuxFans(time));
+        _updates = new SystemUpdates(log);
         var bus = Connect();
         _portal = new DesktopPortal(bus, Changed, log);
         _link = bus is null ? null : new Gnome.ShellLink(bus, log) { StateChanged = () => Turn.Post(Changed) };
@@ -113,23 +111,8 @@ internal sealed partial class LinuxHost : IWindowHost, IDisposable
         if (dark != _dark && Gtk.Settings.GetDefault() is { } settings)
         {
             _dark = dark;
-            Scheme(settings, dark);
+            DesktopLooks.PreferScheme(settings, dark);
         }
-    }
-
-    // GTK 4.20 takes the scheme an app prefers as gtk-interface-color-scheme, and warns of each set of the older
-    // gtk-application-prefer-dark-theme, which an older GTK, as 4.14, takes alone.
-    private static void Scheme(Gtk.Settings settings, bool dark)
-    {
-        if (Gtk.Functions.GetMinorVersion() < InterfaceColorScheme)
-        {
-            settings.GtkApplicationPreferDarkTheme = dark;
-            return;
-        }
-
-        using var value = new GObject.Value(GObject.Functions.TypeFromName("GtkInterfaceColorScheme"));
-        value.SetEnum(dark ? SchemeDark : SchemeLight);
-        settings.SetProperty("gtk-interface-color-scheme", value);
     }
 
     public IReadOnlyList<Screen> Screens() => _screens.Screens;
@@ -323,6 +306,12 @@ internal sealed partial class LinuxHost : IWindowHost, IDisposable
     }
 
     public void RestartToUpdate(DesktopPickEventArgs at) => Follows?.Restart(at, this, Overlay);
+
+    public UpdatesSwitch? AutoUpdates() => _updates.Switch();
+
+    public Task<UpdatesChange> SetAutoUpdates(bool on) => _updates.SetAutoUpdates(on);
+
+    public Task<UpdatesChange> SetUpdateChannel(bool beta) => _updates.SetChannel(beta);
 
     // Beside thermi in the install's folder, by its name where a client finds it on the PATH.
     public AgentsView Agents(ValueFormat format, TimeZoneInfo zone) => AgentActivity.View(
