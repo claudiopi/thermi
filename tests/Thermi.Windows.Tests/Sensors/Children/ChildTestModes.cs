@@ -41,6 +41,9 @@ internal static class ChildTestModes
     /// <summary>The recording the host and its children replay, as <see cref="TestRecordings"/> names it.</summary>
     public const string RecordingVariable = "THERMI_TEST_CHILD_RECORDING";
 
+    /// <summary>The one-word signals each kind of child takes as it starts, "gpus:free cpu:line", before any its test sends.</summary>
+    public const string FirstVariable = "THERMI_TEST_CHILD_FIRST";
+
     public const string ChildArgument = "--thermi-test-child";
 
     /// <summary>The name of an inheritable event the driver holds, and its handle's value, which no child may inherit.</summary>
