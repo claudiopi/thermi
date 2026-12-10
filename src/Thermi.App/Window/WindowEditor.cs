@@ -127,16 +127,22 @@ internal sealed class WindowEditor
     }
 
     /// <summary>The tips showed, which the settings keep outside undo: no step of the person's showed them.</summary>
-    public void SeeTips()
+    public void SeeTips() => Mark("tips seen", Config.TipsSeen, config => config with { TipsSeen = true });
+
+    /// <summary>The Fans tab was opened, which the settings keep outside undo, as the tips.</summary>
+    public void SeeFans() => Mark("fans seen", Config.FansSeen, config => config with { FansSeen = true });
+
+    // What the window showed once, kept in the settings with no step of undo.
+    private void Mark(string said, bool marked, Func<ThermiConfig, ThermiConfig> mark)
     {
-        if (Problem is not null || Config.TipsSeen)
+        if (Problem is not null || marked)
         {
             return;
         }
 
-        _log.Input("tips seen");
-        Config = Config with { TipsSeen = true };
-        Settings.Edit(config => config with { TipsSeen = true });
+        _log.Input(said);
+        Config = mark(Config);
+        Settings.Edit(mark);
         Changed?.Invoke(this, EventArgs.Empty);
     }
 

@@ -115,6 +115,9 @@ public sealed record SensorNameEdit(string Sensor, string Name) : PageEdit;
 /// </summary>
 public sealed record SensorView(ServiceState Service, IReadOnlyList<RawSensor> Sensors, bool Taken = false)
 {
+    /// <summary>Whether a fan reports, by its speed or its duty, which shows the Fans tab.</summary>
+    public bool Fans => Sensors.Any(SensorMap.IsFan);
+
     /// <summary>
     /// The snapshot's sensors with the names the catalog shows, the user's <paramref name="own"/> or a probable one, so a
     /// sensor has one name everywhere; a value that is no number as null, since the page's JSON has no NaN. A constant, as

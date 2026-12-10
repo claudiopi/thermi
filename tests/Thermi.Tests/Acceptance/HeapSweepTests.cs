@@ -30,12 +30,15 @@ public sealed class HeapSweepTests
         var table = new ConditionalWeakTable<object, object>();
         using var sweep = new HeapSweep(time);
 
+        // What the tests before this one left, and the finalizers they queued, are freed first, so the sweeps freeing them
+        // hide no growth of this one's.
+        HeapSweep.Sweep();
         Seconds(150, time, table);
-        var before = HeapAfterYoung();
+        var before = HeldAfterYoung();
         Seconds(3600, time, table);
-        var after = HeapAfterYoung();
+        var after = HeldAfterYoung();
 
-        Assert.True(after - before < Slack, $"The heap grew from {before / 1024} KB to {after / 1024} KB in an hour.");
+        Assert.True(after - before < Slack, $"The heap's objects grew from {before / 1024} KB to {after / 1024} KB in an hour.");
     }
 
     private static void Seconds(int seconds, FakeTimeProvider time, ConditionalWeakTable<object, object> table)
@@ -60,11 +63,14 @@ public sealed class HeapSweepTests
         }
     }
 
-    // The heap after a collection of the young generations, which counts what waits in the oldest one for a full collection.
-    private static long HeapAfterYoung()
+    // What the heap's objects hold after a collection of the young generations, which counts what waits in the oldest one for
+    // a full collection; not the heap's size, which also counts the free space a full collection leaves among them, and grows
+    // by it as the runtime places what survives.
+    private static long HeldAfterYoung()
     {
         GC.Collect(1);
-        return GC.GetGCMemoryInfo(GCKind.Ephemeral).HeapSizeBytes;
+        var collected = GC.GetGCMemoryInfo(GCKind.Ephemeral);
+        return collected.HeapSizeBytes - collected.FragmentedBytes;
     }
 #pragma warning restore S1215
 }

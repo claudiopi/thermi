@@ -25,6 +25,7 @@ internal sealed partial class LinuxHost : IWindowHost, IDisposable
     private readonly ILogger _log;
     private readonly DesktopPortal _portal;
     private readonly UserUnit _signInUnit;
+    private readonly Fans.LinuxFans _fans;
     private readonly Gnome.ShellLink? _link;
     private readonly WindowScreens _screens;
     private readonly BusObjects? _objects;
@@ -42,7 +43,7 @@ internal sealed partial class LinuxHost : IWindowHost, IDisposable
     public LinuxHost(ILogger log, TimeProvider time)
     {
         _log = log;
-        _signInUnit = new UserUnit(time);
+        (_signInUnit, _fans) = (new UserUnit(time), new Fans.LinuxFans(time));
         _updates = new SystemUpdates(log);
         var bus = Connect();
         _portal = new DesktopPortal(bus, Changed, log);
@@ -315,11 +316,11 @@ internal sealed partial class LinuxHost : IWindowHost, IDisposable
     // Beside thermi in the install's folder, by its name where a client finds it on the PATH.
     public AgentsView Agents(ValueFormat format, TimeZoneInfo zone) => AgentActivity.View(
         AgentSetup.Command(System.IO.Path.Combine(AppContext.BaseDirectory, AgentSetup.Program), (Environment.GetEnvironmentVariable("PATH") ?? "").Split(':')),
-        AgentActivity.Changes(AgentsLog.Lines(ThermiLog.AgentsPath)),
-        format,
-        zone);
+        AgentActivity.Changes(AgentsLog.Lines(ThermiLog.AgentsPath)), format, zone);
 
     public IProcesses? Processes() => new LinuxProcesses();
+
+    public App.Fans.IFans? Fans() => _fans;
 
     public void Dispose()
     {

@@ -150,4 +150,6 @@ internal sealed class WindowsHost(WindowStart start) : IWindowHost
     public IReadOnlyList<AppName> RunningApps() => Win32.Games.RunningApps.List(_games);
 
     public IProcesses? Processes() => new WindowsProcesses();
+
+    public Thermi.App.Fans.IFans? Fans() => start.Environment.Fans ?? new WindowsFans(start.Environment.Elevate, start.Time);
 }

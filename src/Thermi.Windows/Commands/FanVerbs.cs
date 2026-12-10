@@ -32,6 +32,8 @@ internal static class FanVerbs
                     values.Write(FanSwitch.On, verb == On ? 1 : 0);
                     break;
                 default:
+                    // Calibrating turns fan control on too, so the page's one prompt does both.
+                    values.Write(FanSwitch.On, 1);
                     values.Write(FanSwitch.Calibration, FanSwitch.Number(values.Read(FanSwitch.Calibration)) + 1);
                     break;
             }

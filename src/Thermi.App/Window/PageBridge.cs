@@ -41,6 +41,7 @@ internal partial class PageBridge : IWindowBridge, IDisposable
     private readonly WindowLooks _looks;
     private readonly PageWatch _watch;
     private readonly WindowProcesses _processes;
+    private readonly Fans.WindowFans _fans;
     private Texts _texts;
     private bool _lightTaskbar;
 
@@ -61,6 +62,7 @@ internal partial class PageBridge : IWindowBridge, IDisposable
         _looks = new WindowLooks(editor, new SavedStyles(ConfigStore.StylesFolder(start.SettingsPath)), host, Tell);
         _watch = new PageWatch(_sensors, host, start.Time, onTurn, Tell, Arrived);
         _processes = new WindowProcesses(host.Processes(), start.Time, start.Log);
+        _fans = new Fans.WindowFans(host.Fans(), () => _sensors.Latest);
         editor.Settle = (before, after) => _views.Settled(before, after, _texts, host.Screens());
         editor.Changed += (_, _) => Edited();
     }
@@ -158,6 +160,12 @@ internal partial class PageBridge : IWindowBridge, IDisposable
     public Task TipsSeen()
     {
         _editor.SeeTips();
+        return Task.CompletedTask;
+    }
+
+    public Task FansSeen()
+    {
+        _editor.SeeFans();
         return Task.CompletedTask;
     }
 

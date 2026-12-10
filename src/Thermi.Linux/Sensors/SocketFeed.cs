@@ -27,6 +27,9 @@ internal sealed class SocketFeed(TimeProvider time, ILogger log) : SensorReader(
     public static bool Installed() =>
         File.Exists("/usr/lib/systemd/system/thermi-sensors.socket") || File.Exists("/etc/systemd/system/thermi-sensors.socket");
 
+    /// <summary>Whether a socket of the service's is the service's: root or the service's user listens on it.</summary>
+    public static bool IsService(uint? peer) => peer is not null && (peer == Root || peer == UserId(ServiceUser));
+
     protected override async Task<(Stream Connection, bool Ours)> ConnectAsync(CancellationToken stop)
     {
         if (Environment.GetEnvironmentVariable(Variable) is { Length: > 0 } chosen)
@@ -36,7 +39,7 @@ internal sealed class SocketFeed(TimeProvider time, ILogger log) : SensorReader(
 
         try
         {
-            return await ConnectAsync(SnapshotJson.SocketPath, [Root, UserId(ServiceUser)], stop);
+            return await ConnectAsync(SnapshotJson.SocketPath, IsService, stop);
         }
         catch (IOException) when (Environment.GetEnvironmentVariable("XDG_RUNTIME_DIR") is { Length: > 0 } runtime)
         {

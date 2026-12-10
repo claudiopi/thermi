@@ -1,6 +1,7 @@
 import type { BrowserContext, Page } from '@playwright/test';
 import type { Bridge, DesktopPick, Edit, FakeState, Item, OracleCall, Overlay, Settings, Undone, UndoSteps, WindowReadings } from './bridgeTypes';
 import { installFakeCatalog } from './fakes/fakeCatalog';
+import { installFakeFans } from './fakes/fakeFans';
 import { installFakeFixes } from './fakes/fakeFixes';
 import { installFakeHistory } from './fakes/fakeHistory';
 import { installFakeLooks } from './fakes/fakeLooks';
@@ -127,7 +128,7 @@ function installFake(initial: FakeState): void {
       }),
   };
 
-  // The views, the look files, the pictures, the catalog, the history, the finder and the window's status are each installed apart, after this.
+  // The views, the look files, the pictures, the catalog, the history, the fans, the finder and the window's status are each installed apart, after this.
   const notInstalled = async (): Promise<never> => Promise.reject(new Error('A part of the fake is not installed.'));
   window.thermi = {
     settings: async () => {
@@ -145,9 +146,8 @@ function installFake(initial: FakeState): void {
     lookSamples: notInstalled,
     welcome: notInstalled,
     presets: notInstalled,
-    tipsSeen: async () => {
-      await ask('tipsSeen');
-    },
+    tipsSeen: async () => { await ask('tipsSeen'); },
+    fansSeen: async () => { await ask('fansSeen'); },
     chart: async () => null,
     spanChart: notInstalled,
     exportSpan: notInstalled,
@@ -156,6 +156,11 @@ function installFake(initial: FakeState): void {
     exitThermi: async () => undefined,
     runningApps: async () => state.runningApps,
     processes: async (sort) => (sort === null ? null : state.processes),
+    fans: notInstalled,
+    setFan: notInstalled,
+    markPump: notInstalled,
+    giveFansBack: notInstalled,
+    switchFans: notInstalled,
     endProgram: async () => null,
     programFace: async () => null,
     systemMonitor: async () => state.systemMonitor,
@@ -176,13 +181,12 @@ function installFake(initial: FakeState): void {
     copy: notInstalled,
     // Windows' clipboard, held by another app, fails the paste before C# reads any look.
     pasteLook: async (overlay) => (state.clipboard === null ? 'Refusal.PasteFailed' : ((await ask('importLook', overlay, state.clipboard)) as string | null)),
-    snapshot: async () => ({
-      service: state.service,
-      sensors:
-        state.service === 'stopped'
-          ? []
-          : state.sensors.map((sensor) => ({ ...sensor, name: state.settings.sensorNames?.[sensor.id] ?? sensor.name })),
-    }),
+    snapshot: async () => {
+      const sensors =
+        state.service === 'stopped' ? [] : state.sensors.map((sensor) => ({ ...sensor, name: state.settings.sensorNames?.[sensor.id] ?? sensor.name }));
+      // As C# tells it: a fan reports, by its speed or its duty.
+      return { service: state.service, sensors, fans: sensors.some((sensor) => sensor.type === 'Fan' || sensor.type === 'Control') };
+    },
     history: async (id) => {
       const value = state.service === 'running' ? (state.sensors.find((sensor) => sensor.id === id)?.value ?? null) : null;
       return Array.from({ length: 600 }, () => value);
@@ -330,6 +334,7 @@ export async function openWindow(page: Page, state: FakeState = fakeState()): Pr
   await page.addInitScript(installFakeCatalog);
   await page.addInitScript(installFakeFixes);
   await page.addInitScript(installFakeHistory);
+  await page.addInitScript(installFakeFans);
   await page.addInitScript(installFakeWindow);
   await page.addInitScript(installLateReplies);
   await page.goto('/');

@@ -1,16 +1,18 @@
-import { axeViolations, expect, fakeState, list, openWindow, select, selectedRow, test, text } from './fakeBridge';
+import { axeViolations, expect, fakeState, list, openWindow, select, selectedRow, settingsOf, test, text } from './fakeBridge';
 
 // A381: the pages are tabs in the title row and Settings a gear by "…"; the list shows only on Overlays, which gives back
-// the row it left on, and the keys reach every page and come back, the focus on a control.
+// the row it left on, and the keys reach every page and come back, the focus on a control. Fans wears "New" until it opens.
 test('TheTabsGoToEachPage', async ({ page }) => {
   await openWindow(page, fakeState());
   const tabs = page.getByRole('tablist', { name: text('UiText.Pages') });
   const overlays = tabs.getByRole('tab', { name: text('UiText.OverlaysPage') });
   const processes = tabs.getByRole('tab', { name: text('ProcessText.ProcessesTab') });
+  const fans = tabs.getByRole('tab', { name: text('FanText.FansTab') });
   const gear = page.getByRole('banner').getByRole('button', { name: text('UiText.SettingsPage') });
   const heading = (key: Parameters<typeof text>[0]) => page.getByRole('main').getByRole('heading', { name: text(key), level: 2 });
 
   await expect(overlays).toHaveAttribute('aria-selected', 'true');
+  expect((await settingsOf(page)).fansSeen).toBeUndefined();
   await select(page, text('MetricName.CpuLoad'));
   await processes.click();
   await expect(heading('ProcessText.ProcessesPage')).toBeVisible();
@@ -18,8 +20,14 @@ test('TheTabsGoToEachPage', async ({ page }) => {
   expect(await axeViolations(page)).toEqual([]);
 
   await page.keyboard.press('ArrowLeft');
+  await expect(fans).toBeFocused();
+  await expect(heading('FanText.FansTab')).toBeVisible();
+  // Its "New" badge goes for good once it opened, which the settings keep.
+  await expect.poll(async () => (await settingsOf(page)).fansSeen).toBe(true);
+  await page.keyboard.press('ArrowLeft');
   await expect(overlays).toBeFocused();
   await expect(selectedRow(page)).toHaveAccessibleName(new RegExp(`^${text('MetricName.CpuLoad')}`));
+  await page.keyboard.press('ArrowRight');
   await page.keyboard.press('ArrowRight');
   await expect(processes).toBeFocused();
   await page.keyboard.press('ArrowRight');

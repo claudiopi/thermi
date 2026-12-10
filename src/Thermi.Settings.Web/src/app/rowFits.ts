@@ -19,7 +19,12 @@ export function useRowFits(row: RefObject<HTMLElement | null>, changes: readonly
       const room = box.width - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
       const parts = [...element.children].filter((child) => !child.matches('.t-caption, .t-grow'));
       const gap = parseFloat(style.columnGap) || 0;
-      const used = parts.reduce((sum, child) => sum + child.getBoundingClientRect().width, 0) + gap * Math.max(0, parts.length - 1);
+      // Each part's margins too, as the tabs' start keeps one.
+      const outer = (child: Element): number => {
+        const own = getComputedStyle(child);
+        return child.getBoundingClientRect().width + parseFloat(own.marginLeft) + parseFloat(own.marginRight);
+      };
+      const used = parts.reduce((sum, child) => sum + outer(child), 0) + gap * Math.max(0, parts.length - 1);
       if (fits) {
         named.current = used;
         if (used > room + 0.5) {

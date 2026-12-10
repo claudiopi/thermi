@@ -70,15 +70,15 @@ internal sealed partial class FanControl
             {
                 _fullUntil = parts.Time.GetTimestamp() + (long)(message.Full.TotalSeconds * parts.Time.TimestampFrequency);
             }
-            else if (message.Kind is FanMessageKind.Set or FanMessageKind.Pump
-                && _headers.FirstOrDefault(header => header.Control == message.Control) is { Offer.Offered: true })
+            else if (_file.Took(message, [.. _headers.Where(header => header.Offer.Offered).Select(header => header.Control)]) is { } took)
             {
-                _file = message.Kind == FanMessageKind.Set ? _file.Chose(message.Control!, message.Choice!) : _file.Pump(message.Control!);
+                _file = took;
                 Save();
             }
 
             return new FanView(_switch.On)
             {
+                All = _file.All,
                 Fans = [.. _headers.Select(header => FanViewFan.Of(
                     header.Control,
                     header.Name,
@@ -87,6 +87,7 @@ internal sealed partial class FanControl
                     _shown,
                     _full.Contains(header.Control) ? FanState.NoWayBack : _states.GetValueOrDefault(header.Control, FanState.Auto)))],
                 Program = _states.ContainsValue(FanState.FanProgram) ? _program : null,
+                Calibrating = _calibrations.Progress,
             };
         }
     }
