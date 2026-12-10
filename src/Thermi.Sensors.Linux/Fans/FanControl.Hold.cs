@@ -173,12 +173,18 @@ internal sealed partial class FanControl
         Counted();
     }
 
-    // A file that cannot be read says nothing of what was found, so every offered header runs at 100 %, one found late too.
+    // A file that cannot be read says nothing of what was found, so every offered board header runs at 100 %, one found late
+    // too, and an AMD card goes to its own curve.
     private void Full()
     {
         if (_broken)
         {
-            _full.UnionWith(_headers.Where(header => header.Offer.Offered).Select(header => header.Control));
+            foreach (var card in _headers.Where(header => header.Offer.Offered && header.Card))
+            {
+                _ = PwmHeaders.Safe(parts.Kernel, card);
+            }
+
+            _full.UnionWith(_headers.Where(header => header.Offer.Offered && !header.Card).Select(header => header.Control));
             WriteFull();
         }
     }

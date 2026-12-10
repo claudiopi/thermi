@@ -33,12 +33,12 @@ NoNewPrivileges=yes
 
 # Its sockets are systemd's, and it logs to the journal. It writes fans.json, the fans' marks, in /var/lib/thermi, which
 # only it and root may read, and the fans' pwm files, which the kernel's tunables would hold read only: the Super I/O
-# chips the allow list names, nct6775's and it87's, are platform devices, writable here, and the rule's group and mode
-# let it write those files alone.
+# chips the allow list names, nct6775's and it87's, are platform devices, and amdgpu's cards PCI devices under any of
+# the PC's PCI domains, writable here, and the rule's group and mode let it write those files alone.
 ProtectSystem=strict
 StateDirectory=thermi
 StateDirectoryMode=0700
-ReadWritePaths=/sys/devices/platform
+ReadWritePaths=/sys/devices
 ProtectHome=yes
 PrivateTmp=yes
 ProtectKernelTunables=yes

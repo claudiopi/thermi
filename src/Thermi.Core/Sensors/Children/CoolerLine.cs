@@ -32,6 +32,10 @@ public sealed record CoolerLine(IReadOnlyDictionary<string, double> Duties)
     /// <summary>To a replaced child: leave every cooler as it is, and set nothing more, as its successor takes them.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool Keep { get; init; }
+
+    /// <summary>To a child that only gives back: every cooler it opens, AMD's too, as no file tells which were held.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool All { get; init; }
 }
 
 /// <summary>

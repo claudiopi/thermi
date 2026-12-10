@@ -40,7 +40,7 @@ internal sealed class LhmGpus(bool cpuGroup, TimeProvider time) : IChildDevices
         await _threads.Run(_computer.Open, pins: true);
         NvidiaLoopStopped = await NvidiaLoop.StopAsync(_computer, time);
         NvidiaPowerTopology.LeaveAll(_computer);
-        Coolers = NvidiaCoolers(_computer);
+        Coolers = CoolersOf(_computer);
 
         return [.. _computer.Hardware
             .Where(hardware => hardware.HardwareType is HardwareType.GpuNvidia or HardwareType.GpuAmd or HardwareType.GpuIntel)
@@ -59,11 +59,11 @@ internal sealed class LhmGpus(bool cpuGroup, TimeProvider time) : IChildDevices
         return sensors;
     }
 
-    // NVIDIA's coolers, through NVAPI, whose control's lowest value is the driver's own minimum. AMD's wait for a check that
-    // reads a duty back, as its Overdrive 5 call does nothing from RX 6000 on.
-    private static CoolerControl[] NvidiaCoolers(Computer computer) =>
+    // NVIDIA's coolers, through NVAPI, whose control's lowest value is the driver's own minimum, and AMD's, through Overdrive
+    // 5, which the host offers only once a calibration saw one follow, as that call does nothing from RX 6000 on.
+    private static CoolerControl[] CoolersOf(Computer computer) =>
         [.. computer.Hardware
-            .Where(hardware => hardware.HardwareType == HardwareType.GpuNvidia)
+            .Where(hardware => hardware.HardwareType is HardwareType.GpuNvidia or HardwareType.GpuAmd)
             .SelectMany(hardware => hardware.Sensors.Where(sensor => sensor is { SensorType: SensorType.Control, Control: not null })
                 .Select(sensor => new CoolerControl(
                     new CoolerOffer(sensor.Identifier.ToString(), sensor.Name, hardware.HardwareType.ToString(), sensor.Control.MinSoftwareValue),

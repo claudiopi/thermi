@@ -120,10 +120,14 @@ internal sealed class GpuReader(IKernel kernel, IReadOnlyList<Chip> chips)
         }
 
         var device = Hwmon.DevicePath(resolved);
-        var named = kernel.Read($"{Drm}/{card}/device/product_name")?.Trim();
-        var name = named is { Length: > 0 } ? named : hardwareType == "GpuAmd" ? "AMD Radeon GPU" : "Intel Graphics";
+        var name = CardName(kernel, $"{Drm}/{card}/device", hardwareType);
         return new Card(card, device, hardwareType, name, [.. chips.Where(chip => chip.Device == device)]);
     }
+
+    /// <summary>The name a card's sensors carry, from its PCI <paramref name="device"/> folder, which its fan's control carries too.</summary>
+    internal static string CardName(IKernel kernel, string device, string hardwareType) =>
+        kernel.Read($"{device}/product_name")?.Trim() is { Length: > 0 } named ? named
+        : hardwareType == "GpuAmd" ? "AMD Radeon GPU" : "Intel Graphics";
 
     private sealed record Card(string Folder, string Device, string HardwareType, string Name, IReadOnlyList<Chip> Chips);
 }

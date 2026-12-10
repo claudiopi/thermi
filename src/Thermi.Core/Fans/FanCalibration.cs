@@ -80,6 +80,9 @@ public sealed class FanCalibration
     private readonly Dictionary<string, double> _cpus;
     private readonly Dictionary<string, double> _gpus;
     private readonly string? _chip;
+
+    // A GPU's control's device, as /gpu-amd/0/, whose own fans alone it pairs with; null for a board's.
+    private readonly string? _card;
     private Phase _phase = Phase.Full;
     private long _dutyAt;
     private long _readAt;
@@ -100,7 +103,9 @@ public sealed class FanCalibration
         (_control, _pump, _time) = (control, pump, time);
         _cpus = CpuReadings(snapshot).ToDictionary(part => part.Id, part => part.Value, StringComparer.Ordinal);
         _gpus = Gpus(snapshot).ToDictionary(part => part.Id, part => part.Value, StringComparer.Ordinal);
-        _chip = SensorMap.Find(snapshot, control)?.Hardware;
+        var sensor = SensorMap.Find(snapshot, control);
+        _chip = sensor?.Hardware;
+        _card = control.StartsWith("/gpu-", StringComparison.Ordinal) ? control[..(control.LastIndexOf("/control/", StringComparison.Ordinal) + 1)] : null;
         _dutyAt = _readAt = time.GetTimestamp();
     }
 
@@ -315,8 +320,9 @@ public sealed class FanCalibration
     private static double? Value(Snapshot snapshot, PartSensor? part) =>
         part is not null && SensorMap.Find(snapshot, part.Id) is { } sensor ? SensorMap.ReadingOf(sensor)?.Usable : null;
 
-    private static Dictionary<string, double> Speeds(Snapshot snapshot) =>
-        FanFinder.BoardFans(snapshot).Where(fan => fan.Value is not null).ToDictionary(fan => fan.Key, fan => fan.Value!.Value, StringComparer.Ordinal);
+    private Dictionary<string, double> Speeds(Snapshot snapshot) =>
+        (_card is { } card ? FanFinder.CardFans(snapshot, card) : FanFinder.BoardFans(snapshot))
+            .Where(fan => fan.Value is not null).ToDictionary(fan => fan.Key, fan => fan.Value!.Value, StringComparer.Ordinal);
 
     private enum Phase
     {

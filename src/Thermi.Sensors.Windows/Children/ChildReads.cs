@@ -17,7 +17,7 @@ internal interface IChildDevices : IDisposable
     /// <summary>Whether the library's NVIDIA loop, which may close and add GPUs under them, was stopped as they opened.</summary>
     bool NvidiaLoopStopped { get; }
 
-    /// <summary>The coolers the child can set once its devices opened: the GPUs' child's NVIDIA ones; none before.</summary>
+    /// <summary>The coolers the child can set once its devices opened: the GPUs' child's NVIDIA and AMD ones; none before.</summary>
     IReadOnlyList<CoolerControl> Coolers => [];
 
     Task<IReadOnlyList<ChildDevice>> OpenAsync();

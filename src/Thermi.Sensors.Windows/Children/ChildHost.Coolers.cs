@@ -12,8 +12,8 @@ namespace Thermi.Sensors.Windows.Children;
 /// says so. A replaced child that holds one is told to keep them as they are, and its pipe closes only once it says it did,
 /// so its exit gives nothing back; its successor gets no line until it exited, then adopts them. A child that dies, or is
 /// ended, holding one leaves it in its manual mode, which NVIDIA's outlives the process in: a give-back child starts at once,
-/// past any rest, with no other child left to write, hands every cooler it opens to its card, and exits, after which the
-/// rest holds. One that dies too leaves them to the next child, after the rest, which adopts them the same way.
+/// past any rest, with no other child left to write, hands every NVIDIA cooler it opens, and the AMD ones it is told, to
+/// its card, and exits, after which the rest holds. One that dies too leaves them to the next child, after the rest, which adopts them the same way.
 /// </summary>
 internal sealed partial class ChildHost
 {
@@ -42,7 +42,7 @@ internal sealed partial class ChildHost
     private IChild? _keptBy;
     private HostedChild? _givingBack;
 
-    // A run of the service that ended with fans.json unread held coolers it cannot name: every one goes back.
+    // A run of the service that ended with fans.json unread held coolers it cannot name: every one goes back, AMD's too.
     private bool _giveBackAll;
 
     /// <summary>
@@ -201,7 +201,7 @@ internal sealed partial class ChildHost
         {
             _givingBack.Heard = true;
             var sent = new ArrayBufferWriter<byte>();
-            CoolerLines.WriteLine(new CoolerLine(new Dictionary<string, double>()) { Seq = ++_seq }, sent);
+            CoolerLines.WriteLine(new CoolerLine(new Dictionary<string, double>()) { Adopt = [.. _toGiveBack], All = _giveBackAll, Seq = ++_seq }, sent);
             process.Send(sent.WrittenSpan);
         }
 
@@ -323,7 +323,7 @@ internal sealed partial class ChildHost
         }
     }
 
-    // A give-back child that exits of its own handed back every cooler it opened; one that dies, or never says it opened,
+    // A give-back child that exits of its own handed back the coolers it was to; one that dies, or never says it opened,
     // leaves them to the next child, after the rest.
     private void GivingBack()
     {
