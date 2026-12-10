@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { FanChoice, FanSwitchAsk, FansBlocked, FansPageView } from '../bridge/bridge.g';
 import { bridge } from '../bridge/useWindow';
 import { Button, Card, CardRow, CardStack, InfoBar, Progress, Segmented, Switch } from '../kit';
 import { useText, type TextKey } from '../texts/Texts';
 import { FanLine } from './FanLine';
 import { presets, presetText } from './fanWords';
+import { PageLoading } from '../app/PageLoading';
 import './fans.css';
 
 const blockedText: Record<FansBlocked, TextKey> = {
@@ -117,21 +118,48 @@ export function FansPage({ version, open = null }: FansPageProps) {
   const [view, setView] = useState<FansPageView | null>(null);
   const [said, setSaid] = useState<TextKey | null>(null);
   const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  // Each second's readings ask again, and an answer slower than a second is overtaken by the next ask: it still shows
+  // unless a later ask's, a read's or a change's, came first, or the page would show nothing for as long as the service is
+  // that slow. Each ask takes its turn as it is sent.
+  const reads = useRef({ asked: 0, shown: 0, gone: false });
+  const turn = (): number => ++reads.current.asked;
+  const show = (mine: number, next: FansPageView): boolean => {
+    if (reads.current.gone || mine <= reads.current.shown) return false;
+    reads.current.shown = mine;
+    setView(next);
+    return true;
+  };
   useEffect(() => {
-    let live = true;
-    void bridge()?.fans().then((next) => live && setView(next));
+    const all = reads.current;
+    all.gone = false;
     return () => {
-      live = false;
+      all.gone = true;
     };
+  }, []);
+  useEffect(() => {
+    const all = reads.current;
+    const mine = ++all.asked;
+    void bridge()
+      ?.fans()
+      .then((next) => {
+        if (all.gone || mine <= all.shown) return;
+        all.shown = mine;
+        setView(next);
+        setFailed(false);
+      })
+      .catch(() => setFailed(true));
   }, [version]);
-  if (view === null) return null;
+  if (view === null) return <PageLoading failed={failed} />;
   // A change C# refused says so until the person's next change, as a prompt refused does: the fans read again each
   // second come back unrefused.
-  const answered = (next: Promise<FansPageView> | undefined): void =>
+  const answered = (next: Promise<FansPageView> | undefined): void => {
+    const mine = turn();
     void next?.then((answer) => {
       setSaid(answer.refused ? 'FanText.Refused' : null);
-      setView(answer);
+      show(mine, answer);
     });
+  };
   // One prompt: turning control on where the fans wait for their calibration calibrates them too, as C# decides.
   const ask = async (what: FanSwitchAsk): Promise<void> => {
     const from = bridge();
@@ -140,7 +168,10 @@ export function FansPage({ version, open = null }: FansPageProps) {
     try {
       const answer = await from.switchFans(what);
       setSaid(answer === 'refused' ? 'FanText.Refused' : answer === 'failed' ? 'FanText.Failed' : null);
-      if (answer === 'done') setView(await from.fans());
+      if (answer === 'done') {
+        const mine = turn();
+        show(mine, await from.fans());
+      }
     } finally {
       setBusy(false);
     }
@@ -150,7 +181,8 @@ export function FansPage({ version, open = null }: FansPageProps) {
     if (from === null) return;
     const ended = await from.installDriver().catch(() => 'not-installed' as const);
     setSaid(ended === 'refused' ? 'FanText.Refused' : ended === 'not-installed' ? 'FanText.Failed' : null);
-    setView(await from.fans());
+    const mine = turn();
+    show(mine, await from.fans());
   };
   const program = view.program ?? null;
   const calibrating = view.calibrating !== undefined && view.calibrating !== null;

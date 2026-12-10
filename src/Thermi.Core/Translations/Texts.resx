@@ -3294,6 +3294,15 @@
   <data name="UiText.CsvFiles" xml:space="preserve">
     <value>CSV files</value>
   </data>
+  <data name="UiText.Loading" xml:space="preserve">
+    <value>Loading</value>
+  </data>
+  <data name="UiText.StillLoading" xml:space="preserve">
+    <value>Still working on it…</value>
+  </data>
+  <data name="UiText.NotLoaded" xml:space="preserve">
+    <value>thermi could not read this page. Close the window and open it again.</value>
+  </data>
   <data name="WindowText.HistoryField" xml:space="preserve">
     <value>Keep a history of the readings</value>
   </data>

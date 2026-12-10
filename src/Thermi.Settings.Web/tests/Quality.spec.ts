@@ -58,6 +58,8 @@ const fansPage = (fans: 'balanced' | 'calibrating'): View => ({
   open: async (page, say) => {
     await page.getByRole('tab', { name: say('FanText.FansTab') }).click();
     const main = page.getByRole('main');
+    // C#'s first answer, or the page is measured while it still shows it is loading.
+    await main.getByRole('switch').first().waitFor();
     if (fans === 'balanced') {
       await main.getByRole('button', { name: say('FanText.Open').replace('{0}', 'Fan #1') }).click();
       await main.getByRole('button', { name: say('FanText.Advanced'), expanded: false }).click();
