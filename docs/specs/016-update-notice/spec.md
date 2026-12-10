@@ -22,7 +22,7 @@ thermi 0.9 updates nothing by itself: its builds name no update channel (spec 00
   Release check: A new version's notice.
 - R7. About shows the same text in place of its line on updates, as a link to the same page; with nothing newer found, About's line stays as spec 004 says.
   Release check: A new version's notice.
-- R8. In a release build with no update channel, each MSI's first page shows the box "Check for updates automatically" as spec 004's R36 says, with "Asks GitHub once a day whether a new version is out. About can turn it back on." under it.
+- R8. In a release build with no update channel, each MSI's first page shows the box "Check for updates automatically" as spec 004's R36 says, with "Asks GitHub once a day whether a new version is out. General, in Settings, turns it back on." under it.
   Release check: Install the release's MSI.
 
 ## Design
