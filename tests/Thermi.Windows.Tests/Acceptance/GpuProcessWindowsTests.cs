@@ -187,7 +187,10 @@ public sealed class GpuProcessWindowsTests
                 using (var next = await rig.NextChildAsync())
                 {
                     next.Tell("line");
-                    Assert.True(ChildRig.HasGpus(await rig.SnapshotAsync(_ => true, again, "once listened again")), "The first read did not wait.");
+                    // Looked at past the one line's age, as a loaded runner holds a test back: the first read is the one that waited.
+                    await Task.Delay(LatestSnapshot.MaxAge + TimeSpan.FromSeconds(1), TimeProvider.System, TestContext.Current.CancellationToken);
+                    var first = await rig.SnapshotAsync(_ => true, again, "once listened again");
+                    Assert.True(ChildRig.HasGpus(first), $"The first read did not wait. {rig.Said()}");
                 }
 
                 Assert.DoesNotContain(rig.Log, said => Died(said, child.Id));
