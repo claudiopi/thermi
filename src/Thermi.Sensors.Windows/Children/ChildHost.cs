@@ -149,10 +149,13 @@ internal sealed partial class ChildHost : IGpuCoolers, IDisposable
     }
 
     // A new child pins what the one ended or retired may still be in, as a driver's call, beside it: none starts while one is.
-    // A child retired and still exiting is all that holds the next back: the next starts once it is gone.
-    private bool OnlyRetiring => _retiring.Count > 0 && _ending.Count == 0 && _givingBack is null && _rests.Left == TimeSpan.Zero;
+    private bool MayStart => _retiring.Count == 0 && NoneElseHolds;
 
-    private bool MayStart => _ending.Count == 0 && _retiring.Count == 0 && _givingBack is null && _rests.Left == TimeSpan.Zero;
+    // A retired child exits at its next line, soon, so a read may wait for the child that starts once it is gone; a rest,
+    // or one ended, holds the next back for longer than a read waits.
+    private bool OnlyRetiring => _retiring.Count > 0 && NoneElseHolds;
+
+    private bool NoneElseHolds => _ending.Count == 0 && _givingBack is null && _rests.Left == TimeSpan.Zero;
 
     private void Ticked()
     {
