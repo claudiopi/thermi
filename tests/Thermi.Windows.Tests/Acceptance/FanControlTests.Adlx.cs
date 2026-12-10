@@ -11,9 +11,10 @@ namespace Thermi.Windows.Tests.Acceptance;
 /// <summary>AMD's cards whose fan ADLX tunes, which the service holds through the GPUs' child over a fake of ADLX.</summary>
 public sealed partial class FanControlTests
 {
-    // A card ADLX tunes, its fan at 60 %, never touched through Overdrive 5: first, under AMD Software's automatic tuning, it
-    // is offered but held only once the person said yes, which an agent's full speed is not, and only once its found curve
-    // reads, then reset to factory once before its first curve; later, each duty goes out as a curve never under the safety
+    // A card ADLX tunes, its fan at 60 %, never touched through Overdrive 5, which waits for its calibration while fan
+    // control is off, before ADLX answered: first, under AMD Software's automatic tuning, it is offered but held only once
+    // the person said yes, which an agent's full speed is not, and only once its found curve reads, then reset to factory
+    // once before its first curve; later, each duty goes out as a curve never under the safety
     // ramp, Zero RPM off, written only as it changes, and a give-back that does not read back keeps the card held until one
     // does; died, the give-back child writes back the curve thermi found, and after the host's death and a restart of the
     // PC the mark still stands, and the card's defaults go back where the found curve is no longer valid; taken, AMD
@@ -31,7 +32,9 @@ public sealed partial class FanControlTests
         using var gpus = new GpusChild(pc.Time, "GpuAmd", card);
         (pc.Coolers, pc.Reading, pc.Unread) = (gpus.Host, read => { gpus.Read(read); card.Reading(read); }, gpus.Unread);
         pc.Run();
+        Assert.Null(Viewed(pc).Floor);
         Assert.Equal(0, FanVerbs.Run(FanVerbs.On, pc.Elevated));
+        Steps(pc, gpus, 2);
         Cooler(pc, 60);
         if (row == "first")
         {

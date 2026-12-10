@@ -23,22 +23,24 @@ public sealed class AdlxBindingTests
         new(@"PCI\VEN_1002&DEV_1638&SUBSYS_00000000&REV_00", Apu, "GPU Fan"),
     ];
 
-    // The binding over a fake of ADLX's tables, as its C headers lay them out, which starts nothing until woken: a driver
-    // older than ADLX 1.4 leaves every control to the library; a newer one keeps them from it until ADLX starts, which may
-    // fail first, then offers the GPU the library names alone, never one two alike GPUs claim; its ranges, defaults, curve,
-    // automatic tuning and checks read, its writes land, and ADLX's results map to the seam's. An orphan's result, from a write or while ADLX starts,
-    // keeps the card listed, answering it, calling nothing more, until ADLX starts again. Every slot it calls is the one the
-    // headers name, and each object it took is released, once.
+    // The binding over a fake of ADLX's tables, as its C headers lay them out, which starts nothing until woken: no driver's
+    // ADLX, or one older than 1.4, leaves every control to the library before any line; a newer one keeps them from it until
+    // ADLX starts, which may fail first, then offers the GPU the library names alone, and leaves to the library one two alike
+    // GPUs claim; its ranges, defaults, curve, automatic tuning and checks read, its writes land, and ADLX's results map to
+    // the seam's. An orphan's result, from a write or while ADLX starts, keeps the card listed, answering it, calling nothing
+    // more, until ADLX starts again. Every slot it calls is the one the headers name, each object it took is released, once,
+    // and what the child says of it is cut to what the host reads.
     [Fact]
     public void TheBindingCallsTheSlotsAdlxsHeadersLayOut()
     {
         var time = new FakeTimeProvider();
         using var adlx = new FakeAdlx("1.3") { FailStarts = 1 };
         using (var old = new AdlxFans(() => adlx.Exports, () => Lhm, time, new AdlxNews()))
+        using (var absent = new AdlxFans(() => null, () => Lhm, time, new AdlxNews()))
         {
+            Assert.Equal((false, false), (old.MayTune(Card), absent.MayTune(Card)));
             old.Wake();
             Assert.Empty(old.Cards());
-            Assert.False(old.MayTune(Card));
         }
 
         adlx.Version = "1.4";
@@ -50,7 +52,7 @@ public sealed class AdlxBindingTests
         time.Advance(AdlxFans.Again);
         var card = Assert.Single(fans.Cards());
         Assert.Equal((Adlx14, Card, "GPU Fan", new CardRanges(20, 100)), (adlx.Asked, card.Control, card.Name, card.Ranges));
-        Assert.Equal((true, true, false, false), (fans.MayTune(Card), fans.MayTune(Twins), fans.MayTune(Apu), fans.MayTune("/gpu-nvidia/0/control/0")));
+        Assert.Equal((true, false, false, false), (fans.MayTune(Card), fans.MayTune(Twins), fans.MayTune(Apu), fans.MayTune("/gpu-nvidia/0/control/0")));
         Assert.True(card.Defaults.Same(FakeAdlx.Defaults));
         Assert.True(card.Read() is { Result: AdlxResult.Ok, Fans: { } found } && found.Same(FakeAdlx.Person));
         Assert.False(card.AutoTuning);
@@ -80,9 +82,14 @@ public sealed class AdlxBindingTests
         Assert.Equal(AdlxResult.Ok, card.Read().Result);
         fans.Dispose();
         Assert.Equal((4, 3, 0, 0), (adlx.Started, adlx.Terminated, adlx.Wrong, adlx.Held));
+        var longest = new string('c', AdlxSaid.LongestAbout);
+        news.Card(AdlxSaying.NotBack, longest + "c", AdlxSaid.Largest + 1);
+        news.Card(AdlxSaying.Taken, Card, -1);
         Assert.Equal(
             [(AdlxSaying.NotStarted, null, 3), (AdlxSaying.Started, null, 1), (AdlxSaying.Orphaned, null, 0), (AdlxSaying.NotStarted, "Orphan", 0),
-                (AdlxSaying.Started, null, 1)],
+                (AdlxSaying.Started, null, 1), (AdlxSaying.NotBack, longest, AdlxSaid.Largest), (AdlxSaying.Taken, Card, 0)],
             news.Take()!.Select(said => (said.Said, said.About, said.Number)));
+        Enumerable.Range(0, AdlxSaid.Most + 1).ToList().ForEach(_ => news.Card(AdlxSaying.Defaults, Card));
+        Assert.Equal(AdlxSaid.Most, news.Take()!.Count);
     }
 }

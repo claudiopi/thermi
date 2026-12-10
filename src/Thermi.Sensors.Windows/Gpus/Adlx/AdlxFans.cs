@@ -12,7 +12,8 @@ internal sealed record AmdControl(string DeviceId, string Control, string Name);
 /// than 1.4. ADLX starts on its own,
 /// not through the library's ADL, and where it cannot, as before anyone signs in at the PC, it is tried again every
 /// <see cref="Again"/>. A card is a GPU the library names, matched by its PnP id as the library matches its own, alone in
-/// claiming that control, whose manual fan tuning ADLX supports and reads. A card once matched stays listed, answering an
+/// claiming that control, whose manual fan tuning ADLX supports and reads; any other control is the library's from then on,
+/// as is one a line handed over held through Overdrive 5. A card once matched stays listed, answering an
 /// orphan's result while ADLX is down; an orphan's result, at a sign-out, lets every object go unreleased, as ADLX freed
 /// them, and nothing more is called until ADLX starts again. Every call to ADLX holds one lock, whichever thread makes it:
 /// ADLX asks no thread of its own.
@@ -66,11 +67,13 @@ internal sealed class AdlxFans(Func<AdlxExports?> load, Func<IReadOnlyList<AmdCo
         }
     }
 
+    // The library is loaded and its version asked at the first question, which starts nothing, so a PC whose ADLX is missing
+    // or too old leaves every control to the library before any line woke ADLX.
     public bool MayTune(string control)
     {
         lock (_lock)
         {
-            return _kept.ContainsKey(control) || (!_absent && !_free.Contains(control) && gpus().Any(gpu => gpu.Control == control));
+            return _kept.ContainsKey(control) || (!_free.Contains(control) && gpus().Any(gpu => gpu.Control == control) && Exports() is not null);
         }
     }
 
@@ -168,8 +171,9 @@ internal sealed class AdlxFans(Func<AdlxExports?> load, Func<IReadOnlyList<AmdCo
         return result == AdlxResult.Orphan ? [] : claims;
     }
 
-    // A control two GPUs claim goes to neither, as twin cards whose strings stop short of their instance would; a GPU that
-    // claims none, or one ADLX does not tune, is released, and the library's control of the latter is free for it.
+    // Every control the library names is decided here, for the life of the process: a card ADLX tunes, or free for the
+    // library, as a control no GPU claims, one two GPUs claim, as twin cards whose strings stop short of their instance
+    // would, one ADLX does not tune or failed to open, and one already freed, which a later start never takes from it.
     private AdlxResult Bind(List<(nint Gpu, AmdControl? Control)> claims, IReadOnlyList<AmdControl> named)
     {
         var counts = claims.Where(claim => claim.Control is not null).GroupBy(claim => claim.Control!.Control)
@@ -177,7 +181,8 @@ internal sealed class AdlxFans(Func<AdlxExports?> load, Func<IReadOnlyList<AmdCo
         _free.UnionWith(named.Select(gpu => gpu.Control).Where(control => !counts.ContainsKey(control) && !_kept.ContainsKey(control)));
         foreach (var (gpu, control) in claims)
         {
-            var (answer, card) = control is null || counts[control.Control] > 1 ? (AdlxResult.Failed, null) : Card(gpu, control);
+            var tunable = control is not null && counts[control.Control] == 1 && !_free.Contains(control.Control);
+            var (answer, card) = tunable ? Card(gpu, control!) : (AdlxResult.Failed, null);
             if (answer == AdlxResult.Orphan)
             {
                 return answer;
@@ -190,7 +195,7 @@ internal sealed class AdlxFans(Func<AdlxExports?> load, Func<IReadOnlyList<AmdCo
             }
 
             Drop(gpu);
-            if (answer == AdlxResult.Ok && !_kept.ContainsKey(control!.Control))
+            if (control is not null && !_kept.ContainsKey(control.Control))
             {
                 _free.Add(control.Control);
             }
@@ -209,32 +214,28 @@ internal sealed class AdlxFans(Func<AdlxExports?> load, Func<IReadOnlyList<AmdCo
         }
 
         _kept[card.Control] = new KeptCard(card);
-        _free.Remove(card.Control);
         _cards = [.. _kept.Values];
     }
 
     // The exports, loaded once; none, or a driver whose ADLX is older than 1.4, never offers a card.
     private AdlxExports? Exports()
     {
-        if (_exports is null && load() is { } loaded)
+        if (_exports is not null || _absent)
         {
-            var version = AdlxLibrary.QueryVersion(loaded);
-            if (version is null || version < Oldest)
-            {
-                news.State(AdlxSaying.TooOld, version?.ToString());
-                _absent = true;
-                return null;
-            }
+            return _exports;
+        }
 
+        var loaded = load();
+        var version = loaded is { } exports ? AdlxLibrary.QueryVersion(exports) : null;
+        if (version >= Oldest)
+        {
             _exports = loaded;
-        }
-        else if (_exports is null)
-        {
-            news.State(AdlxSaying.Absent);
-            _absent = true;
+            return loaded;
         }
 
-        return _exports;
+        news.State(loaded is null ? AdlxSaying.Absent : AdlxSaying.TooOld, version?.ToString());
+        _absent = true;
+        return null;
     }
 
     // A GPU whose manual fan tuning ADLX supports and reads: its card, or none with ADLX's answer, Ok where it tunes no fan.

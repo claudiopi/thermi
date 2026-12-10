@@ -65,8 +65,8 @@ public sealed partial class FanControlTests
                 ("cooler-adopt-blank", null), ("cooler-duty-101", null), ("cooler-found", (1, 1, 1)), ("cooler-found-17-points", (1, 1, 0)),
                 ("cooler-reset-blank", null), ("cooler-find-17", null), ("child", (1, 1)), ("child-offer-no-name", null),
                 ("child-offer-floor-101", null), ("child-holding-null", null), ("child-found", (1, 1)), ("child-found-hot", (0, 1)),
-                ("child-taken-null", null), ("child-adlx", 2), ("child-adlx-17", null), ("child-adlx-long", null), ("child-adlx-256", null),
-                ("child-adlx-unknown", null),
+                ("child-taken-null", null), ("child-adlx", 2), ("child-adlx-17", 16), ("child-adlx-long", 1), ("child-adlx-256", 1),
+                ("child-adlx-unknown", 1),
             ],
         };
         var chips = expected.Select(each => each.Item1).Where(name => !name.StartsWith("page", StringComparison.Ordinal)).ToList();
@@ -198,18 +198,20 @@ public sealed partial class FanControlTests
         return ChildLines.Read(Encoding.UTF8.GetBytes(text)) is { } child ? (child.Coolers!.Count, child.Holding!.Count) : null;
     }
 
-    // What the GPUs' child says of ADLX, which the host logs: how many of its sayings a line carries, or null for a line not read.
+    // What the GPUs' child says of ADLX, which the host logs: how many of its sayings a line keeps, each beside one it may
+    // log; or null for a line not read.
     private static int? AdlxLineOf(string name)
     {
         var adlx = name switch
         {
-            "child-adlx-17" => string.Join(',', Enumerable.Repeat("""{"said":"Orphaned"}""", AdlxSaid.Most + 1)),
+            "child-adlx-17" => string.Join(',', Enumerable.Repeat("""{"said":"Orphaned"}""", AdlxSaid.Most)),
             "child-adlx-long" => $$"""{"said":"TooOld","about":"{{new string('1', AdlxSaid.LongestAbout + 1)}}"}""",
             "child-adlx-256" => $$"""{"said":"Started","number":{{AdlxSaid.Largest + 1}}}""",
             "child-adlx-unknown" => """{"said":99}""",
-            _ => """{"said":"Started","number":1},{"said":"NotBack","about":"/gpu-amd/0/control/0","number":3}""",
+            _ => """{"said":"NotBack","about":"/gpu-amd/0/control/0","number":3}""",
         };
-        return ChildLines.Read(Encoding.UTF8.GetBytes($$"""{"sensors":[],"read":{},"slow":[],"adlx":[{{adlx}}]}""")) is { } child ? child.Adlx?.Count : null;
+        var text = $$"""{"sensors":[],"read":{},"slow":[],"adlx":[{"said":"Started","number":1},{{adlx}}]}""";
+        return ChildLines.Read(Encoding.UTF8.GetBytes(text)) is { } child ? child.Adlx?.Count : null;
     }
 
     // A card ADLX tunes, offered with its found curve of one point at a temperature.

@@ -38,8 +38,9 @@ internal interface IAdlxFans
     void Wake();
 
     /// <summary>
-    /// Whether ADLX tunes, or may yet tune, the card of this control, which LibreHardwareMonitor's control then never offers
-    /// nor writes: a card it matched, and any AMD GPU it has not answered for, until it is known missing or too old.
+    /// Whether ADLX tunes, or may yet tune, the card of this control, which LibreHardwareMonitor's control then never writes:
+    /// a card it matched, and any AMD GPU it has not answered for, unless its library is missing or too old, which the first
+    /// question settles, starting nothing.
     /// </summary>
     bool MayTune(string control);
 

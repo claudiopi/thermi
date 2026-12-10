@@ -7,11 +7,12 @@ namespace Thermi.Sensors.Windows.Fans;
 /// <summary>
 /// The GPUs' coolers (docs/adr/0044-fans-are-set-by-the-sensor-service-within-limits-it-keeps.md): the rules run them as a
 /// board's fans, NVIDIA's with no calibration, AMD's once one saw their fan follow, with the driver's minimum as their
-/// floor, and each is marked in <c>fans.json</c> before its first duty; but the GPUs' child sets them, which is sent every
-/// held cooler's duty each second, and a line each second after one went back until the child no longer holds it. Its way
-/// back, which the child takes for a cooler a line leaves out, and for every one once the host is silent for 5 s, is its
-/// card's own mode, or for a card ADLX tunes the curve and Zero RPM state its mark found
-/// (docs/adr/0047-amd-gpus-fans-are-set-through-adlx.md); its mark is cleared once the child's line no longer holds it.
+/// floor, and each is marked in <c>fans.json</c> before its first duty; but the GPUs' child sets them, which is sent a line
+/// each second while fan control is on, which wakes ADLX, or a cooler is held, with every held cooler's duty, and after one
+/// went back until the child no longer holds it. Its way back, which the child takes for a cooler a line leaves out, and
+/// for every one once the host is silent for 5 s, is its card's own mode, or for a card ADLX tunes the curve and Zero RPM
+/// state its mark found (docs/adr/0047-amd-gpus-fans-are-set-through-adlx.md); its mark is cleared once the child's line no
+/// longer holds it.
 /// </summary>
 internal sealed partial class FanControl
 {
@@ -116,7 +117,8 @@ internal sealed partial class FanControl
         Counted();
     }
 
-    // Each second while a cooler is held, whatever else the step does: the child's dead-man switch counts on the lines.
+    // Each second while fan control is on or a cooler is held, whatever else the step does: the first line wakes ADLX in the
+    // child, so what it tunes is known before a curve, and the child's dead-man switch counts on the lines.
     private void SendCoolers()
     {
         if (parts.Coolers is not { } coolers)

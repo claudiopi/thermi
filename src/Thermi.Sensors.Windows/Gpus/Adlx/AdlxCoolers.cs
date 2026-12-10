@@ -26,6 +26,7 @@ internal sealed class AdlxCoolers(IAdlxFans adlx)
     // Cards whose way back did not read back, warned of once, until one does.
     private readonly HashSet<string> _notBack = new(StringComparer.Ordinal);
     private HashSet<string> _find = new(StringComparer.Ordinal);
+    private bool _woken;
 
     public bool Any => _held.Count > 0 || _returning.Count > 0;
 
@@ -33,11 +34,35 @@ internal sealed class AdlxCoolers(IAdlxFans adlx)
 
     public IReadOnlyList<string> Taken => [.. _taken];
 
-    /// <summary>Whether ADLX tunes the card of this control, which LibreHardwareMonitor's control then never touches.</summary>
+    /// <summary>Whether ADLX tunes, or may yet tune, the card of this control, which LibreHardwareMonitor's control then never writes.</summary>
     public bool Tunes(string control) => adlx.MayTune(control);
 
+    /// <summary>
+    /// Whether LibreHardwareMonitor's control of this card is offered: ADLX does not tune it, or no line woke ADLX yet and it
+    /// lists no card for it. While fan control is off, so before any line, an AMD card then waits for its calibration as
+    /// before, and turning control on calibrates in the same prompt; the first line settles which it is before any write.
+    /// </summary>
+    public bool Offered(string control) => !adlx.MayTune(control) || (!_woken && adlx.Cards().All(card => card.Control != control));
+
     /// <summary>A line of the host's came: ADLX starts, so what it tunes is known before any cooler is set or given back.</summary>
-    public void Wake() => adlx.Wake();
+    public void Wake()
+    {
+        _woken = true;
+        adlx.Wake();
+    }
+
+    /// <summary>
+    /// Each control the line hands over without the found state an ADLX mark carries, which Overdrive 5 held: it stays the
+    /// library's for the process, so it goes back or is adopted through it, though ADLX has not answered, unless ADLX already
+    /// tunes its card here.
+    /// </summary>
+    public void Overdrive(CoolerLine line)
+    {
+        foreach (var control in line.Adopt.Where(control => line.Found?.ContainsKey(control) != true))
+        {
+            adlx.Free(control);
+        }
+    }
 
     /// <summary>
     /// Each card as the host is told of it, with what it finds only where the host asked and the card is not held, so a mark
@@ -109,10 +134,10 @@ internal sealed class AdlxCoolers(IAdlxFans adlx)
     }
 
     /// <summary>
-    /// A give-back child's: each card the host names back, or every card where no file told which were held. Whether each
-    /// read back what was written.
+    /// A give-back child's: each card the host names back, or every card where no file told which were held, among the
+    /// library's <paramref name="controls"/>. Whether each read back what was written.
     /// </summary>
-    public bool GiveNamedBack(CoolerLine line)
+    public bool GiveNamedBack(CoolerLine line, IEnumerable<string> controls)
     {
         Remember(line);
         Keep();
@@ -123,8 +148,10 @@ internal sealed class AdlxCoolers(IAdlxFans adlx)
             back &= Back(card);
         }
 
-        // A card whose found state the host sent, which ADLX may yet tune but has not answered for, stays marked until it can.
-        var waiting = _found.Keys.Where(control => cards.All(card => card.Control != control) && adlx.MayTune(control)).ToList();
+        // A card whose found state the host sent, or any where no file told which were held, which ADLX may yet tune but has
+        // not answered for, stays marked until it can.
+        var asked = line.All ? _found.Keys.Union(controls, StringComparer.Ordinal) : _found.Keys;
+        var waiting = asked.Where(control => cards.All(card => card.Control != control) && adlx.MayTune(control)).ToList();
         foreach (var control in waiting.Where(_notBack.Add))
         {
             adlx.News.Card(AdlxSaying.NotBack, control, (int)AdlxResult.Orphan);
