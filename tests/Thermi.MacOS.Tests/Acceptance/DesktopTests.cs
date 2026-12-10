@@ -78,12 +78,18 @@ public sealed partial class DesktopTests
         // no prompt, and the row's look alone tells them apart.
         await Launchd.StopServiceAsync(mac.Session, cancel);
         await AppearanceAsync(mac, Look.Light, cancel);
+
+        // Another app's window behind thermi's, its look following the Mac's, as one may be: thermi's rounded corners show
+        // what is behind them, which no look of thermi's page decides.
+        var main = (await mac.MonitorsAsync(cancel))[0].Visible;
+        var behind = await Screen.ShowWindowAsync(mac.Session, (main.X, main.Y, main.Width, main.Height), fullScreen: false, cancel);
         var startIt = Texts.English.Of(WindowText.StartIt);
         var (plain, _) = await OpenWindowAsync(mac, startIt, cancel);
         await AppearanceAsync(mac, row, cancel);
         var (page, window) = await OpenWindowAsync(mac, startIt, cancel);
         await WindowPage.PressAsync(mac.Session, window, startIt, cancel);
         var status = JsonNode.Parse((await mac.Session.RunAsync("thermi-cli", ["status", "--schema", "1"], cancel: cancel)).Out)!;
+        behind.Kill();
 
         // Dark for the Mac's dark, unless Settings chose a theme; the accent and the contrast change what the page draws. Each
         // opening dithers the page's backdrop gradient anew, and the title bar's buttons, a level apart: the same look.
