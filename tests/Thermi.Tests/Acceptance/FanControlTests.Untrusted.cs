@@ -32,7 +32,7 @@ public sealed partial class FanControlTests
             "cpu-temperature-missing" => CpuTemperatureMissing(board, fans),
             "stalled-after-resume" => StalledAfterResume(board, fans),
             "slow-after-hold" => SlowAfterHold(board, fans),
-            "read-back-off" => ReadBackOff(board),
+            "read-back-off" => ReadBackOff(board, fans),
             "held-late" => HeldLate(board, fans),
             "fan-program" => FanProgram(fans),
             "still-after-give-back" => StillAfterGiveBack(board, fans),
@@ -154,11 +154,16 @@ public sealed partial class FanControlTests
         };
     }
 
-    // The duty reads back 3 points off, the most a chip rounds it, then 10 points off from 8 s.
-    private static Untrusted ReadBackOff(Board board) => new([(7, 0, 50, FanState.Held), (8, 0, null, FanState.Taken), (20, 0, null, FanState.Taken)])
+    // The duty reads back 3 points off, the most a chip rounds it, then 10 points off from 8 s, on a chip read only every
+    // 10 s, its values sent again between, so the duty settles over 16 s before it is judged.
+    private static Untrusted ReadBackOff(Board board, List<FanSetup> fans)
     {
-        Timeline = new Timeline { Change = second => board.ReadBackOffset = second < 8 ? 3 : 10 },
-    };
+        fans[0] = fans[0] with { Settles = TimeSpan.FromSeconds(16) };
+        return new([(7, 0, 50, FanState.Held), (16, 0, 50, FanState.Held), (17, 0, null, FanState.Taken), (20, 0, null, FanState.Taken)])
+        {
+            Timeline = new Timeline { Change = second => board.ReadBackOffset = second < 8 ? 3 : 10 },
+        };
+    }
 
     // The service holds the fan only from 7 s, as its way back took that long to mark, and at 15 s its chip's driver reloads,
     // reading the duty it was found with until the service writes it again; each write lands after the next snapshot was

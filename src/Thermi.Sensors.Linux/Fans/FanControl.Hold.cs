@@ -49,9 +49,16 @@ internal sealed partial class FanControl
                 {
                     CanGiveBack = !_full.Contains(header.Control),
                     Written = (_held.ContainsKey(header.Control) || _full.Contains(header.Control)) && !_unwritten.Contains(header.Control),
+                    Settles = Settles(header),
                 }),
         ];
     }
+
+    // A chip read less often than each second sends a held fan's values again between its reads: a duty settles over the
+    // rules' while, then until the chip was read again, and a second more, as a step judges the snapshot read before it.
+    private TimeSpan Settles(PwmHeader header) => parts.Wait(new ChipId(header.Device, header.Chip)) is { } wait && wait > TimeSpan.Zero
+        ? FanRules.Settled + wait + TimeSpan.FromSeconds(1)
+        : FanRules.Settled;
 
     // What each header to be held first runs as now is its way back, marked in fans.json, all in one write, before the first
     // write to any of them; a header whose mark cannot be read or saved is not held.

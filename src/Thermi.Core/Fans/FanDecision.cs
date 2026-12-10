@@ -79,6 +79,12 @@ public sealed record FanSetup(string Control, FanChoice Choice)
     /// </summary>
     public bool Written { get; init; } = true;
 
+    /// <summary>
+    /// How long a duty the service wrote takes before its read-back and speed are judged: <see cref="FanRules.Settled"/>,
+    /// or longer where its chip's values are sent again between reads that come less often.
+    /// </summary>
+    public TimeSpan Settles { get; init; } = FanRules.Settled;
+
     internal string? Fan => Calibration is { } calibration ? calibration.Fan : SensorMap.OwnFan(Control);
 
     internal bool Cooler => Minimum is not null;

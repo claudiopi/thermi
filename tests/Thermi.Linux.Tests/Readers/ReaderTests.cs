@@ -76,9 +76,8 @@ public sealed class ReaderTests
 
     // A Super I/O chip whose driver takes 96 ms of CPU to read it, as an ASUS board's NCT6798D, is read again only once
     // that is 1 % of a core, ten seconds on, its pwm files, which skip the driver's cache, with it, and its last values are
-    // in each second's snapshot between, while the board's EC, cheap, is read each second; once the service holds one of
-    // its fans, it is read again within the while the rules let a duty settle before they judge it, and each second while
-    // a calibration checks one, which steps a duty each second.
+    // in each second's snapshot between, while the board's EC, cheap, is read each second; a calibration of one of its fans,
+    // which steps a duty each second, has it read each second, then its pace again, which the fans' thread asks for.
     [Fact]
     public void AChipCostlyToReadIsReadLessOften()
     {
@@ -99,23 +98,24 @@ public sealed class ReaderTests
                 tree.Flush(second);
             }
 
-            var watch = ChipWatch.None;
-            var nct = ("platform/nct6775.656", "nct6798");
+            var nct = new ChipId("platform/nct6775.656", "nct6798");
+            ChipId? calibrating = null;
             var sensors = new LinuxSensors(new Costing(new RecordedKernel(root), "/sys/class/hwmon/hwmon0/", TimeSpan.FromMilliseconds(48)))
             {
-                Watch = () => watch,
+                Calibrating = () => calibrating,
             };
             var read = seconds.Select(second =>
             {
-                watch = second switch { < 12 => ChipWatch.None, < 22 => new ChipWatch([nct], null), _ => new ChipWatch([], nct) };
+                calibrating = second is >= 12 and < 18 ? nct : null;
                 return sensors.Read().Sensors.Where(sensor => sensor.Type is "Fan" or "Control")
                     .ToDictionary(sensor => $"{sensor.Hardware} {sensor.Type}", sensor => sensor.Value, StringComparer.Ordinal);
             }).ToList();
 
-            var last = seconds.Select(second => second switch { < 10 => 0, < 22 => second - ((second - 10) % 3), _ => second }).ToList();
+            var last = seconds.Select(second => second switch { < 10 => 0, < 12 => 10, < 18 => second, < 27 => 17, _ => 27 }).ToList();
             Assert.Equal(last.Select(at => (double?)(1000 + at)), read.Select(values => values["Nuvoton NCT6798 Fan"]));
             Assert.Equal(last.Select(at => (double?)((51 + at) * (100d / 255))), read.Select(values => values["Nuvoton NCT6798 Control"]));
             Assert.Equal(seconds.Select(second => (double?)(1000 + second)), read.Select(values => values["ASUS EC Fan"]));
+            Assert.Equal((96, 0d), ((int)Math.Round(sensors.Wait(nct).TotalSeconds * 10), sensors.Wait(new ChipId("platform/asus-ec-sensors", "asusec")).TotalSeconds));
         }
         finally
         {

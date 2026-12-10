@@ -31,8 +31,8 @@ internal sealed class LinuxSensors(IKernel kernel, bool scrubbed = false)
     private string? _chips;
     private int _reads;
 
-    /// <summary>The chips whose fans the service holds or calibrates now, which their pace reads sooner.</summary>
-    public Func<ChipWatch> Watch { get; set; } = () => ChipWatch.None;
+    /// <summary>The chip whose fan a calibration checks now, which is read each second.</summary>
+    public Func<ChipId?> Calibrating { get; set; } = () => null;
 
     public Snapshot Read()
     {
@@ -87,10 +87,13 @@ internal sealed class LinuxSensors(IKernel kernel, bool scrubbed = false)
 
     private List<RawSensor> Board(Found found, double? at)
     {
-        var watch = Watch();
-        return [.. found.Board.SelectMany(chip => found.Pace.Read(kernel, chip, at, watch, () =>
+        var calibrating = Calibrating();
+        return [.. found.Board.SelectMany(chip => found.Pace.Read(kernel, chip, at, calibrating, () =>
             [.. Hwmon.Read(kernel, chip, $"/{chip.Name}/{chip.Device}", ChipKinds.HardwareTypeOf(chip.Kind), ChipKinds.NameOf(chip.Name))]))];
     }
+
+    /// <summary>The longest the chip goes unread as its cost paces it, as the fans' thread asks; zero for one read each second.</summary>
+    public TimeSpan Wait(ChipId chip) => Volatile.Read(ref _found)?.Pace.Wait(chip) ?? TimeSpan.Zero;
 
     private static uint? Address(string? address) =>
         IPAddress.TryParse(address, out var parsed) && parsed.GetAddressBytes() is { Length: 4 } bytes ? SystemSensors.AddressOf(bytes) : null;

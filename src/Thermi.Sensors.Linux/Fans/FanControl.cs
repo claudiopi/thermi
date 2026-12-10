@@ -17,6 +17,9 @@ internal sealed record FanParts(IKernel Kernel, FansStore? Store, TimeProvider T
     public Func<IReadOnlyCollection<string>> Running { get; init; } = FanPrograms.Running;
 
     public Func<FanSwitchValues> Switch { get; init; } = () => FanSwitchFile.Read(FanSwitchFile.Path);
+
+    /// <summary>The longest a chip goes unread as its cost paces it, which a held fan's duty settles over too.</summary>
+    public Func<ChipId, TimeSpan> Wait { get; init; } = _ => TimeSpan.Zero;
 }
 
 /// <summary>
@@ -72,7 +75,7 @@ internal sealed partial class FanControl(FanParts parts) : IDisposable
     private int _holding;
     private Snapshot? _latest;
     private Snapshot? _shown;
-    private ChipWatch _watch = ChipWatch.None;
+    private ChipId? _checking;
     private string? _program;
 
     /// <summary>
@@ -81,8 +84,8 @@ internal sealed partial class FanControl(FanParts parts) : IDisposable
     /// </summary>
     public bool Holding => Volatile.Read(ref _on) || Volatile.Read(ref _holding) > 0 || Volatile.Read(ref _ruled);
 
-    /// <summary>The chips whose fans this run holds, and the one a calibration checks, as the last step left them.</summary>
-    public ChipWatch Watched() => Volatile.Read(ref _watch);
+    /// <summary>The chip whose fan a calibration checks, as the last step left it.</summary>
+    public ChipId? Checking() => Volatile.Read(ref _checking);
 
     /// <summary>
     /// Before anything else is read: the switch and <c>fans.json</c>, the way back of every fan a run that ended held, and
@@ -161,13 +164,12 @@ internal sealed partial class FanControl(FanParts parts) : IDisposable
                 Run(snapshot, running);
             }
 
-            Volatile.Write(ref _watch, Watching());
+            Volatile.Write(ref _checking, Checked());
         }
     }
 
-    private ChipWatch Watching() => new(
-        [.. _headers.Where(header => _held.ContainsKey(header.Control) || _full.Contains(header.Control)).Select(header => (header.Device, header.Chip))],
-        _headers.FirstOrDefault(header => header.Control == _calibrations.Current?.Control) is { } checking ? (checking.Device, checking.Chip) : null);
+    private ChipId? Checked() =>
+        _headers.FirstOrDefault(header => header.Control == _calibrations.Current?.Control) is { } checking ? new ChipId(checking.Device, checking.Chip) : null;
 
     /// <summary>
     /// The service stops: every held fan goes back, and nothing is set again; false where one did not land, which the unit's

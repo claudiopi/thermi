@@ -127,7 +127,7 @@ internal static class Program
         var sensors = new LinuxSensors(kernel);
         using var frames = new LayerFrames(LayerFrames.NameFor(serve.Console), time);
         var read = new SharedRead(_ => Task.FromResult(frames.With(sensors.Read())), time);
-        using var fans = serve.Console ? null : Fans(new FanParts(kernel, FansStore.OfUnit(), time, Say) { Read = read.ReadAsync }, sensors);
+        using var fans = serve.Console ? null : Fans(new FanParts(kernel, FansStore.OfUnit(), time, Say) { Read = read.ReadAsync, Wait = sensors.Wait }, sensors);
         using var broadcast = new SnapshotBroadcast(read.ReadAsync, time);
         var server = new SocketServer(listener, broadcast, time);
         using var serving = CancellationTokenSource.CreateLinkedTokenSource(stop);
@@ -154,7 +154,7 @@ internal static class Program
     {
         var fans = new FanControl(parts);
         fans.Start();
-        sensors.Watch = fans.Watched;
+        sensors.Calibrating = fans.Checking;
         AppDomain.CurrentDomain.UnhandledException += (_, failed) => fans.Failed(failed.ExceptionObject);
         return fans;
     }

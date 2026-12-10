@@ -166,7 +166,7 @@ public sealed partial class FanRules(TimeProvider time)
     {
         if (track.CheckingSince is { } checking)
         {
-            if (Since(checking, now) < Settled || !fresh)
+            if (Since(checking, now) < fan.Settles || !fresh)
             {
                 return FanState.Checking;
             }
@@ -176,7 +176,7 @@ public sealed partial class FanRules(TimeProvider time)
             return track.Stalled ? FanState.Stalled : null;
         }
 
-        if (!fresh || !fan.Written || track.Duty is not { } set || Since(track.SetAt, now) < Settled ||
+        if (!fresh || !fan.Written || track.Duty is not { } set || Since(track.SetAt, now) < fan.Settles ||
             (_resumedAt is { } resumed && Since(resumed, now) < AfterResume))
         {
             return null;
