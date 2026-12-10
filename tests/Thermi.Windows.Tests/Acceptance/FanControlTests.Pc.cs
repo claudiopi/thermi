@@ -171,6 +171,8 @@ public sealed partial class FanControlTests
         }
 
         /// <summary>From now, every write of <c>fans.json</c> fails, as a full disk's would; its reads still land.</summary>
+        public void Unreadable() => File.WriteAllText(Path.Combine(_folder.FullName, FansStore.Name), "{");
+
         public void Unwritable() => Directory.CreateDirectory(Path.Combine(_folder.FullName, FansStore.Name + ".new"));
 
         /// <summary>Seconds of the fans' thread, as its timer wakes it.</summary>
