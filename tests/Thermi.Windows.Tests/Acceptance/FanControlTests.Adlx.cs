@@ -14,7 +14,8 @@ public sealed partial class FanControlTests
     // A card ADLX tunes, its fan at 60 %, never touched through Overdrive 5, which waits for its calibration while fan
     // control is off, before ADLX answered: first, under AMD Software's automatic tuning, it is offered but held only once
     // the person said yes, which an agent's full speed is not, and only once its found curve reads, then reset to factory
-    // once before its first curve; later, turned on with a calibration, which leaves the card alone, each duty goes out as a curve never under the safety
+    // once before its first curve, and after the host's death with fans.json unread and ADLX down, given back through ADLX
+    // once it is up; later, turned on with a calibration, which leaves the card alone, each duty goes out as a curve never under the safety
     // ramp, Zero RPM off, written only as it changes, and a give-back that does not read back keeps the card held until one
     // does; died, the give-back child writes back the curve thermi found, and after the host's death and a restart of the
     // PC the mark still stands, and the card's defaults go back where the found curve is no longer valid; taken, AMD
@@ -67,6 +68,10 @@ public sealed partial class FanControlTests
         {
             AdlxTaken(pc, gpus, card);
         }
+        else
+        {
+            AdlxUnread(pc, gpus, card);
+        }
 
         Assert.Equal((0, 0), (gpus.Card.Sets, gpus.Card.Defaults));
     }
@@ -114,6 +119,26 @@ public sealed partial class FanControlTests
         Steps(pc, gpus, 160);
         Assert.True(card.Written[writes].Same(card.Defaults));
         Assert.Equal(1, card.Resets);
+    }
+
+    // The host dies and fans.json reads no more, ADLX down: neither the give-back child nor the next one, before ADLX
+    // answers, can tell whose the card is, so it goes back through ADLX once it does, to its defaults, never Overdrive 5's.
+    private static void AdlxUnread(Pc pc, GpusChild gpus, AdlxCard card)
+    {
+        gpus.HostDies(pc, () =>
+        {
+            card.Down = true;
+            pc.Unreadable();
+        });
+        for (var second = 0; second < 160 && gpus.Last is not { Exit: null, GivesBack: false }; second++)
+        {
+            Steps(pc, gpus, 1);
+        }
+
+        Steps(pc, gpus, 3);
+        card.Down = false;
+        Steps(pc, gpus, 5);
+        Assert.True(card.Fans.Same(card.Defaults));
     }
 
     // AMD Software's edit, then its automatic tuning on again: each lets the card go as it stands, and the next curve asks.
@@ -203,10 +228,13 @@ public sealed partial class FanControlTests
         public int Resets { get; private set; }
 
         /// <summary>Whether ADLX tunes the card's fan; otherwise only Overdrive 5 sets it.</summary>
-        public bool Tunes { get; init; } = true;
+        public bool Tunes { get; set; } = true;
 
         /// <summary>ADLX is down, as before anyone signs in: it answers for no card, so the card's control may yet be ADLX's.</summary>
         public bool Down { get; set; }
+
+        /// <summary>The next process's ADLX: down, or up and tuning the card, as after a driver's update.</summary>
+        public void Next(bool down) => (Down, Tunes) = down ? (true, Tunes) : (false, true);
 
         /// <summary>The cards a process whose ADLX answered lists.</summary>
         public IReadOnlyList<IAdlxCard> Cards() => Down || !Tunes ? [] : [this];

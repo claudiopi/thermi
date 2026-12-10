@@ -47,7 +47,7 @@ public sealed partial class FanControlTests
             {
                 Successor = Successor,
                 NvidiaLoopStopped = true,
-                Coolers = said.Offers,
+                Coolers = said.Offers is { Count: > 0 } offers ? offers : null,
                 Holding = said.Holding is { Count: > 0 } held ? held : null,
                 Taken = said.Taken is { Count: > 0 } taken ? taken : null,
                 Kept = said.Kept,

@@ -26,7 +26,7 @@ public sealed partial class FanControlTests
     // keeps it as it is until it exits, and only then does its successor write; died, a give-back child hands it back at
     // once, the rest holding the next child back, and after the host's own death the restarted service does the same. An
     // AMD card's cooler, through Overdrive 5, is offered only once a calibration saw its fan follow, and a death hands it
-    // back through it, even on a PC whose ADLX tunes no card and has not answered the give-back child yet; held, a restart
+    // back through it, even where the give-back child's ADLX has not answered yet, or now tunes the card; held, a restart
     // that cannot read fans.json gives it back with every other; and one whose fan never follows goes back after its calibration.
     [Theory]
     [InlineData("silent")]
@@ -40,7 +40,9 @@ public sealed partial class FanControlTests
     {
         using var pc = Pc.Intel();
         using var gpus = new GpusChild(
-            pc.Time, row.StartsWith("amd", StringComparison.Ordinal) ? "GpuAmd" : "GpuNvidia", row == "amd adlx down" ? new AdlxCard { Tunes = false } : null);
+            pc.Time,
+            row.StartsWith("amd", StringComparison.Ordinal) ? "GpuAmd" : "GpuNvidia",
+            row is "amd" or "amd adlx down" ? new AdlxCard { Tunes = false } : null);
         (pc.Coolers, pc.Reading, pc.Unread) = (gpus.Host, gpus.Read, gpus.Unread);
         pc.Run();
         Assert.Equal(0, FanVerbs.Run(FanVerbs.On, pc.Elevated));
@@ -132,7 +134,7 @@ public sealed partial class FanControlTests
 
     // The recorded card's sensors, offered as an AMD card's: refused until a calibration pairs its fan, at 100 % as the PC
     // sleeps mid-calibration, then held, and handed back by the give-back child, which the host tells to, once its child died.
-    private static void Checked(Pc pc, GpusChild gpus)
+    private static void Checked(Pc pc, GpusChild gpus, string row)
     {
         Cooler(pc, 60);
         pc.Seconds(3);
@@ -150,11 +152,7 @@ public sealed partial class FanControlTests
         pc.Service.Resumed();
         Assert.NotNull(CalibrationOf(pc, gpus)?.Fan);
         Held(pc, gpus, 60);
-        if (gpus.Adlx is { } adlx)
-        {
-            adlx.Down = true;
-        }
-
+        gpus.Adlx?.Next(down: row == "amd adlx down");
         gpus.Last.Crash();
         pc.Seconds(2);
         gpus.Card.Until(() => !gpus.Card.Manual);
@@ -165,7 +163,7 @@ public sealed partial class FanControlTests
     {
         if (row is "amd" or "amd adlx down")
         {
-            Checked(pc, gpus);
+            Checked(pc, gpus, row);
             return;
         }
 
