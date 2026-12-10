@@ -19,6 +19,7 @@ public sealed partial class RepoRulesTests
         ["Thermi.Sensors.Windows/Install/ISystemSetup.cs"] = "what an install changes in Windows: the services, sc.exe, Installed apps",
         ["Thermi.Sensors.Windows/Children/ChildHost.cs"] = "the sensor host's side of its children: when each starts, is read, replaced or ended",
         ["Thermi.Sensors.Windows/Children/ChildHost.Said.cs"] = "what ChildHost logs of its children's lines, beside it",
+        ["Thermi.Sensors.Windows/Children/ChildHost.Coolers.cs"] = "ChildHost's handing of the GPUs' coolers between its children, beside it",
         ["Thermi.Sensors.Windows/Children/HostedChild.cs"] = "a child ChildHost started: its silence, its first line's wait and what the host said of it",
         ["Thermi.Sensors.Windows/Children/ChildCommand.cs"] = "what ChildHost starts for each child: thermi-sensors.exe beside it, its argument and periods",
         ["Thermi.Sensors.Windows/Service/ProcessText.cs"] = "the command line and environment block CreateProcess takes, as Windows' rules write them",
@@ -29,6 +30,7 @@ public sealed partial class RepoRulesTests
         ["Thermi.Sensors.Windows/Fans/FanControl.Crash.cs"] = "FanControl's way back after a crash, beside it",
         ["Thermi.Sensors.Windows/Fans/FanControl.Door.cs"] = "FanControl's answers to the fans' pipe, beside it",
         ["Thermi.Sensors.Windows/Fans/FanControl.Hold.cs"] = "FanControl's holds and give-backs, beside it",
+        ["Thermi.Sensors.Windows/Fans/FanControl.Coolers.cs"] = "FanControl's GPU coolers, which the GPUs' child sets, and how it reaches them",
         ["Thermi.Sensors.Windows/Fans/Host/FanHost.cs"] = "the fans in the Windows service: FanControl over the host's library, its threads and its pipe",
         ["Thermi.Sensors.Windows/Fans/FanLog.cs"] = "the events of the Windows service's fans, which log nothing else",
         ["Thermi.Sensors.Windows/Fans/Board/GigabyteSaved.cs"] = "a Gigabyte board's way back, by reflection on the LibreHardwareMonitor the service pins",
@@ -132,8 +134,7 @@ public sealed partial class RepoRulesTests
         ["Thermi.MacOS/MenuBar/ThermiBar.cs"] = "the menu bar's items and the hotkeys, each through a file of its project that calls macOS",
         ["Thermi.MacOS/Overlay/OverlayHost.Updates.cs"] = "what holds an update's hand-over back on a Mac, read on AppKit's thread each second",
         ["Thermi.MacOS/Updates/AboutUpdates.cs"] = "About's updates on a Mac, through the app in place and launchd's agent, by files that call macOS",
-        ["Thermi.MacOS/Updates/OverlayUpdates.cs"] =
-            "the overlay's hand-over on a Mac, through the app in place and launchd's agent, by files that call macOS",
+        ["Thermi.MacOS/Updates/OverlayUpdates.cs"] = "the overlay's hand-over on a Mac, through the app in place and launchd's agent, by files that call macOS",
         ["Thermi.MacOS/Overlay/Pointer/EscapeKey.cs"] = "Esc while a press holds an overlay, which Carbon's hot keys hold on a Mac",
         ["Thermi.MacOS/Overlay/Pointer/SnapMarks.cs"] = "a drag's snap marks, each in a panel of AppKit's",
         ["Thermi.MacOS/Program.cs"] = "thermi's command line on a Mac, each command through a file of its project that calls macOS",
@@ -189,8 +190,7 @@ public sealed partial class RepoRulesTests
             "Mach's counters, sysctl, launchd's launch_activate_socket, geteuid, lstat's owner of a file, realpath, "
             + "proc_pidpath and proc_pidpath_audittoken's programs of a link's ends, setsid, kill's end of thermi's other processes "
             + "and of a process the person ends, proc_listallpids and proc_pidinfo's processes with mach_timebase_info's unit of their "
-            + "CPU time, "
-            + "clock_gettime_nsec_np's clock that counts the time asleep, and for an update renamex_np's swap of two folders and "
+            + "CPU time, clock_gettime_nsec_np's clock that counts the time asleep, and for an update renamex_np's swap of two folders and "
             + "access, which .NET does not wrap",
     };
 

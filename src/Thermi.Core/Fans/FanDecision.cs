@@ -86,17 +86,24 @@ public sealed record FanSetup(string Control, FanChoice Choice)
     internal bool Unfollowed => Calibration is { Offered: false };
 
     /// <summary>
-    /// A board's fan as <c>fans.json</c> keeps it: on Auto until <paramref name="on"/> and a person chose for a fan calibrated
-    /// on this <paramref name="chip"/> and <paramref name="board"/>, and at 100 % while <paramref name="full"/>, as an agent
-    /// asked, unless left on Auto.
+    /// A fan as <c>fans.json</c> keeps it: on Auto until <paramref name="on"/> and a person chose for a fan calibrated on this
+    /// <paramref name="chip"/> and <paramref name="board"/>, or for a GPU's cooler, given its driver's
+    /// <paramref name="minimum"/>, which needs no calibration; and at 100 % while <paramref name="full"/>, as an agent asked,
+    /// unless left on Auto.
     /// </summary>
-    public static FanSetup Of(FanEntry entry, bool on, string? chip, string? board, bool full)
+    public static FanSetup Of(FanEntry entry, bool on, string? chip, string? board, bool full, double? minimum = null)
     {
         ArgumentNullException.ThrowIfNull(entry);
-        var calibrated = entry.Calibration is { Offered: true } calibration && calibration.Chip == chip && calibration.Board == board;
+        var calibrated = minimum is not null
+            || (entry.Calibration is { Offered: true } calibration && calibration.Chip == chip && calibration.Board == board);
         var choice = !on || !calibrated ? FanChoice.Auto
             : full && entry.Choice.Mode != FanMode.Auto ? Full
             : entry.Choice;
-        return new FanSetup(entry.Control, choice) { Calibration = entry.Calibration, Stalled = entry.Stalled };
+        return new FanSetup(entry.Control, choice)
+        {
+            Calibration = minimum is null ? entry.Calibration : null,
+            Minimum = minimum,
+            Stalled = entry.Stalled,
+        };
     }
 }

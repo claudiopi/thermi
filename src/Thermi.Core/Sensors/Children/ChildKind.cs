@@ -39,5 +39,8 @@ public static class ChildExits
     /// <summary>It ended itself, as an update of it ran past the read limit.</summary>
     public const int Stuck = 0x54480002;
 
-    public static bool IsSilence(int code) => code is Ended or Stuck;
+    /// <summary>The GPUs' child gave its coolers back to their cards and ended itself, as its host fell silent or closed its pipe.</summary>
+    public const int Unheard = 0x54480003;
+
+    public static bool IsSilence(int code) => code is Ended or Stuck or Unheard;
 }

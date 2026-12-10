@@ -2,6 +2,7 @@ using System.Globalization;
 using LibreHardwareMonitor.Hardware;
 using Thermi.Core.Sensors;
 using Thermi.Core.Sensors.Children;
+using Thermi.Sensors.Windows.Fans;
 using Thermi.Sensors.Windows.Reading;
 using Thermi.Sensors.Windows.Service;
 
@@ -33,6 +34,9 @@ internal sealed class HostSensorSource(ISensorSource own, ChildHost? cpu, ChildH
             children.ForEach(child => child.End());
         }
     }
+
+    /// <summary>The GPUs' coolers, through the GPUs' child; none without it.</summary>
+    public IGpuCoolers? Coolers => gpus;
 
     public IHardware? Board(bool again) => (own as IBoardSource)?.Board(again);
 
@@ -74,5 +78,12 @@ internal sealed class HostSensorSource(ISensorSource own, ChildHost? cpu, ChildH
 
     // The source returned owns each child's host, and disposes it with the host's own devices.
     private static ChildHost? Host(SensorHostEnvironment environment, ChildCommand? command, ChildLogs logs) =>
-        command is null ? null : new ChildHost(environment.Time, command, ChildProcess.Starter(command.Exe, command.Args, command.Kind), logs);
+        command is null
+            ? null
+            : new ChildHost(
+                environment.Time,
+                command,
+                ChildProcess.Starter(command.Exe, command.Args, command.Kind),
+                logs,
+                command.Kind == ChildKind.Gpus ? ChildProcess.Starter(command.Exe, [.. command.Args, "--give-back"], command.Kind) : null);
 }

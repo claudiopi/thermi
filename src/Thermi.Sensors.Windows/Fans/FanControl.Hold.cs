@@ -7,7 +7,7 @@ namespace Thermi.Sensors.Windows.Fans;
 /// <summary>How a step holds and gives back each fan: the rules' setups, the mark before a first write, and the bus around each write.</summary>
 internal sealed partial class FanControl
 {
-    // Held fans, and fans a crashed run held, read by the second thread and each step's start without the lock.
+    // Held fans and coolers, and fans a crashed run held, read by the second thread and each step's start without the lock.
     private int _heldCount;
     private int _crashedCount;
 
@@ -26,7 +26,15 @@ internal sealed partial class FanControl
             return;
         }
 
-        var decisions = Calibrating(snapshot, _rules.Step(snapshot, Setups(), running));
+        // The coolers are set by the GPUs' child, never under the board's bus.
+        var ruled = _rules.Step(snapshot, Setups(), running);
+        foreach (var cooler in ruled.Where(decision => IsCooler(decision.Control)))
+        {
+            ApplyCooler(cooler);
+        }
+
+        Counted();
+        var decisions = Calibrating(snapshot, [.. ruled.Where(decision => !IsCooler(decision.Control))]);
         if (!TakeBus("set"))
         {
             return;
@@ -66,19 +74,14 @@ internal sealed partial class FanControl
             });
         }
 
+        setups.AddRange(CoolerSetups(_on && !paused, full));
         return setups;
     }
 
     private void Apply(FanDecision decision)
     {
         var header = _board!.Headers.First(each => each.Control == decision.Control);
-        _states[decision.Control] = decision.State;
-        if (decision.State == FanState.Stalled && _file.Find(decision.Control) is not { Stalled: true })
-        {
-            _file = _file.Stalled(decision.Control);
-            Save();
-        }
-
+        Judged(decision);
         if (decision.Duty is not { } duty)
         {
             GiveBack(header, Why(decision.State));
@@ -91,23 +94,39 @@ internal sealed partial class FanControl
             return;
         }
 
-        // A mark that cannot be saved holds nothing: a crash would leave the fan with no way back.
-        if (!_held.ContainsKey(header.Control))
+        if (!_held.ContainsKey(header.Control) && !MarkHeld(decision))
         {
-            var unmarked = _file;
-            _file = _file.Held(header.Control, new FanMark(_boot));
-            if (!Save())
-            {
-                _file = unmarked;
-                return;
-            }
-
-            parts.Log.Held(header.Control, decision.State);
+            return;
         }
 
         Write(header, duty);
         _held[header.Control] = duty;
         KeepSaved(header);
+    }
+
+    private void Judged(FanDecision decision)
+    {
+        _states[decision.Control] = decision.State;
+        if (decision.State == FanState.Stalled && _file.Find(decision.Control) is not { Stalled: true })
+        {
+            _file = _file.Stalled(decision.Control);
+            Save();
+        }
+    }
+
+    // A mark that cannot be saved holds nothing: a crash would leave the fan with no way back.
+    private bool MarkHeld(FanDecision decision)
+    {
+        var unmarked = _file;
+        _file = _file.Held(decision.Control, new FanMark(_boot));
+        if (!Save())
+        {
+            _file = unmarked;
+            return false;
+        }
+
+        parts.Log.Held(decision.Control, decision.State);
+        return true;
     }
 
     // What the library saved at a Gigabyte header's first write goes into its mark, which keeps the first run's alone.
@@ -154,6 +173,7 @@ internal sealed partial class FanControl
     private bool GiveBackAll(string why)
     {
         _calibrations.Clear();
+        GiveCoolersBack(why);
         if (_board is null || _held.Count + _crashed.Count == 0)
         {
             return true;
@@ -254,7 +274,7 @@ internal sealed partial class FanControl
 
     private void Counted()
     {
-        Volatile.Write(ref _heldCount, _held.Count);
+        Volatile.Write(ref _heldCount, _held.Count + _coolers.Count);
         Volatile.Write(ref _crashedCount, _crashed.Count);
     }
 

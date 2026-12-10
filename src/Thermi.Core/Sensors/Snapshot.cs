@@ -153,4 +153,5 @@ public static class SnapshotJson
 [JsonSerializable(typeof(double?[]))]
 [JsonSerializable(typeof(Frames.Present))]
 [JsonSerializable(typeof(Children.ChildLine))]
+[JsonSerializable(typeof(Children.CoolerLine))]
 internal sealed partial class CoreJson : JsonSerializerContext;

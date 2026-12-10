@@ -31,12 +31,15 @@ internal sealed partial class FanControl
         {
             _fullUntil = parts.Time.GetTimestamp() + (long)(message.Full.TotalSeconds * parts.Time.TimestampFrequency);
         }
-        else if (_file.Took(message, [.. _offers.Where(offer => offer.Value.Offered).Select(offer => offer.Key)]) is { } took)
+        else if (_file.Took(message, OfferedControls()) is { } took)
         {
             _file = took;
             Save();
         }
     }
+
+    private string[] OfferedControls() =>
+        [.. _offers.Where(offer => offer.Value.Offered).Select(offer => offer.Key), .. OfferedCoolers().Select(cooler => cooler.Control)];
 
     private FanView View()
     {
@@ -44,7 +47,7 @@ internal sealed partial class FanControl
         return new FanView(_on)
         {
             All = _file.All,
-            Fans = [.. (_board?.Headers ?? []).Select(Viewed)],
+            Fans = [.. (_board?.Headers ?? []).Select(Viewed), .. OfferedCoolers().Select(ViewedCooler)],
             Program = program,
             Calibrating = _calibrations.Progress,
             Lost = _lost ? [.. _crashed.Where(control => _board!.Headers.All(header => header.Control != control))] : [],

@@ -19,10 +19,18 @@ internal interface IChild : IDisposable
 
     int? Exit { get; }
 
-    /// <summary>Closes the host's end of its pipe, which it exits on at its next line.</summary>
+    /// <summary>Closes the host's end of its pipes, which it exits on at its next line, or as its coolers' pipe breaks.</summary>
     void Close();
 
     void Kill();
+
+    /// <summary>Whether it exited, waiting up to <paramref name="within"/> for it.</summary>
+    bool Exited(TimeSpan within) => Exit is not null;
+
+    /// <summary>Writes a line on the child's own pipe, the coolers' duties; nothing for a child that reads none, or has left.</summary>
+    void Send(ReadOnlySpan<byte> line)
+    {
+    }
 }
 
 /// <summary>
@@ -36,7 +44,8 @@ internal delegate IChild ChildStart(Action<IChild, ChildLine> line, Action<IChil
 /// a job that ends it when the host ends, however the host ends; at the host's priority class, but the real-time one
 /// (docs/adr/0030-the-cpu-is-read-in-a-process-of-its-own.md); with the service's young generation
 /// (docs/adr/0011-sensor-service-memory-budget.md) in its environment, whatever the host's own; and inheriting the write end
-/// of its pipe, as its standard output, and no other handle of the host's. Lines longer than its kind's
+/// of its pipe, as its standard output, the GPUs' child the read end of the coolers' pipe as its standard input
+/// (docs/adr/0044-fans-are-set-by-the-sensor-service-within-limits-it-keeps.md), and no other handle of the host's. Lines longer than its kind's
 /// <see cref="ChildKind.MaxLength"/>, or that are no line, are dropped as if never written.
 /// </summary>
 internal sealed class ChildProcess : IChild
@@ -47,23 +56,32 @@ internal sealed class ChildProcess : IChild
     // Not inheritable until the child's start, so only a process another thread of the host starts in that same instant,
     // as an update's watchdog, could take its end too; its read would then end when that one does.
     private readonly AnonymousPipeServerStream _pipe = new(PipeDirection.In, HandleInheritability.None);
+
+    // The coolers' pipe, the GPUs' child's standard input. Its buffer holds minutes of lines, so a child that reads none for
+    // a while, as one stuck in a driver's call, holds no write of the fans' thread back before its silence ends it.
+    private readonly AnonymousPipeServerStream? _input;
     private readonly SafeFileHandle _process;
 
-    private ChildProcess(string exe, IReadOnlyList<string> args, int maxLength, Action<IChild, ChildLine> line, Action<IChild> dropped)
+    private ChildProcess(string exe, IReadOnlyList<string> args, ChildKind kind, Action<IChild, ChildLine> line, Action<IChild> dropped)
     {
+        _input = kind == ChildKind.Gpus ? new AnonymousPipeServerStream(PipeDirection.Out, HandleInheritability.None, 64 * 1024) : null;
         try
         {
-            (_process, Id) = Create(exe, ProcessText.CommandLine(exe, args), _pipe.ClientSafePipeHandle);
+            (_process, Id) = Create(exe, ProcessText.CommandLine(exe, args), _pipe.ClientSafePipeHandle, _input?.ClientSafePipeHandle);
         }
         catch (Exception)
         {
             // Once handed out, the child's end is closed only this way, not with the pipe.
             _pipe.DisposeLocalCopyOfClientHandle();
             _pipe.Dispose();
+            _input?.DisposeLocalCopyOfClientHandle();
+            _input?.Dispose();
             throw;
         }
 
         _pipe.DisposeLocalCopyOfClientHandle();
+        _input?.DisposeLocalCopyOfClientHandle();
+        var maxLength = kind.MaxLength;
 
         new Thread(() => Read(maxLength, line, dropped)) { IsBackground = true, Name = "thermi child's lines" }.Start();
     }
@@ -76,7 +94,7 @@ internal sealed class ChildProcess : IChild
             : null;
 
     public static ChildStart Starter(string exe, IReadOnlyList<string> args, ChildKind kind) =>
-        (line, dropped) => new ChildProcess(exe, args, kind.MaxLength, line, dropped);
+        (line, dropped) => new ChildProcess(exe, args, kind, line, dropped);
 
     /// <summary>
     /// The class a child runs in: its host's, and the high class for a host in the real-time one, where most of a child's
@@ -86,13 +104,33 @@ internal sealed class ChildProcess : IChild
         host == PROCESS_CREATION_FLAGS.REALTIME_PRIORITY_CLASS ? PROCESS_CREATION_FLAGS.HIGH_PRIORITY_CLASS : host;
 
     // The handle closes once a read under way returns, as the child's next line comes, which then finds the pipe broken.
-    public void Close() => _pipe.Dispose();
+    public void Close()
+    {
+        _pipe.Dispose();
+        _input?.Dispose();
+    }
 
     public void Kill() => SensorPInvoke.TerminateProcess(_process, ChildExits.Ended);
+
+    // A kernel wait on the process, as a stop that lets a child hand its coolers back waits for nothing else.
+    public bool Exited(TimeSpan within) => SensorPInvoke.WaitForSingleObject(_process, (uint)within.TotalMilliseconds) == WAIT_EVENT.WAIT_OBJECT_0;
+
+    public void Send(ReadOnlySpan<byte> line)
+    {
+        try
+        {
+            _input?.Write(line);
+        }
+        catch (Exception ex) when (ex is IOException or ObjectDisposedException)
+        {
+            // The child has left, or is leaving: its silence or its exit tells the host.
+        }
+    }
 
     public void Dispose()
     {
         _pipe.Dispose();
+        _input?.Dispose();
         _process.Dispose();
     }
 
@@ -113,16 +151,17 @@ internal sealed class ChildProcess : IChild
         return job;
     }
 
-    private static unsafe (SafeFileHandle Process, int Id) Create(string exe, string commandLine, SafePipeHandle output)
+    private static unsafe (SafeFileHandle Process, int Id) Create(string exe, string commandLine, SafePipeHandle output, SafePipeHandle? input)
     {
         var job = Job.Value;
         nuint size = 0;
         _ = SensorPInvoke.InitializeProcThreadAttributeList(default, 2, 0, &size);
         var list = (LPPROC_THREAD_ATTRIBUTE_LIST)(void*)Marshal.AllocHGlobal((nint)size);
-#pragma warning disable S3869 // The attribute list and STARTUPINFOEXW take raw handles; the pipe and the job hold theirs past the process's start.
-        var handles = stackalloc HANDLE[] { (HANDLE)output.DangerousGetHandle() };
+#pragma warning disable S3869 // The attribute list and STARTUPINFOEXW take raw handles; the pipes and the job hold theirs past the process's start.
+        var handles = stackalloc HANDLE[] { (HANDLE)output.DangerousGetHandle(), input is null ? default : (HANDLE)input.DangerousGetHandle() };
         var jobs = stackalloc HANDLE[] { (HANDLE)job.DangerousGetHandle() };
 #pragma warning restore S3869
+        var inherited = input is null ? 1 : 2;
         try
         {
             if (!SensorPInvoke.InitializeProcThreadAttributeList(list, 2, 0, &size))
@@ -132,9 +171,9 @@ internal sealed class ChildProcess : IChild
 
             try
             {
-                Set(list, SensorPInvoke.PROC_THREAD_ATTRIBUTE_HANDLE_LIST, handles);
-                Set(list, SensorPInvoke.PROC_THREAD_ATTRIBUTE_JOB_LIST, jobs);
-                return Start(exe, commandLine, list, handles[0]);
+                Set(list, SensorPInvoke.PROC_THREAD_ATTRIBUTE_HANDLE_LIST, handles, inherited);
+                Set(list, SensorPInvoke.PROC_THREAD_ATTRIBUTE_JOB_LIST, jobs, 1);
+                return Start(exe, commandLine, list, handles[0], handles[1]);
             }
             finally
             {
@@ -147,20 +186,27 @@ internal sealed class ChildProcess : IChild
         }
     }
 
-    private static unsafe void Set(LPPROC_THREAD_ATTRIBUTE_LIST list, uint attribute, HANDLE* handle)
+    private static unsafe void Set(LPPROC_THREAD_ATTRIBUTE_LIST list, uint attribute, HANDLE* handles, int count)
     {
-        if (!SensorPInvoke.UpdateProcThreadAttribute(list, 0, attribute, handle, (nuint)sizeof(HANDLE), null, (nuint*)null))
+        if (!SensorPInvoke.UpdateProcThreadAttribute(list, 0, attribute, handles, (nuint)(sizeof(HANDLE) * count), null, (nuint*)null))
         {
             throw new Win32Exception();
         }
     }
 
-    private static unsafe (SafeFileHandle Process, int Id) Start(string exe, string commandLine, LPPROC_THREAD_ATTRIBUTE_LIST list, HANDLE output)
+    // An input of default is none: the child's standard input is then no handle, as before it read one.
+    private static unsafe (SafeFileHandle Process, int Id) Start(string exe, string commandLine, LPPROC_THREAD_ATTRIBUTE_LIST list, HANDLE output, HANDLE input)
     {
         var startup = new STARTUPINFOEXW { lpAttributeList = list };
         startup.StartupInfo.cb = (uint)sizeof(STARTUPINFOEXW);
         startup.StartupInfo.dwFlags = STARTUPINFOW_FLAGS.STARTF_USESTDHANDLES;
         startup.StartupInfo.hStdOutput = output;
+        startup.StartupInfo.hStdInput = input;
+        if (input != default && !SensorPInvoke.SetHandleInformation(input, (uint)HANDLE_FLAGS.HANDLE_FLAG_INHERIT, HANDLE_FLAGS.HANDLE_FLAG_INHERIT))
+        {
+            throw new Win32Exception();
+        }
+
         var priority = ClassOf((PROCESS_CREATION_FLAGS)SensorPInvoke.GetPriorityClass(SensorPInvoke.GetCurrentProcess()));
         var flags = PROCESS_CREATION_FLAGS.EXTENDED_STARTUPINFO_PRESENT | PROCESS_CREATION_FLAGS.CREATE_UNICODE_ENVIRONMENT
             | PROCESS_CREATION_FLAGS.CREATE_NO_WINDOW | priority;

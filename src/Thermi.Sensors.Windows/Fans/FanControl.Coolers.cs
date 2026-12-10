@@ -1,0 +1,135 @@
+using Thermi.Core.Bridge;
+using Thermi.Core.Fans;
+using Thermi.Core.Sensors.Children;
+
+namespace Thermi.Sensors.Windows.Fans;
+
+/// <summary>
+/// The GPUs' coolers (docs/adr/0044-fans-are-set-by-the-sensor-service-within-limits-it-keeps.md): the rules run them as a
+/// board's fans, with no calibration and the driver's minimum as their floor, and each is marked in <c>fans.json</c> before
+/// its first duty; but the GPUs' child sets them, which is sent every held cooler's duty each second, and once more after
+/// one went back. Its way back is its card's own mode, which the child sets for a cooler a line leaves out, and for every
+/// one once the host is silent for 5 s; its mark is cleared once the child's line no longer holds it.
+/// </summary>
+internal sealed partial class FanControl
+{
+    // Held coolers, by control, with the duty each was last sent.
+    private readonly Dictionary<string, double> _coolers = new(StringComparer.Ordinal);
+    // Coolers sent back to their card whose marks wait for the child to say so, with why each went back.
+    private readonly Dictionary<string, string> _unmarked = new(StringComparer.Ordinal);
+    private IReadOnlyList<CoolerOffer> _coolerOffers = [];
+
+    // Whether a cooler went back since the child was last told, which it learns from the next line.
+    private bool _coolerBack;
+
+    // Each step runs the coolers the child offered as it began, and the door takes a choice for one it offers now; one held
+    // that no child offers now, as its child died, still runs, so the rules find its card reading nothing and send it back.
+    private IEnumerable<FanSetup> CoolerSetups(bool on, bool full)
+    {
+        var offered = OfferedCoolers();
+        var gone = _coolerOffers.Where(cooler => _coolers.ContainsKey(cooler.Control) && !offered.Exists(each => each.Control == cooler.Control));
+        _coolerOffers = [.. offered, .. gone];
+        return _coolerOffers.Select(cooler =>
+            FanSetup.Of(_file.Find(cooler.Control) ?? new FanEntry(cooler.Control), on, null, null, full, cooler.Minimum));
+    }
+
+    private List<CoolerOffer> OfferedCoolers() => [.. (parts.Coolers?.Coolers ?? []).Where(cooler => CoolerOffer(cooler).Offered)];
+
+    private FanOffer CoolerOffer(CoolerOffer cooler) =>
+        FanChips.Default.Offer(new FanChip(HostOs.Windows, cooler.Kind, cooler.Name) { Library = parts.Library });
+
+    private bool IsCooler(string control) => _coolers.ContainsKey(control) || _coolerOffers.Any(cooler => cooler.Control == control);
+
+    private void ApplyCooler(FanDecision decision)
+    {
+        Judged(decision);
+        if (decision.Duty is not { } duty)
+        {
+            CoolerBack(decision.Control, Why(decision.State));
+        }
+        else if (_coolers.ContainsKey(decision.Control) || MarkHeld(decision))
+        {
+            _coolers[decision.Control] = duty;
+            _unmarked.Remove(decision.Control);
+        }
+    }
+
+    private void CoolerBack(string control, string why)
+    {
+        if (_coolers.Remove(control))
+        {
+            _unmarked[control] = why;
+            _coolerBack = true;
+        }
+    }
+
+    private void GiveCoolersBack(string why)
+    {
+        foreach (var control in _coolers.Keys.ToList())
+        {
+            CoolerBack(control, why);
+        }
+
+        SendCoolers();
+        Counted();
+    }
+
+    // Each second while a cooler is held, whatever else the step does: the child's dead-man switch counts on the lines.
+    private void SendCoolers()
+    {
+        if (parts.Coolers is not { } coolers)
+        {
+            return;
+        }
+
+        if (_coolers.Count > 0 || _coolerBack)
+        {
+            coolers.Send(new Dictionary<string, double>(_coolers, StringComparer.Ordinal));
+            _coolerBack = false;
+        }
+
+        Unmark(coolers);
+    }
+
+    // A cooler's mark goes only once the child's line says it went back, so a child or a host that dies first leaves it marked.
+    private void Unmark(IGpuCoolers coolers)
+    {
+        foreach (var (control, why) in _unmarked.Where(each => !coolers.Holds(each.Key)).ToList())
+        {
+            _unmarked.Remove(control);
+            _file = _file.GivenBack(control);
+            Save();
+            parts.Log.GaveCoolerBack(control, why);
+        }
+    }
+
+    // A cooler's floor is its driver's minimum, as it waits for no calibration.
+    private FanViewFan ViewedCooler(CoolerOffer cooler) =>
+        FanViewFan.Of(
+            cooler.Control, cooler.Name, _file.Find(cooler.Control), CoolerOffer(cooler), _shown, _states.GetValueOrDefault(cooler.Control, FanState.Auto)) with
+        {
+            Floor = cooler.Minimum,
+        };
+}
+
+/// <summary>
+/// The GPUs' coolers as the host reaches them, through the GPUs' child: its <see cref="Children.ChildHost"/>, or in tests
+/// one over fake cards.
+/// </summary>
+internal interface IGpuCoolers
+{
+    /// <summary>The coolers the child now read says it can set; none while it has not stopped the library's NVIDIA loop.</summary>
+    IReadOnlyList<CoolerOffer> Coolers { get; }
+
+    /// <summary>Tells the child every held cooler's duty: one it holds that is not among them goes back to its card's own mode.</summary>
+    void Send(IReadOnlyDictionary<string, double> duties);
+
+    /// <summary>Whether the child may still hold a cooler: its last line says so, or no child is read to say otherwise.</summary>
+    bool Holds(string control);
+
+    /// <summary>Hands back the coolers a run that ended marked held, at once, past any rest of the GPUs' child.</summary>
+    void GiveBack(IReadOnlyCollection<string> controls);
+
+    /// <summary>Hands back every cooler, as a run that ended with <c>fans.json</c> unread may have held any.</summary>
+    void GiveEveryCoolerBack();
+}

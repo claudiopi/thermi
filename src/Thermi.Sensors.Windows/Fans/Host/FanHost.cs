@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging;
 using Thermi.Core.Sensors;
+using Thermi.Sensors.Windows.Children;
 using Thermi.Sensors.Windows.Fans.Board;
 using Thermi.Sensors.Windows.Pipe;
 using Thermi.Sensors.Windows.Service;
@@ -7,8 +8,8 @@ using Thermi.Sensors.Windows.Service;
 namespace Thermi.Sensors.Windows.Fans.Host;
 
 /// <summary>
-/// The fans in the machine install's service: <see cref="FanControl"/> over the host's board group and its shared read, its
-/// two threads and its pipe, which run while the service does. A source whose library holds no board, as a recording's,
+/// The fans in the machine install's service: <see cref="FanControl"/> over the host's board group, its GPUs' child's
+/// coolers and its shared read, its two threads and its pipe, which run while the service does. A source whose library holds no board, as a recording's,
 /// runs no fans; and whatever the fans meet, the service and its sensors run on.
 /// </summary>
 internal static class FanHost
@@ -29,6 +30,7 @@ internal static class FanHost
             log)
         {
             Read = read,
+            Coolers = (source as HostSensorSource)?.Coolers,
         };
         return new FanControl(parts);
     }

@@ -32,7 +32,12 @@ public sealed class CpuProcessTests
         var clock = new FakeTimeProvider();
         var now = clock.GetTimestamp();
         var cpu = new ChildLine([Cpu, Gpu]) { Read = Stamps(now, Cpu, Gpu) };
-        var gpus = new ChildLine([Cpu, Gpu]) { Read = Stamps(now, Cpu, Gpu) };
+        var gpus = new ChildLine([Cpu, Gpu])
+        {
+            Read = Stamps(now, Cpu, Gpu),
+            Coolers = [new CoolerOffer("/gpu-nvidia/0/control/1", "GPU Fan", "GpuNvidia", 30)],
+            Holding = ["/gpu-nvidia/0/control/1"],
+        };
         var padded = kind switch
         {
             "cpu past the gpus' cap" => Padded(cpu, ChildKind.Gpus.MaxLength + 1),
@@ -52,6 +57,12 @@ public sealed class CpuProcessTests
                 ChildLines.Take(fromGpus, ChildKind.Gpus, ids, now, clock)).Select(sensor => sensor.HardwareType));
 
         Assert.Equal(taken, said);
+        if (kind == "both")
+        {
+            // The coolers the GPUs' child offers and holds come through with its line.
+            Assert.Equal(gpus.Coolers, fromGpus.Coolers);
+            Assert.Equal(gpus.Holding, fromGpus.Holding);
+        }
     }
 
     // A script of a CPU's child on the counter, a second a step: "rN" N seconds each with a read of the CPU and a line,

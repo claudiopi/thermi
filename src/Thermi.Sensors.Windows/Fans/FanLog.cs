@@ -12,6 +12,9 @@ internal static partial class FanLog
     [LoggerMessage(Level = LogLevel.Information, Message = "thermi gave {Control} back to the board ({Why}).")]
     public static partial void GaveBack(this ILogger logger, string control, string why);
 
+    [LoggerMessage(Level = LogLevel.Information, Message = "thermi gave {Control} back to its card's own mode ({Why}).")]
+    public static partial void GaveCoolerBack(this ILogger logger, string control, string why);
+
     [LoggerMessage(Level = LogLevel.Information, Message = "thermi holds {Control} ({State}).")]
     public static partial void Held(this ILogger logger, string control, FanState state);
 

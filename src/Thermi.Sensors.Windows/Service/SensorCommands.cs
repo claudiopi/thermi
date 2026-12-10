@@ -24,7 +24,7 @@ internal sealed record SensorFrames(string File, int Seconds) : ISensorRequest;
 /// <c>--gpus</c> or <c>--cpu</c>: a child of the kind, which a host starts and reads through a pipe
 /// (docs/adr/0027-the-gpus-are-read-in-a-process-of-their-own.md, docs/adr/0030-the-cpu-is-read-in-a-process-of-its-own.md).
 /// </summary>
-internal sealed record SensorChild(ChildKind Kind) : ISensorRequest;
+internal sealed record SensorChild(ChildKind Kind, bool GivesBack = false) : ISensorRequest;
 
 /// <summary><c>--elevated</c>: the <c>thermi-elevated</c> service, which runs one of the window's fixes, or About's turning updates on, as SYSTEM.</summary>
 internal sealed record SensorElevated : ISensorRequest;
@@ -64,7 +64,7 @@ internal static class SensorCommands
         var root = new RootCommand("thermi-sensors: the service that reads the sensors for thermi.")
         {
             options.Console, options.Dump, options.Frames, options.Seconds, options.Elevated, options.Watch, options.Adopt, options.Product,
-            options.Undo, options.Forget, options.Remove, options.User, options.Gpus, options.Cpu,
+            options.Undo, options.Forget, options.Remove, options.User, options.Gpus, options.GiveBack, options.Cpu,
         };
         root.Validators.Add(result => Validate(result, root, options));
         var parsed = root.Parse(args);
@@ -92,6 +92,11 @@ internal static class SensorCommands
         if (result.GetResult(options.Product) is not null && result.GetResult(options.Adopt) is null)
         {
             result.AddError("--product needs --adopt.");
+        }
+
+        if (result.GetResult(options.GiveBack) is not null && result.GetResult(options.Gpus) is null)
+        {
+            result.AddError("--give-back needs --gpus.");
         }
 
         Option[] modes =
@@ -155,11 +160,18 @@ internal static class SensorCommands
 
         public Option<bool> Gpus { get; } = new("--gpus") { Description = "Reads the GPUs for the host that starts it.", Hidden = true };
 
+        public Option<bool> GiveBack { get; } = new("--give-back")
+        {
+            Description = "With --gpus, hands the coolers a dead GPUs' process held back to their cards, and exits.",
+            Hidden = true,
+        };
+
         public Option<bool> Cpu { get; } = new("--cpu") { Description = "Reads the CPU for the host that starts it.", Hidden = true };
 
         /// <summary>Whether <paramref name="other"/> may go with the mode <paramref name="mode"/>: an MSI's product, or a switch as the user.</summary>
         public bool Goes(Option mode, Option other) =>
             (mode == Adopt && other == Product)
+            || (mode == Gpus && other == GiveBack)
             || (other == User && (mode == Watch || mode == Adopt || mode == Undo || mode == Forget || mode == Remove))
             || (mode == User && (other == Watch || other == Adopt || other == Product || other == Undo || other == Forget || other == Remove));
 
@@ -168,7 +180,7 @@ internal static class SensorCommands
         // The modes that are a process of their own: a service, a host's child or a switch's watchdog.
         private ISensorRequest? ProcessOf(ParseResult parsed) =>
             parsed.GetValue(Elevated) ? new SensorElevated()
-            : parsed.GetValue(Gpus) ? new SensorChild(ChildKind.Gpus)
+            : parsed.GetValue(Gpus) ? new SensorChild(ChildKind.Gpus, parsed.GetValue(GiveBack))
             : parsed.GetValue(Cpu) ? new SensorChild(ChildKind.Cpu)
             : parsed.GetValue(Watch) is { } to ? new SensorSwitch(to, parsed.GetValue(User))
             : null;

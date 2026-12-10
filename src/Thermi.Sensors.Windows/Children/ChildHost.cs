@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Globalization;
 using Thermi.Core.Sensors;
 using Thermi.Core.Sensors.Children;
+using Thermi.Sensors.Windows.Fans;
 
 namespace Thermi.Sensors.Windows.Children;
 
@@ -9,12 +10,13 @@ namespace Thermi.Sensors.Windows.Children;
 /// The host's side of one kind of child, the GPUs' (docs/adr/0027-the-gpus-are-read-in-a-process-of-their-own.md) or the
 /// CPU's (docs/adr/0030-the-cpu-is-read-in-a-process-of-its-own.md). A child starts with the host's first read after it had
 /// none, and the GPUs' is replaced, without a second's blank, when it asks for a successor or the rescan comes due: the
-/// next starts, and once its first line came, the old one's pipe closes. One that exits is a death; one that falls silent
+/// next starts, and once its first line came, the old one's pipe closes, or, holding a GPU's cooler, once it said it keeps
+/// it for its successor. One that exits is a death; one that falls silent
 /// is ended, and is a death once it exited, logged with its exit code; the next starts only then, once
 /// <see cref="ChildRests"/> allows, while its last values age out. Each second a tick of the host's own counts the
 /// silences, ends a replaced child that has not exited, and every child a minute after the host's last read.
 /// </summary>
-internal sealed partial class ChildHost : IDisposable
+internal sealed partial class ChildHost : IGpuCoolers, IDisposable
 {
     private const int SaidPerMinute = 10;
 
@@ -38,9 +40,10 @@ internal sealed partial class ChildHost : IDisposable
     private ITimer? _ticks;
     private bool _disposed;
 
-    public ChildHost(TimeProvider time, ChildCommand command, ChildStart start, ChildLogs logs)
+    // giveBack starts the GPUs' give-back child; none for the CPU's host.
+    public ChildHost(TimeProvider time, ChildCommand command, ChildStart start, ChildLogs logs, ChildStart? giveBack = null)
     {
-        (_time, _command, _start, _periods, _logs) = (time, command, start, command.Periods, logs);
+        (_time, _command, _start, _periods, _logs, _giveBack) = (time, command, start, command.Periods, logs, giveBack);
         _rests = new ChildRests(time, _periods.Rest, command.Kind.SilenceRests);
     }
 
@@ -122,7 +125,8 @@ internal sealed partial class ChildHost : IDisposable
         {
             _disposed = true;
             _ticks?.Dispose();
-            var children = new[] { _read?.Process, _starting?.Process }
+            LetHoldersGo();
+            var children = new[] { _read?.Process, _starting?.Process, _keeping?.Process, _givingBack?.Process }
                 .Concat(_ending.Select(each => each.Process))
                 .Concat(_retiring.Select(each => each.Child));
             foreach (var child in children.OfType<IChild>())
@@ -131,14 +135,14 @@ internal sealed partial class ChildHost : IDisposable
                 child.Dispose();
             }
 
-            (_read, _starting) = (null, null);
+            (_read, _starting, _keeping, _givingBack) = (null, null, null, null);
             _ending.Clear();
             _retiring.Clear();
         }
     }
 
     // A new child pins what the one ended or retired may still be in, as a driver's call, beside it: none starts while one is.
-    private bool MayStart => _ending.Count == 0 && _retiring.Count == 0 && _rests.Left == TimeSpan.Zero;
+    private bool MayStart => _ending.Count == 0 && _retiring.Count == 0 && _givingBack is null && _rests.Left == TimeSpan.Zero;
 
     private void Ticked()
     {
@@ -161,12 +165,13 @@ internal sealed partial class ChildHost : IDisposable
             Check(_starting);
             Ended();
             EndRetired();
+            Handing();
             if (reading && _starting is null && MayStart && (_read is null || Replaced(_read)))
             {
                 Start();
             }
 
-            if (!reading && _retiring.Count == 0 && _ending.Count == 0)
+            if (!reading && _retiring.Count == 0 && _ending.Count == 0 && _givingBack is null && _keeping is null)
             {
                 _ticks?.Dispose();
                 _ticks = null;
@@ -181,6 +186,7 @@ internal sealed partial class ChildHost : IDisposable
     // A child that could not start is a death too, so a PC where it never can tries once a rest.
     private HostedChild? Start()
     {
+        AdoptLeft();
         try
         {
             var silence = new ChildSilence(_time, _command.Kind, _periods.FirstLine, _periods.Quiet);
@@ -247,6 +253,7 @@ internal sealed partial class ChildHost : IDisposable
     private void Died(HostedChild child, int code)
     {
         Forget(child);
+        DiedHolding(child, code);
         _rests.Died(fault: !ChildExits.IsSilence(code));
         child.Process.Dispose();
         child.First.TrySetResult();
@@ -276,6 +283,7 @@ internal sealed partial class ChildHost : IDisposable
     {
         if (child is not null)
         {
+            Retiring(child);
             child.Process.Close();
             _retiring.Add((child.Process, _time.GetTimestamp()));
         }
@@ -285,8 +293,9 @@ internal sealed partial class ChildHost : IDisposable
     {
         foreach (var (child, closed) in _retiring.ToList())
         {
-            if (child.Exit is not null)
+            if (child.Exit is { } code)
             {
+                RetiredExited(child, code);
                 child.Dispose();
                 _retiring.Remove((child, closed));
             }
@@ -302,7 +311,7 @@ internal sealed partial class ChildHost : IDisposable
     {
         lock (_lock)
         {
-            if (Of(process) is not { } child)
+            if (CoolersHeard(process, line) || Of(process) is not { } child)
             {
                 return;
             }
@@ -316,6 +325,7 @@ internal sealed partial class ChildHost : IDisposable
             }
 
             _last = heard;
+            Holding(child, line);
             _rests.Read();
             if (line.Successor && !child.Asked && _periods.Rescan is not null)
             {
@@ -343,7 +353,7 @@ internal sealed partial class ChildHost : IDisposable
                     + $"later than the {_periods.FirstWait.TotalSeconds:0} s a first read waits for it."));
         }
 
-        Retire(_read);
+        Replace(_read);
         (_read, _starting) = (child, null);
         child.First.TrySetResult();
     }

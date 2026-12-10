@@ -17,6 +17,18 @@ internal sealed class HostedChild(IChild process, ChildSilence silence, long sta
 
     public bool Asked { get; set; }
 
+    /// <summary>The coolers its last line said it holds, which its death leaves in their manual mode.</summary>
+    public IReadOnlyList<string> Holding { get; set; } = [];
+
+    /// <summary>
+    /// The lines it was sent that no line of its says it read yet, by number, with the coolers each gave it a duty for or
+    /// to adopt, which it may hold before a line of its says so.
+    /// </summary>
+    public List<(long Seq, IReadOnlyList<string> Controls)> Unheard { get; } = [];
+
+    /// <summary>What its death may leave in their manual mode.</summary>
+    public IEnumerable<string> Manual => Holding.Union(Unheard.SelectMany(line => line.Controls), StringComparer.Ordinal);
+
     /// <summary>Why the host ended it, once it did, and when.</summary>
     public string? How { get; set; }
 

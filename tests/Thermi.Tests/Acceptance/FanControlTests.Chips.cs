@@ -6,6 +6,7 @@ using Thermi.Core.Fans;
 using Thermi.Core.Fans.Page;
 using Thermi.Core.Pipe;
 using Thermi.Core.Sensors;
+using Thermi.Core.Sensors.Children;
 
 namespace Thermi.Tests.Acceptance;
 
@@ -60,7 +61,9 @@ public sealed partial class FanControlTests
                 ("same", (FanMessageKind.Same, true)), ("full", (FanMessage.DefaultMinutes, false)), ("full-0", FanMessageRefusal.Malformed),
                 ("full-61", FanMessageRefusal.Malformed), ("pump", (FanMessageKind.Pump, true)), ("pump-unnamed", FanMessageRefusal.Malformed),
                 ("give-back", (FanMessageKind.GiveBack, false)),
-                ("eleven-at-once", (FanDoor.PerSecond, FanDoor.PerSecond + 1)),
+                ("eleven-at-once", (FanDoor.PerSecond, FanDoor.PerSecond + 1)), ("cooler", (1, 1)), ("cooler-adopt-null", null),
+                ("cooler-adopt-blank", null), ("cooler-duty-101", null), ("child", (1, 1)), ("child-offer-no-name", null),
+                ("child-offer-floor-101", null), ("child-holding-null", null),
             ],
         };
         var chips = expected.Select(each => each.Item1).Where(name => !name.StartsWith("page", StringComparison.Ordinal)).ToList();
@@ -175,11 +178,48 @@ public sealed partial class FanControlTests
     // Linux's socket asks once, as a message would change something, and what it gives: the kind or the choice's mode it
     // sets and whether fans.json takes it, for the Intel fan alone offered, or why it changes nothing. The curve carries a
     // field no thermi knows, which never gets past the parser.
+    // The GPUs' child's lines of its coolers, which the host reads as untrusted input.
+    private static object? ChildLineOf(string name)
+    {
+        var offer = name switch
+        {
+            "child-offer-no-name" => """{"control":"/gpu-nvidia/0/control/1","kind":"GpuNvidia","minimum":30}""",
+            "child-offer-floor-101" => """{"control":"/gpu-nvidia/0/control/1","name":"GPU Fan","kind":"GpuNvidia","minimum":101}""",
+            _ => """{"control":"/gpu-nvidia/0/control/1","name":"GPU Fan","kind":"GpuNvidia","minimum":30}""",
+        };
+        var holding = name == "child-holding-null" ? "[null]" : """["/gpu-nvidia/0/control/1"]""";
+        var text = $$"""{"sensors":[],"read":{},"slow":[],"coolers":[{{offer}}],"holding":{{holding}}}""";
+        return ChildLines.Read(Encoding.UTF8.GetBytes(text)) is { } child ? (child.Coolers!.Count, child.Holding!.Count) : null;
+    }
+
+    // The host's lines to the GPUs' child, which reads them as untrusted input.
+    private static object? CoolerLineOf(string name)
+    {
+        var line = name switch
+        {
+            "cooler-adopt-null" => """{"duties":{},"adopt":null}""",
+            "cooler-adopt-blank" => """{"duties":{},"adopt":[""]}""",
+            "cooler-duty-101" => """{"duties":{"/gpu-nvidia/0/control/1":101}}""",
+            _ => """{"duties":{"/gpu-nvidia/0/control/1":40},"adopt":["/gpu-nvidia/0/control/1"]}""",
+        };
+        return CoolerLines.Read(Encoding.UTF8.GetBytes(line)) is { } read ? (read.Duties.Count, read.Adopt.Count) : null;
+    }
+
     private static async Task<object?> MessageAsync(string name)
     {
         if (name == "eleven-at-once")
         {
             return await TenASecondAsync();
+        }
+
+        if (name.StartsWith("child", StringComparison.Ordinal))
+        {
+            return ChildLineOf(name);
+        }
+
+        if (name.StartsWith("cooler", StringComparison.Ordinal))
+        {
+            return CoolerLineOf(name);
         }
 
         var curve = $$"""{"mode":"curve","points":[{"temperature":40,"duty":30},{"temperature":70,"duty":80}],"sources":["{{IntelCpu}}"],"later":1""" + "}";

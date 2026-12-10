@@ -43,6 +43,22 @@ public sealed record ChildLine(IReadOnlyList<RawSensor> Sensors)
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool NvidiaLoopStopped { get; init; }
+
+    /// <summary>From the GPUs' child, the coolers it can set; null from one that sets none.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<CoolerOffer>? Coolers { get; init; }
+
+    /// <summary>From the GPUs' child, the coolers it holds in their manual mode, by control; null for none.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<string>? Holding { get; init; }
+
+    /// <summary>From a replaced GPUs' child, told to keep its coolers: it left them as they were, and sets nothing more.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Kept { get; init; }
+
+    /// <summary>From the GPUs' child, the number of the host's last cooler line it read, with what it holds since.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public long HeardLine { get; init; }
 }
 
 /// <summary>
@@ -73,6 +89,8 @@ public static class ChildLines
         {
             var read = JsonSerializer.Deserialize(line, CoreJson.Default.ChildLine);
             return read is { Sensors: not null, Read: not null, Slow: not null } && read.Sensors.All(SnapshotJson.IsComplete) && read.Slow.All(IsComplete)
+                && (read.Coolers is null || read.Coolers.All(CoolerLines.IsComplete))
+                && (read.Holding is null || read.Holding.All(control => control is not null))
                 ? read
                 : null;
         }
