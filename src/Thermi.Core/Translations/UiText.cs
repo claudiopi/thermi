@@ -380,4 +380,13 @@ public enum UiText
 
     /// <summary>The Mac's words for <see cref="LanguageFromWindows"/>.</summary>
     LanguageFromMac,
+
+    /// <summary>What Narrator calls the spinner of a page whose first answer has not come yet.</summary>
+    Loading,
+
+    /// <summary>Under that spinner, once a few seconds passed with no answer.</summary>
+    StillLoading,
+
+    /// <summary>In that spinner's place, where the answer never came.</summary>
+    NotLoaded,
 }

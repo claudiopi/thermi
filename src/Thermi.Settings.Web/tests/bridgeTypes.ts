@@ -113,6 +113,10 @@ export interface FakeState {
   editing: { overlay: number | null; selected: string | null; pointed: string | null } | null;
   /** While true, every read is answered with what C# held when asked, but only once a test lets the answers go. */
   lateReplies: boolean;
+  /** While true, the fans and the busiest programs are answered only once a test lets them go, as a slow first listing is. */
+  lateTabs: boolean;
+  /** While true, the fans and the busiest programs are refused, as a bridge whose call throws. */
+  tabsFail: boolean;
   /**
    * While true, a chart asked once the page has heard of a change, as the render that change commits asks it, is answered
    * only once a test lets it go: as Edge holds a commit's layout behind a font it looks up for the first time.
@@ -238,7 +242,8 @@ interface FakeControl {
   /** A value or an overlay's edge clicked or pointed at on a real overlay. */
   pick(pick: DesktopPick): void;
   /** Lets the late answers go, the newest first, as a busy bridge's can arrive, and answers on time from then. */
-  release?(): void;
+  /** Lets the held answers go, newest first; with `oldest`, the oldest alone, as a slow answer overtaken by a later ask. */
+  release?(oldest?: boolean): void;
   /** The oracle's answer to a call, counted as on its way until it comes. */
   answered<T>(answer: Promise<T> | undefined): Promise<T | undefined>;
   /**
