@@ -220,7 +220,6 @@
   border-radius: 4px;
   background: var(--colorNeutralBackground1);
   color: var(--colorNeutralForeground1);
-  font: inherit;
   outline: none;
 }
 

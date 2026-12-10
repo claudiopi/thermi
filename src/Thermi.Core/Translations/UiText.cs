@@ -220,8 +220,14 @@ public enum UiText
 
     Reload,
 
-    /// <summary>The Settings row of the window's list, and the heading of its page.</summary>
+    /// <summary>The gear at the end of the window's title row that opens Settings, and the heading of its page.</summary>
     SettingsPage,
+
+    /// <summary>The window's first tab, whose page is the list of overlays beside the selected one's page.</summary>
+    OverlaysPage,
+
+    /// <summary>What a screen reader calls the title row's tabs.</summary>
+    Pages,
 
     /// <summary>The sheet of the window's shortcuts, and its title.</summary>
     KeyboardShortcuts,
@@ -229,7 +235,7 @@ public enum UiText
     /// <summary>The name of the title row's "…" button.</summary>
     MoreActions,
 
-    /// <summary>The name of the title row's button that opens the folded list.</summary>
+    /// <summary>The name of the title row's button that opens the folded list of overlays.</summary>
     ShowList,
 
     NotifyMe,

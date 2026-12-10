@@ -1,11 +1,11 @@
-import { useEffect, useRef, useState, useSyncExternalStore, type DragEvent } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { Edit, ProgramSort, SelectHow } from '../bridge/bridge.g';
 import { foldsUnder } from '../bridge/room.g';
 import { bridge, inOrder, useEdit, useWindowData, type WindowData } from '../bridge/useWindow';
 import { Catalog, type CatalogAsk } from '../catalog/Catalog';
 import { useAccent, useContrast } from '../kit';
 import { ItemList } from '../list/ItemList';
-import { itemKey, overlayKey, overlayName, processesKey, settingsKey } from '../list/rows';
+import { itemKey, overlayKey, overlayName } from '../list/rows';
 import { overlayOutcome } from '../overlay/overlayEdits';
 import { Bars } from '../status/Bars';
 import { BrokenPage } from '../status/BrokenPage';
@@ -16,7 +16,10 @@ import { ErrorBoundary } from './ErrorBoundary';
 import { FirstRun } from './FirstRun';
 import { ShortcutSheet } from './Dialogs';
 import { Pane } from './Pane';
-import { focusPane, sizeRow, sizeSlider } from './paneFocus';
+import { keepInOpenList, rowOf, useFocusAsk } from './focusAsk';
+import { lookDrop } from './lookDrop';
+import { sizeRow } from './paneFocus';
+import { useSelection } from './selection';
 import { AppName } from './AppName';
 import { TitleRow } from './TitleRow';
 import { useDesktop } from './useDesktop';
@@ -25,6 +28,7 @@ import { OnMac } from './onMac';
 import { useShortcuts } from './useShortcuts';
 import { OverlayPresets, useWelcomeDue } from './PresetDialog';
 import { overlayOfRow, placeOf } from './places';
+import { overlaysPage, pageOf, processesKey, settingsKey } from './pages';
 import './app.css';
 
 // max-width holds its own width, so the query ends just under it: at the width the list stays, a fraction below it folds.
@@ -34,33 +38,13 @@ const subscribeNarrow = (changed: () => void): (() => void) => {
   return () => narrowQuery.removeEventListener('change', changed);
 };
 
-const rowOf = (key: string): HTMLElement | null => document.querySelector<HTMLElement>(`[data-row="${CSS.escape(key)}"]`);
-
-/** The selected row: what was chosen while it still exists, else the first item, else the first overlay. */
-function useSelection(data: WindowData | null): [string, (key: string) => void] {
-  const [chosen, setChosen] = useState<string | null>(null);
-  if (data === null) {
-    return [chosen ?? '', setChosen];
-  }
-  const { overlays } = data.settings;
-  const exists = (key: string): boolean =>
-    key === settingsKey ||
-    key === processesKey ||
-    overlays.some(
-      (overlay, index) =>
-        key === overlayKey(index) || overlay.items.some((item) => key === itemKey(item.id) || key === `p:${index}:${item.id}`),
-    );
-  const first = overlays[0]?.items[0];
-  const fallback = first === undefined ? overlayKey(0) : itemKey(first.id);
-  return [chosen !== null && exists(chosen) ? chosen : fallback, setChosen];
-}
-
 function Window({ data }: { data: WindowData }) {
   const t = useText();
   const edit = useEdit();
   const narrow = useSyncExternalStore(subscribeNarrow, () => narrowQuery.matches);
-  const [selected, choose] = useSelection(data);
-  // The window opened on About, which the settings' page opens with until another row is chosen.
+  const [selected, choose, listRow] = useSelection(data);
+  const page = pageOf(selected);
+  // The window opened on About, which the settings' page opens with until another page or row is chosen.
   const [aboutFirst, setAboutFirst] = useState(false);
   const select = (key: string): void => {
     if (key !== settingsKey) {
@@ -79,29 +63,9 @@ function Window({ data }: { data: WindowData }) {
   const [aboutAsked, askAbout] = useState(0);
   const nav = useRef<HTMLButtonElement>(null);
   const folds = narrow && !listOpen;
-  // Where the focus goes once React has drawn what an action changed: the pane, the list's button, or a row.
-  const [focusAsk, askFocus] = useState<{ to: string; count: number } | null>(null);
   // The overlay "Start from a preset…" was chosen for, over the whole window as the welcome, and the row it goes back to.
   const [presetsOf, setPresetsOf] = useState<{ overlay: number; row: string } | null>(null);
-  const focusTo = (to: string): void => askFocus((before) => ({ to, count: (before?.count ?? 0) + 1 }));
-  const focusDone = useRef(0);
-  // A row an edit makes shows only once the data comes back, so the ask waits for it across refreshes.
-  useEffect(() => {
-    if (focusAsk === null || focusDone.current === focusAsk.count) {
-      return;
-    }
-    const target = focusAsk.to === 'pane' ? null : focusAsk.to === 'nav' ? nav.current : focusAsk.to === sizeRow ? sizeSlider() : rowOf(focusAsk.to);
-    if (focusAsk.to === 'pane') {
-      focusPane();
-    } else if (target === null) {
-      return;
-    } else {
-      // Scrolled only as far as it takes, so a narrow list opening on its first rows keeps their overlay's heading in view.
-      target.focus({ preventScroll: true });
-      target.scrollIntoView({ block: 'nearest' });
-    }
-    focusDone.current = focusAsk.count;
-  }, [focusAsk, data.version]);
+  const focusTo = useFocusAsk(nav, data.version);
 
   // Widened while the list's button had the focus: the button goes, so the focus goes to the list's row.
   useEffect(() => {
@@ -115,7 +79,7 @@ function Window({ data }: { data: WindowData }) {
   };
   const openList = (): void => {
     setListOpen(true);
-    focusTo(selected);
+    focusTo(listRow);
   };
   const onSelect = (key: string, how: 'keys' | 'pointer'): void => {
     select(key);
@@ -145,11 +109,31 @@ function Window({ data }: { data: WindowData }) {
       }
     });
   };
-  const toSettings = (): void => {
-    select(settingsKey);
-    focusTo(narrow ? 'pane' : settingsKey);
+  const toPage = (key: string): void => {
+    closeList();
+    select(key === overlaysPage ? listRow : key);
   };
-  const openCatalog = (): void => setCatalog({ overlay: overlayOfRow(data, selected) });
+  // A page away from Overlays has no row to hold the focus, so the page itself takes it.
+  const toSettings = (): void => {
+    toPage(settingsKey);
+    focusTo('pane');
+  };
+  const toList = (): void => {
+    toPage(overlaysPage);
+    if (narrow) {
+      openList();
+    } else {
+      focusTo(listRow);
+    }
+  };
+  const openCatalog = (): void => {
+    // From another page, the control with the focus goes as the list comes back: the catalog gives it to the Overlays tab.
+    if (page !== overlaysPage) {
+      document.querySelector<HTMLElement>(`[data-page="${overlaysPage}"]`)?.focus();
+    }
+    toPage(overlaysPage);
+    setCatalog({ overlay: overlayOfRow(data, listRow) });
+  };
   // The new item is the overlay's one the settings did not hold before; it is selected, shown and, once the catalog
   // closes, focused in the list.
   const addToOverlay = async (sensor: string, overlay: number, keep: boolean): Promise<void> => {
@@ -193,19 +177,6 @@ function Window({ data }: { data: WindowData }) {
   useEffect(() => {
     undoFromToast.current = () => void stepBack('undo', true);
   });
-  // A look file dropped on the window is worn by the selected overlay, as one pasted.
-  const dragOver = (event: DragEvent): void => {
-    if (event.dataTransfer.types.includes('Files')) {
-      event.preventDefault();
-    }
-  };
-  const drop = (event: DragEvent): void => {
-    const file = event.dataTransfer.files[0];
-    if (file !== undefined) {
-      event.preventDefault();
-      void file.text().then((text) => news.api.importLook(overlayOfRow(data, selected), text));
-    }
-  };
   // A value or an overlay's edge clicked on the desktop, or what the window opened on: its row unfolds and is selected.
   // "Custom…" of an overlay's Size menu goes on to its Size slider.
   // A click on the CPU's or the memory's pill, or "Processes…", goes to the busiest by that measure.
@@ -220,7 +191,7 @@ function Window({ data }: { data: WindowData }) {
       }
       select(key);
       closeList();
-      focusTo(narrow ? 'pane' : key);
+      focusTo('pane');
       return;
     }
     const size = how === 'size';
@@ -234,7 +205,7 @@ function Window({ data }: { data: WindowData }) {
   const restart = (): void => void bridge()?.restartToUpdate(placeOf(data, selected, processes.sort));
   const pointedValue = useDesktop(
     {
-      overlay: selected === settingsKey || selected === processesKey ? null : overlayOfRow(data, selected),
+      overlay: page === overlaysPage ? overlayOfRow(data, selected) : null,
       selected: selected.startsWith(itemKey('')) ? selected.slice(itemKey('').length) : null,
       pointed: pointedRow,
     },
@@ -250,9 +221,9 @@ function Window({ data }: { data: WindowData }) {
   useShortcuts({
     undo: () => void stepBack('undo'),
     redo: () => void stepBack('redo'),
-    paste: () => void news.api.pasteLook(overlayOfRow(data, selected)),
+    paste: () => void news.api.pasteLook(overlayOfRow(data, listRow)),
     add: openCatalog,
-    find: () => (narrow && !listOpen ? openList() : rowOf(selected)?.focus()),
+    find: () => (narrow && listOpen ? rowOf(listRow)?.focus() : toList()),
     settings: toSettings,
     sheet: () => setSheet(true),
     escape: () => {
@@ -267,11 +238,21 @@ function Window({ data }: { data: WindowData }) {
   return (
     <NewsProvider value={news.api}>
     <OnMac value={data.status.os === 'macos'}>
-    <div className={`t-window t-${width}${listOpen && narrow ? ' t-list-open' : ''}`} onDragOver={dragOver} onDrop={drop}>
+    <div
+      className={`t-window t-${width}${listOpen && narrow ? ' t-list-open' : ''}${page === overlaysPage ? '' : ' t-whole'}`}
+      {...lookDrop((text) => news.api.importLook(overlayOfRow(data, listRow), text))}
+    >
       <TitleRow
         mark={data.view.mark}
         caption={data.status.caption}
         narrow={narrow}
+        page={page}
+        onPage={(key, into) => {
+          toPage(key);
+          if (into === true) {
+            focusTo('pane');
+          }
+        }}
         listOpen={listOpen}
         onShowList={() => (listOpen ? closeList() : openList())}
         steps={data.steps}
@@ -286,7 +267,13 @@ function Window({ data }: { data: WindowData }) {
         navRef={nav}
       />
       <Bars data={data} onDriverInstalled={() => focusTo(selected)} />
-      <nav className="t-side" hidden={folds}>
+      <nav
+        className="t-side"
+        hidden={folds || page !== overlaysPage}
+        onKeyDown={(event) => {
+          if (narrow) keepInOpenList(event, nav.current);
+        }}
+      >
         <ItemList
           data={data}
           selected={selected}

@@ -30,11 +30,6 @@ export interface Row {
   unreported?: string | null;
 }
 
-/** The key of the Settings row, below the list. */
-export const settingsKey = 'settings';
-
-export const processesKey = 'processes';
-
 export const overlayKey = (index: number): string => `o:${index}`;
 export const itemKey = (id: string): string => `i:${id}`;
 export const pillKey = (overlay: number, first: string): string => `p:${overlay}:${first}`;
@@ -147,7 +142,7 @@ export function rowStarting(rows: readonly Row[], from: number, typed: string): 
   return null;
 }
 
-/** The item to select once one goes: the next in its overlay, else the one before, else the overlay. */
+/** The item to select once one goes: the next in its overlay, else the one before, else the overlay, else the first overlay. */
 export function afterRemoving(settings: Settings, id: string): string {
   for (const [overlay, one] of settings.overlays.entries()) {
     const index = one.items.findIndex((item) => item.id === id);
@@ -156,5 +151,5 @@ export function afterRemoving(settings: Settings, id: string): string {
       return next === undefined ? overlayKey(overlay) : itemKey(next.id);
     }
   }
-  return settingsKey;
+  return overlayKey(0);
 }
