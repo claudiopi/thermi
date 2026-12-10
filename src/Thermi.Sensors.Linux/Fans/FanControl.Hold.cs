@@ -48,7 +48,7 @@ internal sealed partial class FanControl
                 .Select(header => FanSetup.Of(_file.Find(header.Control) ?? new FanEntry(header.Control), _switch.On, header.Hardware, _board, full) with
                 {
                     CanGiveBack = !_full.Contains(header.Control),
-                    Held = _held.ContainsKey(header.Control) || _full.Contains(header.Control),
+                    Held = (_held.ContainsKey(header.Control) || _full.Contains(header.Control)) && _manual.Contains(header.Control),
                 }),
         ];
     }

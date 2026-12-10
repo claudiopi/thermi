@@ -152,7 +152,7 @@ public sealed partial class FanRules(TimeProvider time)
         return track.Lost;
     }
 
-    // Only on a fresh snapshot, a duty that has held 5 s, out of the 10 s after a resume, is judged: read back off, another
+    // Only on a fresh snapshot, a duty the service holds that has held 5 s, out of the 10 s after a resume, is judged: read back off, another
     // program writes it; a fan at 0 RPM or under half its calibrated speed runs at 100 % for 5 s, and stalled if still at 0.
     private FanState? Judge(FanSetup fan, Track track, long now, bool fresh)
     {
@@ -168,7 +168,7 @@ public sealed partial class FanRules(TimeProvider time)
             return track.Stalled ? FanState.Stalled : null;
         }
 
-        if (!fresh || track.Duty is not { } set || Since(track.SetAt, now) < Settled || (_resumedAt is { } resumed && Since(resumed, now) < AfterResume))
+        if (!fresh || !fan.Held || track.Duty is not { } set || Since(track.SetAt, now) < Settled || (_resumedAt is { } resumed && Since(resumed, now) < AfterResume))
         {
             return null;
         }

@@ -33,7 +33,7 @@ public sealed partial class FanControlTests
             "stalled-after-resume" => StalledAfterResume(board, fans),
             "slow-after-hold" => SlowAfterHold(board, fans),
             "read-back-off" => ReadBackOff(board),
-            "held-late" => HeldLate(fans),
+            "held-late" => HeldLate(board, fans),
             "fan-program" => FanProgram(fans),
             "still-after-give-back" => StillAfterGiveBack(board, fans),
             _ => GigabyteCpuLost(board, fans),
@@ -160,11 +160,23 @@ public sealed partial class FanControlTests
         Timeline = new Timeline { Change = second => board.ReadBackOffset = second < 8 ? 3 : 10 },
     };
 
-    // The service holds the fan only from 7 s, as its way back took that long to mark, and its first write lands after the
-    // next snapshot was read: the duty settles from the write, never from the first step that decided it.
-    private static Untrusted HeldLate(List<FanSetup> fans) => new([(6, 0, 50, FanState.Held), (7, 0, 50, FanState.Held), (12, 0, 50, FanState.Held)])
+    // The service holds the fan only from 7 s, as its way back took that long to mark, and at 15 s its chip's driver reloads,
+    // reading the duty it was found with until the service writes it again; each write lands after the next snapshot was
+    // read. The duty settles from each write, and is never judged before it.
+    private static Untrusted HeldLate(Board board, List<FanSetup> fans) => new(
+        [(6, 0, 50, FanState.Held), (7, 0, 50, FanState.Held), (12, 0, 50, FanState.Held), (15, 0, 50, FanState.Held), (21, 0, 50, FanState.Held)])
     {
-        Timeline = new Timeline { Change = second => fans[0] = fans[0] with { Held = second >= 7 } },
+        Timeline = new Timeline
+        {
+            Change = second =>
+            {
+                fans[0] = fans[0] with { Held = second is >= 7 and not 15 };
+                if (second == 15)
+                {
+                    board.Set(IntelControl, null);
+                }
+            },
+        },
     };
 
     // FanControl runs from 5 s to 9 s; the second fan, held by a crashed run, has no way back but 100 %. At 16 s the steps
