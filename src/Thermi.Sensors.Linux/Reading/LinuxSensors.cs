@@ -31,6 +31,9 @@ internal sealed class LinuxSensors(IKernel kernel, bool scrubbed = false)
     private string? _chips;
     private int _reads;
 
+    /// <summary>The chips whose fans the service holds or calibrates now, which their pace reads sooner.</summary>
+    public Func<ChipWatch> Watch { get; set; } = () => ChipWatch.None;
+
     public Snapshot Read()
     {
         kernel.Next();
@@ -82,9 +85,12 @@ internal sealed class LinuxSensors(IKernel kernel, bool scrubbed = false)
         }
     }
 
-    private List<RawSensor> Board(Found found, double? at) =>
-        [.. found.Board.SelectMany(chip => found.Pace.Read(kernel, chip, at, () =>
+    private List<RawSensor> Board(Found found, double? at)
+    {
+        var watch = Watch();
+        return [.. found.Board.SelectMany(chip => found.Pace.Read(kernel, chip, at, watch, () =>
             [.. Hwmon.Read(kernel, chip, $"/{chip.Name}/{chip.Device}", ChipKinds.HardwareTypeOf(chip.Kind), ChipKinds.NameOf(chip.Name))]))];
+    }
 
     private static uint? Address(string? address) =>
         IPAddress.TryParse(address, out var parsed) && parsed.GetAddressBytes() is { Length: 4 } bytes ? SystemSensors.AddressOf(bytes) : null;
