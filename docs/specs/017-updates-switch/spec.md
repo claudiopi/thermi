@@ -36,7 +36,7 @@ On 2026-12-08 the owner approved one more choice beside the switch, "Update chan
 
 ### macOS
 
-- R9. The choice is `autoUpdates` in the service's `update/state.json`, in `~/Library/Application Support/thermi`, on unless false. The window writes it as the person, with no prompt, while it holds `update/check.lock`, so it never lands in the middle of a check. The service reads it before each check; off, it neither checks nor swaps the app.
+- R9. The choice is `autoUpdates` in the service's `update/state.json`, in `~/Library/Application Support/thermi`, on unless false. The window writes it as the person, with no prompt, while it holds `update/check.lock`, so it never lands in the middle of a check. The service reads it before each check; off, it neither checks nor swaps the app. Added on 9/12, a known limit: a rollback to a version before 0.11, which has neither a switch nor a channel, drops `autoUpdates` and R16's `channel` at its next write of the state, as that version's own behavior, so a beta choice goes back to stable.
 
 ### Linux
 

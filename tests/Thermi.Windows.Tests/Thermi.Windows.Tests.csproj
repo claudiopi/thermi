@@ -50,10 +50,13 @@
     <None Include="..\Thermi.Tests\Recordings\ryzen-9950x-rtx-5060-ti-zwift-arrived.jsonl" Link="Recordings\ryzen-9950x-rtx-5060-ti-zwift-arrived.jsonl" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
-  <!-- What the busiest processes' tests of every OS share, from tests/Shared: the spinner's loop and the test's own processes. -->
+  <!-- What the busiest processes' tests of every OS share, from tests/Shared: the spinner's loop and the test's own processes;
+       and what the updaters' tests share with the Mac's: a channel on the loopback and a clock that says when it is waited on. -->
   <ItemGroup>
     <Compile Include="..\Shared\SpinLoop.cs" Link="Shared\SpinLoop.cs" />
     <Compile Include="..\Shared\OwnProcesses.cs" Link="Shared\OwnProcesses.cs" />
+    <Compile Include="..\Shared\Updates\LocalChannel.cs" Link="Shared\Updates\LocalChannel.cs" />
+    <Compile Include="..\Shared\Updates\WaitingClock.cs" Link="Shared\Updates\WaitingClock.cs" />
   </ItemGroup>
 
   <ItemGroup>
