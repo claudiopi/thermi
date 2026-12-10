@@ -103,9 +103,13 @@ internal sealed partial class FanControl
         }
     }
 
+    // A cooler's floor is its driver's minimum, as it waits for no calibration.
     private FanViewFan ViewedCooler(CoolerOffer cooler) =>
         FanViewFan.Of(
-            cooler.Control, cooler.Name, _file.Find(cooler.Control), CoolerOffer(cooler), _shown, _states.GetValueOrDefault(cooler.Control, FanState.Auto));
+            cooler.Control, cooler.Name, _file.Find(cooler.Control), CoolerOffer(cooler), _shown, _states.GetValueOrDefault(cooler.Control, FanState.Auto)) with
+        {
+            Floor = cooler.Minimum,
+        };
 }
 
 /// <summary>

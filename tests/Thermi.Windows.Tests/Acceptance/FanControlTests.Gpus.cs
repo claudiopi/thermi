@@ -41,6 +41,7 @@ public sealed partial class FanControlTests
         pc.Seconds(3);
         gpus.Card.Until(() => gpus.Card is { Manual: true, Duty: NvidiaCard.Minimum });
         Assert.NotNull(Mark(pc));
+        Assert.Equal(NvidiaCard.Minimum, pc.Service.Answer(new FanMessage(FanMessageKind.Read)).Fans.Single(fan => fan.Id == GpuControl).Floor);
 
         Cooler(pc, 0);
         pc.Seconds(1);
