@@ -85,6 +85,12 @@ public sealed record FansFile
         offered.Where(control => Find(control)?.Own != true)
             .Aggregate(this with { All = choice }, (file, control) => file.With(control, fan => fan with { Choice = choice }));
 
+    /// <summary>
+    /// The file with the person's yes to a card ADLX tunes given, or taken back as another program set its curve, so its next
+    /// curve asks again.
+    /// </summary>
+    public FansFile Agreed(string control, bool yes) => With(control, fan => fan with { Agreed = yes });
+
     /// <summary>The file with a fan's own choice dropped, so it runs the choice of all again.</summary>
     public FansFile Same(string control) => With(control, fan => fan with { Choice = All, Own = false });
 

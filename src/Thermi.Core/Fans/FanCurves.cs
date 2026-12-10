@@ -1,3 +1,5 @@
+using Thermi.Core.Sensors.Children;
+
 namespace Thermi.Core.Fans;
 
 /// <summary>
@@ -28,6 +30,22 @@ public static class FanCurves
     /// <summary>The ramp of a part's temperature: the floor at its limit less 15 °C, rising in a line to 100 % at its limit.</summary>
     public static double Ramp(double floor, double temperature, double limit) =>
         Math.Clamp(floor + ((temperature - (limit - RampFrom)) / (RampFrom - RampTo) * (100 - floor)), floor, 100);
+
+    /// <summary>
+    /// The curve a card's firmware runs for a duty (docs/adr/0047-amd-gpus-fans-are-set-through-adlx.md): at each of
+    /// <paramref name="points"/>' temperatures, at least the duty and the ramp from the card's lowest speed to its limit,
+    /// rounded up to the whole percent ADLX takes and kept within the card's speeds, and Zero RPM off, as thermi never stops a fan.
+    /// </summary>
+    public static CardFans CardCurve(double duty, CardFans points, double lowest, double highest, double limit)
+    {
+        ArgumentNullException.ThrowIfNull(points);
+        return new CardFans(
+            [.. points.Curve.Select(point => point with
+            {
+                Speed = Math.Min(highest, Math.Max(lowest, Math.Ceiling(Math.Max(duty, Ramp(lowest, point.Temperature, limit)) - 1e-9))),
+            })],
+            ZeroRpm: false);
+    }
 
     /// <summary>A preset's points against a part's limit; null for a mode that is no preset.</summary>
     public static IReadOnlyList<CurvePoint>? Preset(FanMode mode, double limit) => mode switch

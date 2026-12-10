@@ -20,6 +20,9 @@ internal interface IChildDevices : IDisposable
     /// <summary>The coolers the child can set once its devices opened: the GPUs' child's NVIDIA and AMD ones; none before.</summary>
     IReadOnlyList<CoolerControl> Coolers => [];
 
+    /// <summary>The cards AMD's ADLX library tunes, which only the GPUs' child sets; none until ADLX is bound.</summary>
+    IAdlxFans Adlx => NoAdlxFans.Instance;
+
     Task<IReadOnlyList<ChildDevice>> OpenAsync();
 }
 
@@ -90,10 +93,11 @@ internal sealed class ChildReads : IChildSource
             Successor = _devices.Any(device => _updates.Woke(device.Id)),
             Joined = _source.Joined,
             NvidiaLoopStopped = _source.NvidiaLoopStopped,
-            Coolers = _source.Coolers is { Count: > 0 } coolers ? [.. coolers.Select(cooler => cooler.Offer)] : null,
+            Coolers = said?.Offers is { Count: > 0 } coolers ? coolers : null,
             Holding = said?.Holding is { Count: > 0 } holding ? holding : null,
             Kept = said?.Kept == true,
             HeardLine = said?.Heard ?? 0,
+            Taken = said?.Taken is { Count: > 0 } taken ? taken : null,
         };
     }
 
@@ -101,7 +105,7 @@ internal sealed class ChildReads : IChildSource
     public GpuCoolers? Coolers(TimeProvider time, Action<int> end, bool givesBack)
     {
         _givesBack = givesBack;
-        return _coolers = _listens ? new GpuCoolers(time, () => _source.Coolers, end, givesBack) : null;
+        return _coolers = _listens ? new GpuCoolers(time, () => _source.Coolers, end, givesBack, _source.Adlx) : null;
     }
 
     public void Dispose()

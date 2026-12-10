@@ -151,7 +151,7 @@ internal sealed partial class ChildHost
 
         var seq = ++_seq;
         var line = new ArrayBufferWriter<byte>();
-        CoolerLines.WriteLine(new CoolerLine(_duties) { Adopt = [.. _adopt], Seq = seq }, line);
+        CoolerLines.WriteLine(Tuned(new CoolerLine(_duties) { Adopt = [.. _adopt], Seq = seq }), line);
         child.Unheard.Add((seq, [.. _duties.Keys, .. _adopt]));
         if (_adopt.Count > 0)
         {
@@ -201,7 +201,8 @@ internal sealed partial class ChildHost
         {
             _givingBack.Heard = true;
             var sent = new ArrayBufferWriter<byte>();
-            CoolerLines.WriteLine(new CoolerLine(new Dictionary<string, double>()) { Adopt = [.. _toGiveBack], All = _giveBackAll, Seq = ++_seq }, sent);
+            var giveBack = new CoolerLine(new Dictionary<string, double>()) { Adopt = [.. _toGiveBack], All = _giveBackAll, Seq = ++_seq };
+            CoolerLines.WriteLine(Tuned(giveBack), sent);
             process.Send(sent.WrittenSpan);
         }
 
