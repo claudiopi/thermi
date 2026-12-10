@@ -136,6 +136,8 @@ public sealed partial class FanControlTests
         run.Seconds(fans, 3);
         Assert.Equal(Held, run.Modes());
 
+        // Past the rules' while after a resume, in which nothing is judged.
+        run.Seconds(fans, 5);
         run.Renumber("hwmon9");
         run.AsFound();
         run.Until(fans, Held);
