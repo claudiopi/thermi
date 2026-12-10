@@ -119,11 +119,15 @@ if ($LASTEXITCODE -ne 0) { throw "aws s3api list-objects-v2 failed (exit code $L
 $objects = @($listed | ConvertFrom-Json | Where-Object { $_ })
 $expired = @(Select-Expired $objects $area $needed ([DateTimeOffset]::UtcNow) | Sort-Object)
 
-$freed = ($objects | Where-Object Key -in $expired | Measure-Object Size -Sum).Sum
+$freed = [long]($objects | Where-Object Key -in $expired | Measure-Object Size -Sum).Sum
 $summary = @("### Retention of $area's files$($DryRun ? ', a dry run' : '')", '',
     "$($expired.Count) files of $($objects.Count), $([Math]::Round($freed / 1GB, 2)) GB, of the versions no channel keeps:", '')
 $summary += $expired | ForEach-Object { "- ``$_``" }
 if ($env:GITHUB_STEP_SUMMARY) { $summary | Add-Content $env:GITHUB_STEP_SUMMARY -Encoding utf8 } else { $summary }
+# The job's log says it too, as the log is what one searches of a run, and the summary shows only on its page.
+$deletes = $DryRun ? 'would delete' : 'deletes'
+"Retention $deletes $($expired.Count) of $area's $($objects.Count) files, $freed bytes."
+$expired | ForEach-Object { "  $_" }
 if ($DryRun -or -not $expired) { return }
 
 # A thousand keys a request, as S3's DeleteObjects takes; quiet, it answers nothing unless a key failed.

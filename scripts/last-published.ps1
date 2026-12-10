@@ -2,7 +2,8 @@
 <#
 .SYNOPSIS
 The commit thermi last published, for the daily beta of .github/workflows/release.yml, which skips main's head when it is
-that commit (scripts/release-plan.ps1): written as sha=<commit> to GITHUB_OUTPUT, or nothing when none published.
+that commit or a run published that UTC day already (scripts/release-plan.ps1): written as sha=<commit> and
+on=<yyyy-MM-dd>, the run's UTC day, to GITHUB_OUTPUT, or nothing when none published.
 
 .DESCRIPTION
 The newest run of release.yml or of preview.yml, which calls it for a tag, whose publish or linux job passed in any of its
@@ -11,11 +12,11 @@ GITHUB_REPOSITORY.
 #>
 $ErrorActionPreference = 'Stop'
 
-# The head of the newest of $Runs, as GitHub lists a workflow's runs, whose jobs, as $JobsOf gives them for a run's id,
+# The newest of $Runs, as GitHub lists a workflow's runs, whose jobs, as $JobsOf gives them for a run's id,
 # hold a publish or a linux job that passed, its own or a called workflow's, named "<caller> / <job>".
 function Find-Published([object[]]$Runs, [scriptblock]$JobsOf) {
     foreach ($run in $Runs | Sort-Object { [DateTimeOffset]$_.created_at } -Descending) {
-        if (@(& $JobsOf $run.id) | Where-Object { $_.name -match '(^|/ )(publish|linux)$' -and $_.conclusion -eq 'success' }) { return $run.head_sha }
+        if (@(& $JobsOf $run.id) | Where-Object { $_.name -match '(^|/ )(publish|linux)$' -and $_.conclusion -eq 'success' }) { return $run }
     }
 }
 
@@ -30,5 +31,5 @@ function Invoke-GitHub([string]$Path) {
 $runs = foreach ($workflow in 'release.yml', 'preview.yml') {
     (Invoke-GitHub "repos/$env:GITHUB_REPOSITORY/actions/workflows/$workflow/runs?status=completed&per_page=30").workflow_runs
 }
-$sha = Find-Published @($runs) { param($id) (Invoke-GitHub "repos/$env:GITHUB_REPOSITORY/actions/runs/$id/jobs?filter=all&per_page=100").jobs }
-if ($sha) { "sha=$sha" >> $env:GITHUB_OUTPUT }
+$run = Find-Published @($runs) { param($id) (Invoke-GitHub "repos/$env:GITHUB_REPOSITORY/actions/runs/$id/jobs?filter=all&per_page=100").jobs }
+if ($run) { "sha=$($run.head_sha)", "on=$(([DateTimeOffset]$run.created_at).UtcDateTime.ToString('yyyy-MM-dd'))" >> $env:GITHUB_OUTPUT }

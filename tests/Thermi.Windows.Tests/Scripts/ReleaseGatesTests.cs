@@ -25,8 +25,8 @@ public sealed class ReleaseGatesTests : IDisposable
 
     private static readonly string[] Inputs =
     [
-        "EVENT", "SCHEDULE", "HEAD", "PUBLISHED", "RUN", "TAG", "LEVER", "CHANNEL", "ROLLOUT", "WINDOWS", "MAC", "LINUX", "PICK_WINDOWS", "PICK_MAC",
-        "PICK_LINUX",
+        "EVENT", "SCHEDULE", "HEAD", "PUBLISHED", "PUBLISHED_ON", "NOW", "RUN", "TAG", "LEVER", "CHANNEL", "ROLLOUT", "WINDOWS", "MAC", "LINUX",
+        "PICK_WINDOWS", "PICK_MAC", "PICK_LINUX",
     ];
 
     private readonly string _folder = Path.Combine(AppContext.BaseDirectory, "release-gates", Guid.NewGuid().ToString("N"));
@@ -65,15 +65,19 @@ public sealed class ReleaseGatesTests : IDisposable
         Assert.Equal(gates, opened);
     }
 
-    // The day's beta of main's head, on every platform on, and none when a beta published that head already; the monthly
+    // The day's beta of main's head, on every platform on, and none when a beta published that head already, or a run
+    // published anything that UTC day, as the day's second schedule finds where GitHub ran the first; the monthly
     // signing; a tag's call, on the platforms it built for their channels alone; a beta by hand; a release by hand, to
     // stable whichever channel it was given; and a run by hand that reaches none.
     [Theory]
     [InlineData(
-        "EVENT=schedule;SCHEDULE=41 6 * * *;RUN=7;HEAD=b2;PUBLISHED=a1;WINDOWS=false;MAC=true;LINUX=true",
+        "EVENT=schedule;SCHEDULE=41 6 * * *;RUN=7;HEAD=b2;PUBLISHED=a1;PUBLISHED_ON=2026-12-09;NOW=2026-12-10T06:41:00Z;WINDOWS=false;MAC=true;LINUX=true",
         "windows=false mac=true linux=true lever=beta channel=beta builds=true")]
     [InlineData(
         "EVENT=schedule;SCHEDULE=41 6 * * *;RUN=8;HEAD=b2;PUBLISHED=b2;WINDOWS=true;MAC=true;LINUX=true",
+        "lever=none builds=false publishes=false levers=false")]
+    [InlineData(
+        "EVENT=schedule;SCHEDULE=41 14 * * *;RUN=9;HEAD=c3;PUBLISHED=b2;PUBLISHED_ON=2026-12-10;NOW=2026-12-10T23:59:00Z;WINDOWS=true;MAC=true;LINUX=true",
         "lever=none builds=false publishes=false levers=false")]
     [InlineData(
         "EVENT=schedule;SCHEDULE=17 6 1 * *;HEAD=b2;PUBLISHED=b2;WINDOWS=true;MAC=true;LINUX=false",
@@ -114,7 +118,7 @@ public sealed class ReleaseGatesTests : IDisposable
             """{ "id": 1, "head_sha": "a1", "created_at": "2026-12-08T06:41:00Z" }]""";
         var script = Path.Combine(TestRecordings.RepoRoot(), "scripts", "last-published.ps1");
         var step = $". '{script}'; $jobs = '{jobs}' | ConvertFrom-Json -AsHashtable; " +
-            $"[Console]::Error.Write((Find-Published ('{Runs}' | ConvertFrom-Json) {{ param($id) $jobs[\"$id\"] }}))";
+            $"[Console]::Error.Write((Find-Published ('{Runs}' | ConvertFrom-Json) {{ param($id) $jobs[\"$id\"] }}).head_sha)";
 
         var (code, said) = await DesktopProcess.RunAsync("pwsh", ["-NoProfile", "-NonInteractive", "-Command", step], TimeSpan.FromMinutes(1));
 

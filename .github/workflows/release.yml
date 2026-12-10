@@ -14,6 +14,8 @@ on:
     # The monthly signing, which scripts/release-plan.ps1 tells from the daily beta by its day of the month.
     - cron: '17 6 1 * *'
     - cron: '41 6 * * *'
+    # The day's beta again, which publishes only where GitHub dropped the first: its schedules run hours late, or not at all.
+    - cron: '41 14 * * *'
   workflow_call:
     inputs:
       tag:
@@ -65,7 +67,7 @@ permissions:
 # signing, each other run by hand and each tag's has a group of its own, so a beta never cancels one. Two runs that write the same
 # channel anyway are caught by scripts/channel-sync.ps1, which refuses a manifest the bucket changed since the run fetched it.
 concurrency:
-  group: ${{ (github.event.schedule == '41 6 * * *' || inputs.lever == 'beta') && 'release-betas' || format('release-{0}', github.run_id) }}
+  group: ${{ ((github.event_name == 'schedule' && github.event.schedule != '17 6 1 * *') || inputs.lever == 'beta') && 'release-betas' || format('release-{0}', github.run_id) }}
   cancel-in-progress: false
 
 env:
@@ -125,6 +127,7 @@ jobs:
           SCHEDULE: ${{ github.event.schedule }}
           HEAD: ${{ github.sha }}
           PUBLISHED: ${{ steps.published.outputs.sha }}
+          PUBLISHED_ON: ${{ steps.published.outputs.on }}
           RUN: ${{ github.run_number }}
           TAG: ${{ inputs.tag }}
           LEVER: ${{ inputs.lever }}
