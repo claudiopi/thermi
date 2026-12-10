@@ -33,12 +33,19 @@ internal sealed class Picture
 
     /// <summary>
     /// How many pixels differ from <paramref name="other"/>'s by more than <paramref name="levels"/> in a channel, over the
-    /// whole of a picture of the same size.
+    /// whole of a picture of the same size, or of all but the square of <paramref name="corners"/> pixels at each corner,
+    /// where a window's rounding shows what is behind it.
     /// </summary>
-    public int Differing(Picture other, int levels = 0)
+    public int Differing(Picture other, int levels = 0, int corners = 0)
     {
         var compared = Comparable(other);
-        return _pixels.Where((pixel, at) => Apart(pixel, compared._pixels[at]) > levels).Count();
+        return _pixels.Where((pixel, at) => !InCorner(at, corners) && Apart(pixel, compared._pixels[at]) > levels).Count();
+    }
+
+    private bool InCorner(int at, int corners)
+    {
+        var (x, y) = (at % Width, at / Width);
+        return (x < corners || x >= Width - corners) && (y < corners || y >= Height - corners);
     }
 
     // How far apart two pixels' farthest channels lie, from 0 for the same pixel to 255.

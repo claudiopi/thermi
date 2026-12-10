@@ -31,6 +31,7 @@ internal sealed partial class ChildHost : IGpuCoolers, IDisposable
     private readonly List<HostedChild> _ending = [];
     private HostedChild? _read;
     private HostedChild? _starting;
+    private TaskCompletionSource? _awaited;
     private ChildLine? _last;
     private IReadOnlySet<string> _own = new HashSet<string>();
     private long _lastRead;
@@ -73,27 +74,32 @@ internal sealed partial class ChildHost : IGpuCoolers, IDisposable
     /// <summary>
     /// A read begins. The first after none, with no child, none ended still there and no rest holding the next back, starts
     /// one, and the task ends once its first line came, or <see cref="ChildPeriods.FirstWait"/> after its start, while the
-    /// host reads its own devices. Any later read waits for nothing: the tick starts a child it lacks. Each read begun is
+    /// host reads its own devices; one that finds the last child retired but still exiting waits as long for the child the
+    /// tick starts once it is gone. Any later read waits for nothing: the tick starts a child it lacks. Each read begun is
     /// ended with <see cref="End"/>.
     /// </summary>
     public Task BeginAsync()
     {
-        HostedChild? started;
+        Task? first;
         lock (_lock)
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
 
             // A retired child that exited since the last tick no longer holds the next back, as the tick that would see it may be late.
             EndRetired();
-            var first = _ticks is null || (_reads == 0 && _time.GetElapsedTime(_lastRead) >= _periods.Linger);
+            var none = _read is null && _starting is null
+                && (_ticks is null || (_reads == 0 && _time.GetElapsedTime(_lastRead) >= _periods.Linger));
             _ticks ??= _time.CreateTimer(_ => Ticked(), null, _periods.Tick, _periods.Tick);
-            started = first && _read is null && _starting is null && MayStart ? Start() : null;
+            first = !none ? null
+                : MayStart ? Start()?.First.Task
+                : OnlyRetiring ? (_awaited ??= new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously)).Task
+                : null;
             _reads++;
         }
 
-        return started is null
+        return first is null
             ? Task.CompletedTask
-            : started.First.Task.WaitAsync(_periods.FirstWait, _time)
+            : first.WaitAsync(_periods.FirstWait, _time)
                 .ContinueWith(late => _ = late.Exception, CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
     }
 
@@ -143,7 +149,13 @@ internal sealed partial class ChildHost : IGpuCoolers, IDisposable
     }
 
     // A new child pins what the one ended or retired may still be in, as a driver's call, beside it: none starts while one is.
-    private bool MayStart => _ending.Count == 0 && _retiring.Count == 0 && _givingBack is null && _rests.Left == TimeSpan.Zero;
+    private bool MayStart => _retiring.Count == 0 && NoneElseHolds;
+
+    // A retired child exits at its next line, soon, so a read may wait for the child that starts once it is gone; a rest,
+    // or one ended, holds the next back for longer than a read waits.
+    private bool OnlyRetiring => _retiring.Count > 0 && NoneElseHolds;
+
+    private bool NoneElseHolds => _ending.Count == 0 && _givingBack is null && _rests.Left == TimeSpan.Zero;
 
     private void Ticked()
     {
@@ -192,6 +204,12 @@ internal sealed partial class ChildHost : IGpuCoolers, IDisposable
         {
             var silence = new ChildSilence(_time, _command.Kind, _periods.FirstLine, _periods.Quiet);
             _starting = new HostedChild(_start(Heard, Dropped), silence, _time.GetTimestamp());
+            if (_awaited is { } awaited)
+            {
+                _awaited = null;
+                _ = _starting.First.Task.ContinueWith(_ => awaited.TrySetResult(), CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
+            }
+
             _rests.Started();
             _logs.Tell(string.Create(CultureInfo.InvariantCulture, $"The {Name} process {_starting.Process.Id} started."));
             return _starting;
