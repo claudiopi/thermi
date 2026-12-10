@@ -268,9 +268,19 @@ function Get-NpmRows {
 
 Assert-Programs
 $runtime = Get-RuntimeVersion
+# What a program's own code holds of another's: thermi-sensors calls AMD's driver's own amdadlx64.dll through the layout
+# of ADLX's C interfaces, translated from its SDK's headers (docs/adr/0047-amd-gpus-fans-are-set-through-adlx.md).
+$translated = @{
+    'Thermi.Sensors.Windows' = [pscustomobject]@{
+        Name = 'ADLX SDK'; Version = '1.4'; License = 'MIT'; Source = 'https://github.com/GPUOpen-LibrariesAndSDKs/ADLX/tree/V1.4/SDK/Include'
+        Licenses = @(); Notices = @(); Note = 'the layout of its C interfaces, translated into thermi-sensors'
+        Copyright = 'Copyright Advanced Micro Devices, Inc. All rights reserved.'
+    }
+}
 $tables = foreach ($project in $programs.Keys) {
     $title, $lead = $programs[$project]
-    [pscustomobject]@{ Title = $title; Lead = $lead; Rows = @(Get-NuGetRows $project) + @(Get-RuntimeRows $project) }
+    $own = @($translated[$project] | Where-Object { $_ })
+    [pscustomobject]@{ Title = $title; Lead = $lead; Rows = @(Get-NuGetRows $project) + @(Get-RuntimeRows $project) + $own }
 }
 $page = @(Get-NpmRows)
 # Each library and version once, in one order, so the text a license shows, its first library's, is the same on every run.

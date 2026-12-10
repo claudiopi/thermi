@@ -20,7 +20,7 @@ internal interface IChildDevices : IDisposable
     /// <summary>The coolers the child can set once its devices opened: the GPUs' child's NVIDIA and AMD ones; none before.</summary>
     IReadOnlyList<CoolerControl> Coolers => [];
 
-    /// <summary>The cards AMD's ADLX library tunes, which only the GPUs' child sets; none until ADLX is bound.</summary>
+    /// <summary>The cards AMD's ADLX library tunes, which only the GPUs' child sets; none in a child of any other kind.</summary>
     IAdlxFans Adlx => NoAdlxFans.Instance;
 
     Task<IReadOnlyList<ChildDevice>> OpenAsync();

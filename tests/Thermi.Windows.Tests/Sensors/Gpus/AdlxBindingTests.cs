@@ -45,9 +45,12 @@ public sealed class AdlxBindingTests
         Assert.Equal(AdlxResult.Ok, card.Write(curve));
         Assert.True(card.Read().Fans?.Same(curve));
         Assert.Equal(AdlxResult.Ok, card.ResetToFactory());
-        (adlx.Answer, var reset) = (18, card.Write(curve));
-        (adlx.Answer, var failed) = (3, card.Write(curve));
-        (adlx.Answer, var orphan) = (11, card.Write(curve));
+        adlx.Answer = 18;
+        var reset = card.Write(curve);
+        adlx.Answer = 3;
+        var failed = card.Write(curve);
+        adlx.Answer = 11;
+        var orphan = card.Write(curve);
         Assert.Equal((AdlxResult.ResetNeeded, AdlxResult.Failed, AdlxResult.Orphan, 1), (reset, failed, orphan, adlx.Resets));
 
         Assert.Equal(AdlxResult.Orphan, card.Read().Result);
