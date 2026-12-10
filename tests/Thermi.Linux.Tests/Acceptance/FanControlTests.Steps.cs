@@ -19,8 +19,7 @@ namespace Thermi.Linux.Tests.Acceptance;
 /// </summary>
 public sealed partial class FanControlTests
 {
-    // Every header's pwmN_enable and pwmN: held at 60 %; given back, the automatic one keeping the last duty thermi wrote;
-    // and at 100 %.
+    // Every header's pwmN_enable and pwmN: held at 60 %; given back, the automatic one keeping the last duty thermi wrote; and at 100 %.
     private const string Held = "1 153 1 153 1 153";
 
     private const string Back = "5 153 1 200 1 255";
@@ -189,14 +188,15 @@ public sealed partial class FanControlTests
         using var advanced = new SemaphoreSlim(0);
         using var gaveUp = new SemaphoreSlim(0);
         var failing = new StrongBox<bool>();
-        using (new FanLoop(run.Time, () => Step(fans, failing, stepped, advanced), _ => stepped.Release(), () => { fans.Unstepped(); gaveUp.Release(); }))
+        var wait = new StrongBox<int>();
+        using (new FanLoop(run.Time, () => Step(fans, failing, stepped, advanced, wait), _ => stepped.Release(), () => { fans.Unstepped(); gaveUp.Release(); }))
         {
             async Task Seconds(int count, string? until = null)
             {
                 for (var second = 0; second < count && run.Modes() != until; second++)
                 {
                     run.Time.Advance(TimeSpan.FromSeconds(1));
-                    advanced.Release();
+                    _ = Interlocked.Exchange(ref wait.Value, 0) == 1 && advanced.Release() >= 0;
                     Assert.True(await stepped.WaitAsync(Bound.Line, cancel));
                 }
             }
@@ -210,7 +210,7 @@ public sealed partial class FanControlTests
             failing.Value = false;
             await Seconds(30, Held);
             Assert.Equal(Held, run.Modes());
-            advanced.Release();
+            _ = Interlocked.Exchange(ref wait.Value, 0) == 1 && advanced.Release() >= 0;
         }
 
         fans.Failed(new InvalidOperationException("A test's failure."));
@@ -220,7 +220,7 @@ public sealed partial class FanControlTests
     }
 
     // A step that completes returns only once the test's clock moved on, as a slow runner's thread may.
-    private static void Step(FanControl fans, StrongBox<bool> failing, SemaphoreSlim stepped, SemaphoreSlim advanced)
+    private static void Step(FanControl fans, StrongBox<bool> failing, SemaphoreSlim stepped, SemaphoreSlim advanced, StrongBox<int> wait)
     {
         if (Volatile.Read(ref failing.Value))
         {
@@ -228,6 +228,7 @@ public sealed partial class FanControlTests
         }
 
         fans.Step();
+        Volatile.Write(ref wait.Value, 1);
         stepped.Release();
         _ = advanced.Wait(Bound.Line);
     }
