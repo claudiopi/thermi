@@ -13,6 +13,9 @@ internal sealed partial class FanControl
 {
     private readonly FanCalibrations _calibrations = new();
 
+    // A calibration asked before the GPUs' coolers settled, which runs once they do.
+    private bool _calibrateSettled;
+
     /// <summary>
     /// The PC goes to sleep: a calibration runs its fan at 100 % now, before the PC sleeps, and stops, so the fan is held at
     /// 100 % on waking, never at the calibration's duty (docs/adr/0044-fans-are-set-by-the-sensor-service-within-limits-it-keeps.md).
@@ -55,11 +58,13 @@ internal sealed partial class FanControl
         }
     }
 
-    // A calibration's number above the last one run calibrates every offered header, once.
+    // A calibration's number above the last one run calibrates every offered header, once, as soon as the GPUs' coolers are
+    // as offered once ADLX woke, so a card ADLX tunes is never calibrated as Overdrive 5's.
     private void AskedToCalibrate()
     {
+        _calibrateSettled = parts.Coolers?.Settled == false;
         var asked = FanSwitch.Number(parts.Value(FanSwitch.Calibration));
-        if (asked <= FanSwitch.Number(parts.Value(FanSwitch.Calibrated)) || !_calibrations.Idle)
+        if (_calibrateSettled || asked <= FanSwitch.Number(parts.Value(FanSwitch.Calibrated)) || !_calibrations.Idle)
         {
             return;
         }

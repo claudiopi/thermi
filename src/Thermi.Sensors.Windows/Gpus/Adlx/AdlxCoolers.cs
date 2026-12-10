@@ -52,13 +52,12 @@ internal sealed class AdlxCoolers(IAdlxFans adlx)
     }
 
     /// <summary>
-    /// Each control the line hands over without the found state an ADLX mark carries, which Overdrive 5 held: it stays the
-    /// library's for the process, so it goes back or is adopted through it, though ADLX has not answered, unless ADLX already
-    /// tunes its card here.
+    /// Each control the line hands over whose mark says Overdrive 5 held it: it stays the library's for the process, so it
+    /// goes back or is adopted through it, however ADLX answers, unless ADLX already tunes its card here.
     /// </summary>
     public void Overdrive(CoolerLine line)
     {
-        foreach (var control in line.Adopt.Where(control => line.Found?.ContainsKey(control) != true))
+        foreach (var control in line.Overdrive ?? [])
         {
             adlx.Free(control);
         }
@@ -84,7 +83,10 @@ internal sealed class AdlxCoolers(IAdlxFans adlx)
         }
     }
 
-    /// <summary>A live child's line: cards to adopt held as they are, each duty set, and each held card it leaves out given back.</summary>
+    /// <summary>
+    /// A live child's line: cards to adopt held as they are, each duty set where the line carries the card's found state, as
+    /// the host holds a card ADLX tunes only with it, and each held card it leaves out given back.
+    /// </summary>
     public void Heard(CoolerLine line)
     {
         Remember(line);
@@ -97,7 +99,7 @@ internal sealed class AdlxCoolers(IAdlxFans adlx)
         _taken.RemoveWhere(control => !line.Duties.ContainsKey(control));
         foreach (var card in cards.Where(card => !_taken.Contains(card.Control)))
         {
-            if (line.Duties.TryGetValue(card.Control, out var duty))
+            if (line.Duties.TryGetValue(card.Control, out var duty) && line.Found?.ContainsKey(card.Control) == true)
             {
                 if (_returning.Remove(card.Control))
                 {

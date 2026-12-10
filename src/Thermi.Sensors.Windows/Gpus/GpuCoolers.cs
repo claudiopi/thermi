@@ -27,7 +27,7 @@ internal sealed record CoolersSaid(IReadOnlyList<string> Holding, bool Kept, lon
 /// after a death, hands back every NVIDIA cooler it opened, whatever its index now, and the AMD ones the host names, with
 /// the host's first line, and ends, or as its pipe breaks; the host ends one that hears nothing. A card ADLX tunes goes
 /// through <see cref="AdlxCoolers"/> alone, the same ways, and the library's control never touches it; a cooler a line
-/// hands over without an ADLX mark's found state was Overdrive 5's, and goes back or is adopted through it.
+/// hands over whose mark says Overdrive 5 held it goes back or is adopted through it, freed before ADLX starts.
 /// </summary>
 internal sealed class GpuCoolers : IDisposable
 {
@@ -144,8 +144,8 @@ internal sealed class GpuCoolers : IDisposable
                 return null;
             }
 
-            _adlx.Wake();
             _adlx.Overdrive(line);
+            _adlx.Wake();
             if (_givesBack)
             {
                 return SetEveryDefault(line.All ? null : line.Adopt, line) ? 0 : ChildExits.NotBack;

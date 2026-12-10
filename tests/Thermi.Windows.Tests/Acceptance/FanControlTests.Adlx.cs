@@ -216,15 +216,16 @@ public sealed partial class FanControlTests
 
         public AdlxNews News { get; } = new();
 
-        public CardRead Read() => Locked(() => ReadFails-- > 0 ? new CardRead(AdlxResult.Failed, null) : new CardRead(AdlxResult.Ok, _fans));
+        public CardRead Read() => Locked(() => Down ? new CardRead(AdlxResult.Orphan, null)
+            : ReadFails-- > 0 ? new CardRead(AdlxResult.Failed, null) : new CardRead(AdlxResult.Ok, _fans));
 
         public bool IsValid(CardFans fans) => fans.Curve.All(point => point.Duty >= Ranges.MinSpeed && point.Duty <= Ranges.MaxSpeed);
 
         public AdlxResult Write(CardFans fans) => Locked(() =>
         {
-            if (_autoTuning)
+            if (Down || _autoTuning)
             {
-                return AdlxResult.ResetNeeded;
+                return Down ? AdlxResult.Orphan : AdlxResult.ResetNeeded;
             }
 
             if (!IsValid(fans) || WriteFails-- > 0)
@@ -240,6 +241,11 @@ public sealed partial class FanControlTests
 
         public AdlxResult ResetToFactory() => Locked(() =>
         {
+            if (Down)
+            {
+                return AdlxResult.Orphan;
+            }
+
             (_autoTuning, _fans, Resets) = (false, Defaults, Resets + 1);
             return AdlxResult.Ok;
         });

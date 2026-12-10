@@ -28,13 +28,14 @@ public sealed class AdlxBindingTests
     // ADLX starts, which may fail first, then offers the GPU the library names alone, and leaves to the library one two alike
     // GPUs claim; its ranges, defaults, curve, automatic tuning and checks read, its writes land, and ADLX's results map to
     // the seam's. An orphan's result, from a write or while ADLX starts, keeps the card listed, answering it, calling nothing
-    // more, until ADLX starts again. Every slot it calls is the one the headers name, each object it took is released, once,
+    // more, until ADLX starts again. A control freed for Overdrive 5 before a start, across an orphan's, is never taken, and
+    // one ADLX tunes is never freed. Every slot it calls is the one the headers name, each object it took is released, once,
     // and what the child says of it is cut to what the host reads.
     [Fact]
     public void TheBindingCallsTheSlotsAdlxsHeadersLayOut()
     {
         var time = new FakeTimeProvider();
-        using var adlx = new FakeAdlx("1.3") { FailStarts = 1 };
+        using var adlx = new FakeAdlx("1.3");
         using (var old = new AdlxFans(() => adlx.Exports, () => Lhm, time, new AdlxNews()))
         using (var absent = new AdlxFans(() => null, () => Lhm, time, new AdlxNews()))
         {
@@ -44,13 +45,24 @@ public sealed class AdlxBindingTests
         }
 
         adlx.Version = "1.4";
+        using (var freed = new AdlxFans(() => adlx.Exports, () => Lhm, time, new AdlxNews()))
+        {
+            freed.Free(Card);
+            adlx.OrphanOn = "Pnp";
+            freed.Wake();
+            time.Advance(AdlxFans.Again);
+            Assert.Equal((0, false), (freed.Cards().Count, freed.MayTune(Card)));
+        }
+
+        adlx.FailStarts = 1;
         var news = new AdlxNews();
         var fans = new AdlxFans(() => adlx.Exports, () => Lhm, time, news);
-        Assert.Equal((0, 0, true), (fans.Cards().Count, adlx.Started, fans.MayTune(Apu)));
+        Assert.Equal((0, 2, true), (fans.Cards().Count, adlx.Started, fans.MayTune(Apu)));
         fans.Wake();
-        Assert.Equal((0, 1, true), (fans.Cards().Count, adlx.Started, fans.MayTune(Apu)));
+        Assert.Equal((0, 3, true), (fans.Cards().Count, adlx.Started, fans.MayTune(Apu)));
         time.Advance(AdlxFans.Again);
         var card = Assert.Single(fans.Cards());
+        fans.Free(Card);
         Assert.Equal((Adlx14, Card, "GPU Fan", new CardRanges(20, 100)), (adlx.Asked, card.Control, card.Name, card.Ranges));
         Assert.Equal((true, false, false, false), (fans.MayTune(Card), fans.MayTune(Twins), fans.MayTune(Apu), fans.MayTune("/gpu-nvidia/0/control/0")));
         Assert.True(card.Defaults.Same(FakeAdlx.Defaults));
@@ -81,7 +93,7 @@ public sealed class AdlxBindingTests
         Assert.Same(card, Assert.Single(fans.Cards()));
         Assert.Equal(AdlxResult.Ok, card.Read().Result);
         fans.Dispose();
-        Assert.Equal((4, 3, 0, 0), (adlx.Started, adlx.Terminated, adlx.Wrong, adlx.Held));
+        Assert.Equal((6, 5, 0, 0), (adlx.Started, adlx.Terminated, adlx.Wrong, adlx.Held));
         var longest = new string('c', AdlxSaid.LongestAbout);
         news.Card(AdlxSaying.NotBack, longest + "c", AdlxSaid.Largest + 1);
         news.Card(AdlxSaying.Taken, Card, -1);

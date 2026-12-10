@@ -99,15 +99,20 @@ public sealed partial class FanControlTests
 
     /// <summary>
     /// A process's handle on ADLX's cards, as the real one answers: none once the process is gone, nor before the host's
-    /// first line woke ADLX, until which every AMD GPU's control may be ADLX's; and a control freed for Overdrive 5 is the
-    /// library's for the life of the process.
+    /// first line woke ADLX, until which every AMD GPU's control may be ADLX's; a card it matched stays listed while ADLX is
+    /// down, answering an orphan's result; and a control freed for Overdrive 5 is the library's for the life of the process.
     /// </summary>
     private sealed class Handle(AdlxCard adlx, Child child) : IAdlxFans
     {
         private readonly HashSet<string> _free = new(StringComparer.Ordinal);
         private bool _woken;
+        private bool _matched;
 
-        public IReadOnlyList<IAdlxCard> Cards() => child.Exit is null && _woken ? [.. adlx.Cards().Where(card => !_free.Contains(card.Control))] : [];
+        public IReadOnlyList<IAdlxCard> Cards()
+        {
+            _matched |= _woken && adlx.Cards().Count > 0 && !_free.Contains(adlx.Control);
+            return child.Exit is null && _matched ? [adlx] : [];
+        }
 
         public bool MayTune(string control) => !_free.Contains(control) && adlx.MayTune(control, answered: _woken);
 
