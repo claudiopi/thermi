@@ -83,6 +83,9 @@ internal sealed partial class ChildHost : IGpuCoolers, IDisposable
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
 
+            // A child that exited since the last tick no longer holds the next back, as the tick that would see it may be late.
+            Ended();
+            EndRetired();
             var first = _ticks is null || (_reads == 0 && _time.GetElapsedTime(_lastRead) >= _periods.Linger);
             _ticks ??= _time.CreateTimer(_ => Ticked(), null, _periods.Tick, _periods.Tick);
             started = first && _read is null && _starting is null && MayStart ? Start() : null;
