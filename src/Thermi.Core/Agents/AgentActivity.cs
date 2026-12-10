@@ -98,11 +98,20 @@ public static partial class AgentActivity
     {
         bool on => JsonValue.Create(on),
         double number => JsonValue.Create(number),
-        int number => JsonValue.Create(number),
+        // A count, which a reading's unit never follows.
+        int count => new JsonObject { ["count"] = count },
         string text => JsonValue.Create(text),
         Enum choice => new JsonObject { ["choice"] = string.Concat(choice.GetType().Name, ".", choice.ToString()) },
-        // Named as the window names it, but by a sensor's name, which only the window knows.
-        UnnamedItem { Item: var item } => Written(Metrics.Find(item.Metric ?? item.Auto) is { } metric ? metric.Name : item.Id),
+        // What names it, which the window names by the sensors it knows as it shows the line.
+        UnnamedItem { Item: var item } => new JsonObject
+        {
+            ["unnamed"] = new JsonObject
+            {
+                ["id"] = item.Id,
+                ["metric"] = item.Metric ?? item.Auto,
+                ["sensor"] = item.Sensor ?? (item.Sensors is [var first, ..] ? first : null),
+            },
+        },
         _ => null,
     };
 
@@ -142,6 +151,9 @@ public static partial class AgentActivity
 
     private static object? Read(JsonNode? value) => value switch
     {
+        JsonObject count when count["count"] is JsonValue number && number.GetValueKind() == JsonValueKind.Number => number.GetValue<int>(),
+        JsonObject named when named["unnamed"] is JsonObject item => new UnnamedItem(
+            new ItemConfig { Id = Text(item["id"]) ?? "", Metric = Text(item["metric"]), Sensor = Text(item["sensor"]) }),
         JsonObject choice => Text(choice["choice"]) is { } key ? new ChoiceKey(key) : null,
         JsonValue one when one.GetValueKind() is JsonValueKind.True or JsonValueKind.False => one.GetValue<bool>(),
         JsonValue one when one.GetValueKind() == JsonValueKind.Number => one.GetValue<double>(),

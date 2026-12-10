@@ -7,6 +7,7 @@ using Thermi.Cli.Commands;
 using Thermi.Core.Agents;
 using Thermi.Core.Editing;
 using Thermi.Core.Look;
+using Thermi.Core.Sensors;
 using Thermi.Core.Settings;
 using Thermi.Core.Translations;
 using Thermi.Tests.Agents;
@@ -147,17 +148,24 @@ public sealed class AgentSwitchTests : IDisposable
         Assert.False((await session.CallAsync("config")).Error);
     });
 
-    // An edit of each kind of value, a choice, a reading's number, a switch and the name of an item that had none, says in the
-    // window's language what it changed, as the Undo button names that step, and a switch says where it went.
+    // An edit of each kind of value, a choice, a reading's number, a count, a switch and the name of an item that had none, by
+    // its metric or its sensor, says in the window's language what it changed, as the Undo button names that step, and a
+    // switch says where it went, but for hiding an overlay, which is the button's act.
     [Theory]
     [InlineData("""{"kind":"thermi","field":"history","value":"off"}""", false)]
     [InlineData("""{"kind":"threshold","item":"cpu.temperature","warning":80}""", false)]
+    [InlineData("""{"kind":"item","item":"cpu.temperature","field":"smooth","value":3}""", false)]
     [InlineData("""{"kind":"item","item":"cpu.temperature","field":"notify","value":true}""", true)]
+    [InlineData("""{"kind":"overlay","overlay":0,"field":"hidden","value":true}""", false)]
     [InlineData(Rename, false)]
+    [InlineData("""{"kind":"item","item":"fan","field":"name","value":"Fan"}""", false)]
     public async Task AnAgentsEditSaysWhatItChangedInTheWindowsLanguage(string edit, bool turnedOn)
     {
         var log = Path.Combine(Path.GetDirectoryName(_rig.Folder.File)!, "thermi-agents.log");
-        _rig.Folder.Write(ThermiConfigJson.Write(new ThermiConfig()));
+        var known = TestRecordings.Read(TestRecordings.Admin);
+        var settings = new ThermiConfig();
+        var fan = new ItemConfig { Id = "fan", Sensor = known.Sensors.First(sensor => sensor.Type == nameof(SensorKind.Fan)).Id };
+        _rig.Folder.Write(ThermiConfigJson.Write(settings with { Overlays = [settings.Overlays[0] with { Items = [.. settings.Overlays[0].Items, fan] }] }));
         StepName? step;
         using (var logs = ThermiLog.Create(log, _rig.Folder.Clock, trace: false))
         {
@@ -170,13 +178,33 @@ public sealed class AgentSwitchTests : IDisposable
         }
 
         _rig.Log = null;
-        var format = new ValueFormat(Spanish, CultureInfo.InvariantCulture);
+        var format = new ValueFormat(Spanish, CultureInfo.InvariantCulture) { Known = known };
         var view = AgentActivity.View("", AgentActivity.Changes(AgentsLog.Lines(log)), format, TimeZoneInfo.Utc);
 
         Assert.NotNull(step);
         var said = turnedOn
             ? Spanish.Format(CultureInfo.InvariantCulture, UndoText.Change, Spanish.Of(step.Field), Spanish.Of(UndoText.Off), Spanish.Of(UndoText.On))
             : StepTexts.Of(step, format);
+        Assert.Equal(said, Assert.Single(view.Changes).What);
+    }
+
+    // A line the window cannot word says what it logged: a change of another kind, as a look's name, or one the file's reader
+    // edited past reading; an edit an earlier thermi-cli logged without its step says no more than its kind.
+    [Theory]
+    [InlineData("Dark", "Dark")]
+    [InlineData("""{"step":{"field":"Size",""", """{"step":{"field":"Size",""")]
+    [InlineData("""{"kind":"thermi","field":"history","value":"off"}""", "")]
+    public void ALineTheWindowCannotWordSaysWhatItLogged(string logged, string said)
+    {
+        var log = Path.Combine(Path.GetDirectoryName(_rig.Folder.File)!, "thermi-agents.log");
+        using (var logs = ThermiLog.Create(log, _rig.Folder.Clock, trace: false))
+        {
+            var cli = logs.CreateLogger("Thermi.Cli");
+            AgentRun.Changed(cli, AgentDid.Edit, logged);
+        }
+
+        var format = new ValueFormat(Spanish, CultureInfo.InvariantCulture);
+        var view = AgentActivity.View("", AgentActivity.Changes(AgentsLog.Lines(log)), format, TimeZoneInfo.Utc);
         Assert.Equal(said, Assert.Single(view.Changes).What);
     }
 
