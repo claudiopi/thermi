@@ -38,6 +38,16 @@ Components: main
 Signed-By: /usr/share/keyrings/thermi.asc
 EOF
 fi
+# The drop-in that lets unattended-upgrades install thermi's versions follows the repository file, which the updates switch
+# turns: there while it is on, gone while an Enabled line says no, so an install whose repository was added before the
+# switch gains it with its next update, and one turned off stays off.
+if [ -f /etc/apt/sources.list.d/thermi.sources ] && [ -d /etc/apt/apt.conf.d ]; then
+    if grep -qiE '^enabled:[[:space:]]*(no|false|off)[[:space:]]*$' /etc/apt/sources.list.d/thermi.sources; then
+        rm -f /etc/apt/apt.conf.d/52thermi-unattended
+    elif [ ! -e /etc/apt/apt.conf.d/52thermi-unattended ]; then
+        echo 'Unattended-Upgrade::Origins-Pattern { "origin=thermi"; };' > /etc/apt/apt.conf.d/52thermi-unattended
+    fi
+fi
 if [ -n "@REPOSITORY@" ] && [ -e /etc/pki/rpm-gpg/RPM-GPG-KEY-thermi ] && [ -d /etc/yum.repos.d ] && [ ! -e /etc/yum.repos.d/thermi.repo ]; then
     cat > /etc/yum.repos.d/thermi.repo <<'EOF'
 [thermi]

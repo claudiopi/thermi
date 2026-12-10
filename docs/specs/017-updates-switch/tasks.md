@@ -16,7 +16,7 @@ Each step's layer: A1, A4, A7, A10 and A11 in `Thermi.Tests`, on Core's rules, `
 ## B3. Each OS
 
 - [x] T4. Windows: `updates-off`, `channel-beta` and `channel-stable` in the elevated mode, the per-user values, the service's and the user's host's read before each step, and About without "Turn on updates" (R6 to R8, R16, R17).
-- [ ] T5. Linux: the `updates` verb with `on`, `off`, `beta` and `stable`, the polkit action, pkexec's exit codes, the drop-in in `postinstall.sh` and out in `postremove.sh` (R10 to R12, R16).
+- [x] T5. Linux: the `updates` verb with `on`, `off`, `beta` and `stable`, the polkit action, pkexec's exit codes, the drop-in in `postinstall.sh` and out in `postremove.sh` (R10 to R12, R16).
 - [ ] T6. macOS: `autoUpdates` and `channel` in the state, written under the check's lock, read before each check, the channel's manifest under `v1/macos/` (R9, R16, R17).
 
 ## B4. Agents and docs

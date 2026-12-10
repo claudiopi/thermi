@@ -1,6 +1,7 @@
 using System.CommandLine;
 using System.CommandLine.Parsing;
 using Thermi.Core;
+using Thermi.Sensors.Linux.Updates;
 
 namespace Thermi.Sensors.Linux.Serving;
 
@@ -33,6 +34,9 @@ internal sealed record SensorGiveBack(string? Root) : ISensorRequest;
 /// <summary><c>fans on</c>, <c>fans off</c> or <c>fans calibrate</c>, as root, which polkit's action runs.</summary>
 internal sealed record SensorFans(string Verb) : ISensorRequest;
 
+/// <summary><c>updates on</c>, <c>off</c>, <c>beta</c> or <c>stable</c>, as root, which polkit's action runs.</summary>
+internal sealed record SensorUpdates(string Verb) : ISensorRequest;
+
 /// <summary><c>thermi-sensors</c>' command line on Linux, parsed before the sensors are opened.</summary>
 internal static class SensorCommands
 {
@@ -46,6 +50,13 @@ internal static class SensorCommands
             var fans = args is [_, var verb] && FanVerbs.Contains(verb, StringComparer.Ordinal) ? new SensorFans(verb) : null;
             errors = fans is null ? ["fans takes one of on, off or calibrate, and nothing else."] : [];
             return fans;
+        }
+
+        if (args is ["updates", ..])
+        {
+            var updates = args is [_, var verb] && UpdatesVerbs.Verbs.Contains(verb, StringComparer.Ordinal) ? new SensorUpdates(verb) : null;
+            errors = updates is null ? ["updates takes one of on, off, beta or stable, and nothing else."] : [];
+            return updates;
         }
 
         var options = new Options();
