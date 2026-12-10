@@ -111,7 +111,8 @@ internal sealed class OracleFans : IFans
 
     private bool Calibrated(string control) => _file.Find(control)?.Calibration is not null;
 
-    private string[] Offered() => [.. Headers.Where(header => Calibrated(header.Control)).Select(header => header.Control), .. _card ? [Card] : Array.Empty<string>()];
+    private string[] Offered() =>
+        [.. Headers.Where(header => Calibrated(header.Control)).Select(header => header.Control), .. _card ? [Card] : Array.Empty<string>()];
 
     private void Calibrate()
     {
