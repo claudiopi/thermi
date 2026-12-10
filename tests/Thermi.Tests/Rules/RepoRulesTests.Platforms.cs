@@ -20,6 +20,9 @@ public sealed partial class RepoRulesTests
         ["Thermi.Sensors.Windows/Children/ChildHost.cs"] = "the sensor host's side of its children: when each starts, is read, replaced or ended",
         ["Thermi.Sensors.Windows/Children/ChildHost.Said.cs"] = "what ChildHost logs of its children's lines, beside it",
         ["Thermi.Sensors.Windows/Children/ChildHost.Coolers.cs"] = "ChildHost's handing of the GPUs' coolers between its children, beside it",
+        ["Thermi.Sensors.Windows/Children/ChildHost.Adlx.cs"] = "what ChildHost tells the GPUs' child of the cards AMD's ADLX tunes, beside it",
+        ["Thermi.Sensors.Windows/Gpus/IAdlxFans.cs"] = "the cards AMD's ADLX library tunes, as its driver's amdadlx64.dll, on Windows alone, answers",
+        ["Thermi.Sensors.Windows/Gpus/AdlxCoolers.cs"] = "the GPUs' child's curves on the cards AMD's ADLX library tunes, on Windows alone",
         ["Thermi.Sensors.Windows/Children/HostedChild.cs"] = "a child ChildHost started: its silence, its first line's wait and what the host said of it",
         ["Thermi.Sensors.Windows/Children/ChildCommand.cs"] = "what ChildHost starts for each child: thermi-sensors.exe beside it, its argument and periods",
         ["Thermi.Sensors.Windows/Service/ProcessText.cs"] = "the command line and environment block CreateProcess takes, as Windows' rules write them",
@@ -394,7 +397,4 @@ public sealed partial class RepoRulesTests
         RegexOptions.ExplicitCapture,
         matchTimeoutMilliseconds: 1000)]
     private static partial Regex BaseList();
-
-    [GeneratedRegex(@"//.*$", RegexOptions.Multiline, matchTimeoutMilliseconds: 1000)]
-    private static partial Regex CodeComment();
 }

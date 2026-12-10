@@ -299,10 +299,11 @@ public sealed partial class FanControlTests
         private readonly List<Child> _children = [];
 
         private readonly string _kind;
+        private readonly IAdlxFans? _adlx;
 
-        public GpusChild(FakeTimeProvider time, string kind)
+        public GpusChild(FakeTimeProvider time, string kind, IAdlxFans? adlx = null)
         {
-            (_time, _kind) = (time, kind);
+            (_time, _kind, _adlx) = (time, kind, adlx);
             Host = NewHost();
             _ = Host.BeginAsync();
             Last.Line();
@@ -325,6 +326,9 @@ public sealed partial class FanControlTests
 
         /// <summary>How many lines with a duty in them the host wrote to a child alive.</summary>
         public int Sent => _children.Sum(child => child.Sent);
+
+        /// <summary>Waits until every child read every line the host wrote it.</summary>
+        public void Caught() => Assert.True(SpinWait.SpinUntil(() => _children.TrueForAll(child => child.Caught), TimeSpan.FromSeconds(10)));
 
         /// <summary>The child started last.</summary>
         public Child Last => _children[^1];
@@ -372,7 +376,7 @@ public sealed partial class FanControlTests
         private Child Start(Action<IChild, ChildLine> line, bool givesBack)
         {
             var offer = new CoolerOffer(GpuControl, "GPU Fan", _kind, NvidiaCard.Minimum);
-            _children.Add(new Child(_time, new CoolerControl(offer, new CardControl(Card)), line, givesBack));
+            _children.Add(new Child(_time, new CoolerControl(offer, new CardControl(Card)), line, givesBack, _adlx));
             if (givesBack && GiveBackDies)
             {
                 GiveBackDies = false;

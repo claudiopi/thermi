@@ -42,5 +42,11 @@ public static class ChildExits
     /// <summary>The GPUs' child gave its coolers back to their cards and ended itself, as its host fell silent or closed its pipe.</summary>
     public const int Unheard = 0x54480003;
 
+    /// <summary>
+    /// A give-back child some of whose cards ADLX tunes did not read back what it wrote, so their marks stay, and the next
+    /// child hands them back after the rest (docs/adr/0047-amd-gpus-fans-are-set-through-adlx.md).
+    /// </summary>
+    public const int NotBack = 0x54480004;
+
     public static bool IsSilence(int code) => code is Ended or Stuck or Unheard;
 }

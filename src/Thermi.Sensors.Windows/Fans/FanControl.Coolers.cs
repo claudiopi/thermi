@@ -8,9 +8,10 @@ namespace Thermi.Sensors.Windows.Fans;
 /// The GPUs' coolers (docs/adr/0044-fans-are-set-by-the-sensor-service-within-limits-it-keeps.md): the rules run them as a
 /// board's fans, NVIDIA's with no calibration, AMD's once one saw their fan follow, with the driver's minimum as their
 /// floor, and each is marked in <c>fans.json</c> before its first duty; but the GPUs' child sets them, which is sent every
-/// held cooler's duty each second, and once more after one went back. Its way back is its card's own mode, which the child
-/// sets for a cooler a line leaves out, and for every one once the host is silent for 5 s; its mark is cleared once the
-/// child's line no longer holds it.
+/// held cooler's duty each second, and a line each second after one went back until the child no longer holds it. Its way
+/// back, which the child takes for a cooler a line leaves out, and for every one once the host is silent for 5 s, is its
+/// card's own mode, or for a card ADLX tunes the curve and Zero RPM state its mark found
+/// (docs/adr/0047-amd-gpus-fans-are-set-through-adlx.md); its mark is cleared once the child's line no longer holds it.
 /// </summary>
 internal sealed partial class FanControl
 {
@@ -19,6 +20,12 @@ internal sealed partial class FanControl
     // Coolers sent back to their card whose marks wait for the child to say so, with why each went back.
     private readonly Dictionary<string, string> _unmarked = new(StringComparer.Ordinal);
     private IReadOnlyList<CoolerOffer> _coolerOffers = [];
+
+    // Cards ADLX tunes the person just said yes to, those whose next line is their first write since, and those another
+    // program took. A yes lets one reset through, never a later hold's: automatic tuning on again is another program's.
+    private readonly HashSet<string> _agreedNow = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _resetNext = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _takenCards = new(StringComparer.Ordinal);
 
     // Whether a cooler went back since the child was last told, which it learns from the next line.
     private bool _coolerBack;
@@ -35,23 +42,23 @@ internal sealed partial class FanControl
         return _coolerOffers.Where(cooler => cooler.Control != calibrating).Select(cooler =>
         {
             var entry = _file.Find(cooler.Control) ?? new FanEntry(cooler.Control);
-            return FanSetup.Of(entry, on, null, null, full, CoolerFloor(cooler, entry));
+            return FanSetup.Of(entry, on && (!cooler.AsksYes || entry.Agreed), null, null, full, CoolerFloor(cooler, entry));
         });
     }
 
     private List<CoolerOffer> OfferedCoolers() => [.. (parts.Coolers?.Coolers ?? []).Where(cooler => CoolerOffer(cooler).Offered)];
 
     // A cooler whose duty has to read back, as AMD's through Overdrive 5, is offered once a calibration saw its fan follow on
-    // the card it is on now, and asks for one where none checked it yet.
+    // the card it is on now, and asks for one where none checked it yet; a card ADLX tunes reads its curve back itself.
     private FanOffer CoolerOffer(CoolerOffer cooler) =>
         FanChips.Default.Offer(new FanChip(HostOs.Windows, cooler.Kind, cooler.Name)
         {
             Library = parts.Library,
-            ReadBack = _file.Find(cooler.Control)?.Calibration is not { } checkedOn ? null
+            ReadBack = cooler.AsksYes ? true
+                : _file.Find(cooler.Control)?.Calibration is not { } checkedOn ? null
                 : checkedOn.Fan is not null && Volatile.Read(ref _shown) is { } shown && !checkedOn.Outdated(shown, checkedOn.Board),
         });
 
-    // The coolers a calibration checks before they are offered.
     private IEnumerable<string> UncheckedCoolers() =>
         (parts.Coolers?.Coolers ?? []).Where(cooler => CoolerOffer(cooler).Refusal == FanRefusal.IgnoresItsDuty).Select(cooler => cooler.Control);
 
@@ -65,11 +72,27 @@ internal sealed partial class FanControl
         {
             CoolerBack(decision.Control, Why(decision.State));
         }
-        else if (_coolers.ContainsKey(decision.Control) || MarkHeld(decision))
+        else if (_coolers.ContainsKey(decision.Control) || HoldCooler(decision))
         {
             _coolers[decision.Control] = duty;
             _unmarked.Remove(decision.Control);
         }
+    }
+
+    private bool HoldCooler(FanDecision decision)
+    {
+        var offer = _coolerOffers.FirstOrDefault(cooler => cooler.Control == decision.Control);
+        if (offer is { AsksYes: true, Found: null } || !MarkHeld(decision, offer is { AsksYes: true } ? offer.Found : null))
+        {
+            return false;
+        }
+
+        if (_agreedNow.Remove(decision.Control))
+        {
+            _resetNext.Add(decision.Control);
+        }
+
+        return true;
     }
 
     private void CoolerBack(string control, string why)
@@ -78,6 +101,7 @@ internal sealed partial class FanControl
         {
             _unmarked[control] = why;
             _coolerBack = true;
+            _agreedNow.Remove(control);
         }
     }
 
@@ -100,7 +124,11 @@ internal sealed partial class FanControl
             return;
         }
 
-        if (_coolers.Count > 0 || _coolerBack)
+        CardsTaken(coolers);
+        var find = Finding();
+        coolers.Tune(FoundCards(), [.. _resetNext], find);
+        _resetNext.Clear();
+        if (_coolers.Count > 0 || _coolerBack || _unmarked.Count > 0 || find.Count > 0)
         {
             coolers.Send(new Dictionary<string, double>(_coolers, StringComparer.Ordinal));
             _coolerBack = false;
@@ -108,6 +136,36 @@ internal sealed partial class FanControl
 
         Unmark(coolers);
     }
+
+    // A card another program set the curve of goes back as it stands, its yes taken back, so its next curve asks again.
+    private void CardsTaken(IGpuCoolers coolers)
+    {
+        foreach (var control in coolers.Taken.Where(control => _file.Find(control)?.Agreed == true).ToList())
+        {
+            CoolerBack(control, Why(FanState.Taken));
+            _takenCards.Add(control);
+            _file = _file.Agreed(control, yes: false);
+            Save();
+        }
+    }
+
+    private void Agreed(string control)
+    {
+        if (!_coolers.ContainsKey(control) && OfferedCoolers().Exists(cooler => cooler is { AsksYes: true } && cooler.Control == control))
+        {
+            _takenCards.Remove(control);
+            _agreedNow.Add(control);
+            _file = _file.Agreed(control, yes: true);
+            Save();
+        }
+    }
+
+    private Dictionary<string, CardFans> FoundCards() =>
+        _file.Fans.Where(fan => CardFans.IsComplete(fan.Held?.Card)).ToDictionary(fan => fan.Control, fan => fan.Held!.Card!, StringComparer.Ordinal);
+
+    // The cards the person said yes to that may be held soon, whose found state the child then reads, and no other.
+    private List<string> Finding() =>
+        _on ? [.. _file.Fans.Where(fan => fan.Agreed && !_coolers.ContainsKey(fan.Control)).Select(fan => fan.Control)] : [];
 
     // A cooler's mark goes only once the child's line says it went back, so a child or a host that dies first leaves it marked.
     private void Unmark(IGpuCoolers coolers)
@@ -128,7 +186,8 @@ internal sealed partial class FanControl
         var entry = _file.Find(cooler.Control);
         var pending = CoolerOffer(cooler) is { Refusal: FanRefusal.IgnoresItsDuty } && entry?.Calibration is null;
         var offer = pending ? new FanOffer(null) : CoolerOffer(cooler);
-        var viewed = FanViewFan.Of(cooler.Control, cooler.Name, entry, offer, _shown, _states.GetValueOrDefault(cooler.Control, FanState.Auto));
+        var state = _takenCards.Contains(cooler.Control) ? FanState.Taken : _states.GetValueOrDefault(cooler.Control, FanState.Auto);
+        var viewed = FanViewFan.Of(cooler.Control, cooler.Name, entry, offer, _shown, state);
         return pending ? viewed : viewed with { Floor = CoolerFloor(cooler, entry) };
     }
 
@@ -157,4 +216,17 @@ internal interface IGpuCoolers
 
     /// <summary>Hands back every cooler, as a run that ended with <c>fans.json</c> unread may have held any.</summary>
     void GiveEveryCoolerBack();
+
+    /// <summary>
+    /// The cards ADLX tunes the child now read let go of, writing nothing, as another program set their curve
+    /// (docs/adr/0047-amd-gpus-fans-are-set-through-adlx.md).
+    /// </summary>
+    IReadOnlyList<string> Taken { get; }
+
+    /// <summary>
+    /// Each marked card ADLX tunes's curve and Zero RPM state as found, which its way back writes; the cards whose next line
+    /// is their first write after the person's yes, which may reset AMD Software's tuning to factory once; and the cards
+    /// that may be held soon, whose found state the child reads.
+    /// </summary>
+    void Tune(IReadOnlyDictionary<string, CardFans> found, IReadOnlyCollection<string> reset, IReadOnlyList<string> find);
 }

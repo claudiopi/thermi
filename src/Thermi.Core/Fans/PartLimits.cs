@@ -79,6 +79,13 @@ public static partial class PartLimits
         let part = GpuNames[sensor.Name]
         select new PartSensor(part, sensor.Id, limits[part]);
 
+    /// <summary>
+    /// The limit a card's own fan curve ramps to, by its hardware type: its core's, the lowest of its parts', as the
+    /// temperature its firmware runs the curve against may be its hot spot's.
+    /// </summary>
+    public static double Card(string hardwareType) =>
+        GpuLimits.TryGetValue(hardwareType, out var limits) ? limits.Values.Min() : Default;
+
     /// <summary>The board's chipset, VRM and system temperatures, where its chip names them.</summary>
     public static IEnumerable<PartSensor> Board(Snapshot snapshot) =>
         from sensor in snapshot.Sensors

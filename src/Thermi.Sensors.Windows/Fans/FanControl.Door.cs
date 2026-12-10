@@ -27,7 +27,11 @@ internal sealed partial class FanControl
 
     private void Take(FanMessage message)
     {
-        if (message.Kind == FanMessageKind.Full)
+        if (message.Kind == FanMessageKind.Agree)
+        {
+            Agreed(message.Control!);
+        }
+        else if (message.Kind == FanMessageKind.Full)
         {
             _fullUntil = parts.Time.GetTimestamp() + (long)(message.Full.TotalSeconds * parts.Time.TimestampFrequency);
         }

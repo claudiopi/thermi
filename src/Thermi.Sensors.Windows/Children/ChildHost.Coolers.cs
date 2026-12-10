@@ -151,7 +151,7 @@ internal sealed partial class ChildHost
 
         var seq = ++_seq;
         var line = new ArrayBufferWriter<byte>();
-        CoolerLines.WriteLine(new CoolerLine(_duties) { Adopt = [.. _adopt], Seq = seq }, line);
+        CoolerLines.WriteLine(Tuned(new CoolerLine(_duties) { Adopt = [.. _adopt], Seq = seq }), line);
         child.Unheard.Add((seq, [.. _duties.Keys, .. _adopt]));
         if (_adopt.Count > 0)
         {
@@ -201,7 +201,8 @@ internal sealed partial class ChildHost
         {
             _givingBack.Heard = true;
             var sent = new ArrayBufferWriter<byte>();
-            CoolerLines.WriteLine(new CoolerLine(new Dictionary<string, double>()) { Adopt = [.. _toGiveBack], All = _giveBackAll, Seq = ++_seq }, sent);
+            var giveBack = new CoolerLine(new Dictionary<string, double>()) { Adopt = [.. _toGiveBack], All = _giveBackAll, Seq = ++_seq };
+            CoolerLines.WriteLine(Tuned(giveBack), sent);
             process.Send(sent.WrittenSpan);
         }
 
@@ -323,8 +324,8 @@ internal sealed partial class ChildHost
         }
     }
 
-    // A give-back child that exits of its own handed back the coolers it was to; one that dies, or never says it opened,
-    // leaves them to the next child, after the rest.
+    // A give-back child that exits with 0 handed back the coolers it was to; one that dies, never says it opened, or says a
+    // card ADLX tunes did not read back what went back, leaves them to the next child, after the rest.
     private void GivingBack()
     {
         if (_givingBack is not { } child)
@@ -373,7 +374,6 @@ internal sealed partial class ChildHost
         }
     }
 
-    // The next child after a give-back child died adopts what it left.
     private void AdoptLeft()
     {
         _adopt.UnionWith(_toGiveBack);
