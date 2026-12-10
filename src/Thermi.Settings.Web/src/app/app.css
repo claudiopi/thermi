@@ -170,14 +170,9 @@ body:has([data-modal]) .t-title.t-lights::after {
   margin-inline-start: 12px;
 }
 
-/* A tab's icon shows only where the row has no room for its name, which it then stands for. */
+/* A tab's icon, beside its name, stands for it alone where the row has no room for the name. */
 .t-tab-icon {
-  display: none;
   font-size: 20px;
-}
-
-.t-compact .t-tab-icon {
-  display: inline-block;
 }
 
 /* Three tabs' icons and the narrow list's button still fit beside the tools at 600 px: the row closes up. */
@@ -192,6 +187,9 @@ body:has([data-modal]) .t-title.t-lights::after {
 
 .t-tab {
   position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   height: 32px;
   padding: 0 12px;
   border: 0;
@@ -219,7 +217,6 @@ body:has([data-modal]) .t-title.t-lights::after {
 
 /* A tab's "New", until it is first opened: a small badge in the accent, beside its name. */
 .t-tab-new {
-  margin-inline-start: 6px;
   padding: 0 5px;
   border-radius: 8px;
   background: var(--colorBrandBackground);
@@ -536,12 +533,11 @@ body:has([data-modal]) .t-title.t-lights::after {
   border-radius: 2px;
 }
 
-/* Read, never seen: live news, a button's name beside its icon, and the app's name and the tabs' giving way where the
-   title row has no room for them. */
+/* Read, never seen: live news, a button's name beside its icon, the app's name beside its mark in the title row, as
+   Windows 11's title bars with tabs show the icon alone, and the tabs' names where the row has no room for them. */
 .t-announce,
 .t-proc-hidden,
-.t-narrow .t-app > span,
-.t-compact .t-app > span,
+.t-app > span,
 .t-compact .t-tab-name {
   position: absolute;
   width: 1px;
