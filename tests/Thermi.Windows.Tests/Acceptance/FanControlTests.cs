@@ -16,8 +16,8 @@ public sealed partial class FanControlTests
 {
     private static readonly FanChoice Fixed60 = new() { Mode = FanMode.Fixed, Duty = 60 };
 
-    // Each row holds the CPU fan at 60 % for 3 s, control turned on as an administrator does, then leaves as it says, the
-    // service's stop and a failure while another program holds the bus: each gives the fan back to the board's mode and
+    // Each row lists the board's CPU fan on Auto, never written, once a client asked while control is off; then holds it at
+    // 60 % for 3 s, control turned on as an administrator does, then leaves as it says, the service's stop and a failure while another program holds the bus: each gives the fan back to the board's mode and
     // logs it, but a resume, after which the chip woke in its own mode, which sets it again once 5 s passed, and a sleep
     // during a calibration, whose fan goes to 100 % before the PC sleeps and never back to the calibration's duty.
     [Theory]
@@ -32,6 +32,10 @@ public sealed partial class FanControlTests
         using var pc = Pc.Intel();
         pc.Calibrated(1, Fixed60);
         pc.Run();
+        pc.Service.Answer(new FanMessage(FanMessageKind.Read));
+        pc.Seconds(1);
+        var off = pc.Service.Answer(new FanMessage(FanMessageKind.Read));
+        Assert.Equal((false, FanState.Auto, null), (off.On, off.Fans.Single(fan => fan.Id == pc.Control(1)).State, pc.Duty(1)));
         Assert.Equal(0, FanVerbs.Run(FanVerbs.On, pc.Elevated));
         pc.Seconds(3);
         Assert.Equal((60d, 3), (pc.Duty(1), pc.Reads));
