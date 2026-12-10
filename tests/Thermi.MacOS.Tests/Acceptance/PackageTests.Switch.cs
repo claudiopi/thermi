@@ -63,16 +63,15 @@ public sealed partial class PackageTests
         await window.WaitForExitAsync(cancel);
     }
 
-    // A person's click on the segment's word, which is what they see of the radio: a click there that opens no dialog fails
-    // saying where the word and the radio's own box are, rather than waiting on a dialog that never comes.
+    // Pressed as VoiceOver presses it: the channel is low in the page, below the window's edge on the CI's screen, where a
+    // person scrolls to it first. A press that opens no dialog fails at once rather than waiting on one that never comes.
     private static async Task PickBetaAsync(OwnSession session, int window, CancellationToken cancel)
     {
         var beta = Texts.English.Of(WindowText.ChannelBeta);
-        var radio = await WindowPage.CenterAsync(session, window, beta, cancel, "AXRadioButton");
-        var word = await WindowPage.CenterAsync(session, window, beta, cancel, "AXStaticText");
-        await Input.ClickAsync(session, word.X, word.Y, cancel);
+        await WindowPage.CenterAsync(session, window, beta, cancel, "AXRadioButton");
+        await WindowPage.PressAsync(session, window, beta, cancel, role: "AXRadioButton");
         var asked = await WindowPage.ShowsAsync(session, window, Texts.English.Of(WindowText.BetaTitle), cancel);
-        Assert.True(asked, $"A click on Beta's word at {word} opened no dialog; the radio's box is centered at {radio}.");
+        Assert.True(asked, "Pressing Beta opened no dialog.");
         await WindowPage.PressAsync(session, window, Texts.English.Of(WindowText.UseBeta), cancel);
     }
 

@@ -8,13 +8,13 @@ namespace Thermi.MacOS.Tests.Desktop;
 /// </summary>
 internal static class WindowPage
 {
-    // Presses the first button of the app of a pid's front window, page included, whose name is the one given, or starts
-    // with it where the button's name holds more, as an expander's holds its hint.
+    // Presses the first button, or control of the role given, of the app of a pid's front window, page included, whose name
+    // is the one given, or starts with it where the button's name holds more, as an expander's holds its hint.
     private const string Press = """
-        function run([pid, name, starts]) {
+        function run([pid, name, starts, role]) {
           const app = Application('System Events').processes.whose({ unixId: Number(pid) })[0];
           const named = each => starts === 'starts' ? String(each.name()).startsWith(name) : each.name() === name;
-          const button = app.windows[0].entireContents().find(each => each.role() === 'AXButton' && named(each));
+          const button = app.windows[0].entireContents().find(each => each.role() === role && named(each));
           if (button === undefined) { throw new Error('No button ' + name); }
           button.actions.byName('AXPress').perform();
         }
@@ -85,12 +85,16 @@ internal static class WindowPage
             : throw new InvalidOperationException($"The page shows no button {name}: {found.Error}");
     }
 
-    /// <summary>Presses the button named <paramref name="name"/> in the window of <paramref name="pid"/>.</summary>
-    public static async Task PressAsync(OwnSession session, int pid, string name, CancellationToken cancel, bool starts = false)
+    /// <summary>
+    /// Presses the button, or the control of <paramref name="role"/>, named <paramref name="name"/> in the window of
+    /// <paramref name="pid"/>.
+    /// </summary>
+    public static async Task PressAsync(
+        OwnSession session, int pid, string name, CancellationToken cancel, bool starts = false, string role = "AXButton")
     {
         var script = Path.Combine(session.Temporary, "press.js");
         await File.WriteAllTextAsync(script, Press, cancel).ConfigureAwait(false);
-        string[] args = ["-l", "JavaScript", script, $"{pid}", name, starts ? "starts" : "is"];
+        string[] args = ["-l", "JavaScript", script, $"{pid}", name, starts ? "starts" : "is", role];
         var pressed = await session.RunAsync("osascript", args, cancel: cancel).ConfigureAwait(false);
         if (pressed.Exit != 0)
         {
