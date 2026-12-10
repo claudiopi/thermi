@@ -131,8 +131,7 @@ public sealed partial class RepoRulesTests
         ["Thermi.MacOS/Logging/MacLog.cs"] = "the events of the overlay on a Mac, as AppKit, Carbon and the window server answer it",
         ["Thermi.MacOS/MenuBar/ThermiBar.cs"] = "the menu bar's items and the hotkeys, each through a file of its project that calls macOS",
         ["Thermi.MacOS/Overlay/OverlayHost.Updates.cs"] = "what holds an update's hand-over back on a Mac, read on AppKit's thread each second",
-        ["Thermi.MacOS/Updates/AboutUpdates.cs"] =
-            "About's updates on a Mac, through the app in place and launchd's agent, by files of its folder that call macOS",
+        ["Thermi.MacOS/Updates/AboutUpdates.cs"] = "About's updates on a Mac, through the app in place and launchd's agent, by files that call macOS",
         ["Thermi.MacOS/Updates/OverlayUpdates.cs"] =
             "the overlay's hand-over on a Mac, through the app in place and launchd's agent, by files that call macOS",
         ["Thermi.MacOS/Overlay/Pointer/EscapeKey.cs"] = "Esc while a press holds an overlay, which Carbon's hot keys hold on a Mac",
@@ -159,6 +158,7 @@ public sealed partial class RepoRulesTests
         ["Thermi.Sensors.MacOS/Updates/ServiceLog.cs"] = "the Mac service's log, in the person's Logs folder, where Console finds it",
         ["Thermi.Sensors.MacOS/Updates/ServiceProbe.cs"] = "a new app's service, started apart on a socket of its own, as Windows' watchdog waits for one",
         ["Thermi.Sensors.MacOS/Updates/UpdateFolder.cs"] = "the Mac's update folder in the person's Application Support, and the app kept there",
+        ["Thermi.Sensors.MacOS/Updates/UpdateStateFile.cs"] = "the Mac's updates' state and its check's lock, shared by its service and its settings window",
         ["Thermi.Sensors.MacOS/Source/IMac.cs"] = "what a Mac's IOKit, sysctl and Mach answer each second, which a recording replays",
         ["Thermi.Sensors.MacOS/Source/LiveMac.cs"] = "the Mac itself, through the calls of the Native folder",
         ["Thermi.Sensors.MacOS/Source/MacJson.cs"] = "how a recording keeps what a Mac's IOKit answered",

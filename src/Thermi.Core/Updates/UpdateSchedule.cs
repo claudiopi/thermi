@@ -62,6 +62,14 @@ public sealed record UpdatePolicy(bool Built, bool TurnedOff, string Channel, bo
         ChannelByPolicy = channel is not null,
     };
 
+    /// <summary>
+    /// A Mac's, from the service's <c>update/state.json</c>, which the service, the window and the notice all read through
+    /// it: no administrator's word, the person's switch on unless <c>autoUpdates</c> is false, and the channel stable unless
+    /// it says beta; no state is on and stable.
+    /// </summary>
+    public static UpdatePolicy OnMac(bool built, UpdateState? state) =>
+        new(built, TurnedOff: false, ChannelOf(state?.Channel), OffByChoice: state?.AutoUpdates == false);
+
     public static string ChannelOf(object? named) =>
         named is string text && string.Equals(text.Trim(), Manifest.Beta, StringComparison.OrdinalIgnoreCase) ? Manifest.Beta : Manifest.Stable;
 }

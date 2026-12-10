@@ -1,6 +1,6 @@
 using System.Text;
+using Thermi.Tests.Shared.Updates;
 using Thermi.Windows.Tests.Processes;
-using Thermi.Windows.Tests.Updates;
 
 namespace Thermi.Windows.Tests.Scripts;
 

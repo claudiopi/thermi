@@ -27,7 +27,8 @@
        serves it, and writes what thermi-cli reads of its monitors; the window lists and ends the processes as thermi-cli does:
        the files are thermi-cli's, built into both, so neither program loads the other; and the overlay reads and draws with
        the sensor service's CoreFoundation calls. About tells the updates as the service decides them, from the service's
-       build and the rule of who may replace the app, built in alike. -->
+       build and the rule of who may replace the app, built in alike, and General's switch writes the service's state under
+       the lock its checks hold, through the service's own file. -->
   <ItemGroup Condition="$([MSBuild]::IsOSPlatform('OSX'))">
     <Compile Include="..\Thermi.MacOS.Cli\Agents\LaunchAgents.cs" Link="Agents\LaunchAgents.cs" />
     <Compile Include="..\Thermi.MacOS.Cli\Agents\Launchctl.cs" Link="Agents\Launchctl.cs" />
@@ -41,6 +42,7 @@
     <Compile Include="..\Thermi.Sensors.MacOS\Native\CoreFoundation.cs" Link="Native\CoreFoundation.cs" />
     <Compile Include="..\Thermi.Sensors.MacOS\Updates\AppOwner.cs" Link="Updates\AppOwner.cs" />
     <Compile Include="..\Thermi.Sensors.MacOS\Updates\MacUpdateBuild.cs" Link="Updates\MacUpdateBuild.cs" />
+    <Compile Include="..\Thermi.Sensors.MacOS\Updates\UpdateStateFile.cs" Link="Updates\UpdateStateFile.cs" />
 
     <BundleResource Include="thermi.icns" />
     <ProjectReference Include="..\Thermi.App\Thermi.App.csproj" />
