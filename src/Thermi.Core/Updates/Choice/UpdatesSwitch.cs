@@ -37,10 +37,7 @@ public sealed record UpdatesSwitch(bool On, UpdatesLock? Lock, UpdatesChannel? C
     /// <summary>Whether the switch turns only the notice of a new version, in a build with no update channel that tells of releases.</summary>
     public bool NoticeOnly { get; init; }
 
-    /// <summary>
-    /// Whether the updater follows the beta channel, or else stable, from the policy or the OS's own source, which agents
-    /// answer whether or not the window shows the channel's row.
-    /// </summary>
+    /// <summary>Whether the updater follows beta, else stable, which agents answer whether or not the window shows the channel's row.</summary>
     public bool FollowsBeta { get; init; }
 
     /// <summary>Whether there is anything of thermi's to turn, which agents answer as null where there is not.</summary>

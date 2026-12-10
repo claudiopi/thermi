@@ -27,7 +27,7 @@ namespace Thermi.Linux.Agents;
 /// systemd has its socket unit, an overlay running when it owns its name on the session bus, the start at sign-in as its
 /// user unit, the monitors as the running overlay measures them, the load of a <c>thermi cpu-load</c> at the scheduler's
 /// idle priority, the kernel's answer for a file another process holds, a network logon as sshd or logind tell it,
-/// which only reads, and what a report gathers through <see cref="LinuxReport"/>. Linux reads no game's frames. It asks only
+/// which only reads, and what a report gathers through <see cref="LinuxReport"/>. It asks only
 /// through Gio, never GTK, so it answers with the sensors' package alone and over SSH, where there is no display.
 /// </summary>
 internal sealed class LinuxAgentEnvironment(ILogger log, TimeProvider time) : IAgentEnvironment

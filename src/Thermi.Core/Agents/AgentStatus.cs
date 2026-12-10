@@ -128,7 +128,6 @@ public enum AutoUpdatesWord
     Off,
 }
 
-/// <summary>The channel thermi's updater follows.</summary>
 public enum ChannelWord
 {
     Stable,
@@ -249,7 +248,7 @@ public static class AgentStatus
         };
     }
 
-    // The switch as the window reads it, and the channel its updater follows, whether or not the window shows that row.
+    // The channel the updater follows, whether or not the window shows that row.
     private static (AutoUpdatesWord?, ChannelWord?) Updates(UpdatesSwitch? shown) => shown is { Turns: true }
         ? (shown.On ? AutoUpdatesWord.On : AutoUpdatesWord.Off, shown.FollowsBeta ? ChannelWord.Beta : ChannelWord.Stable)
         : (null, null);

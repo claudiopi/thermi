@@ -60,7 +60,6 @@ internal sealed record AgentEnvironment(string SettingsPath, Func<ISensorFeed> S
     /// <summary>Whether this process runs with a token UAC raised, as from an elevated terminal, which only reads.</summary>
     public Func<bool> Raised { get; init; } = Elevation.Raised;
 
-    /// <summary>General's updates switch, from the policy and, beneath it, the install's choice, as the window and the service read them.</summary>
     public Func<UpdatesSwitch?> Updates { get; init; } = () => UpdatesSwitch.OnWindows(UpdatesHere.Policy());
 
     /// <summary>Whether this process runs in a network logon, as SSH's, WinRM's and PsExec's, which only reads.</summary>

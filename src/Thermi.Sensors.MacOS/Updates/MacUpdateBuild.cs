@@ -40,10 +40,7 @@ internal sealed record MacUpdateBuild(Uri? From, byte[]? Release, byte[] Backup,
     /// </summary>
     public UpdatePolicy Policy(UpdateState state, bool tells) => UpdatePolicy.OnMac(Built, state) with { Tells = tells };
 
-    /// <summary>
-    /// General's switch and channel, which status answers too: an app the person may not replace, not
-    /// <paramref name="replaceable"/>, is updated by the account that installed it.
-    /// </summary>
+    /// <summary>General's switch and channel.</summary>
     public UpdatesSwitch Switch(UpdateState state, bool tells, bool replaceable) => UpdatesSwitch.OnMac(Policy(state, tells), replaceable);
 
     public Uri ManifestOf(string channel) => UpdateCheck.ManifestOf(From!, channel);
