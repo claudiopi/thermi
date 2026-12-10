@@ -6,6 +6,7 @@ using Thermi.Core.Fans;
 using Thermi.Core.Fans.Page;
 using Thermi.Core.Pipe;
 using Thermi.Core.Sensors;
+using Thermi.Core.Sensors.Children;
 
 namespace Thermi.Tests.Acceptance;
 
@@ -60,7 +61,8 @@ public sealed partial class FanControlTests
                 ("same", (FanMessageKind.Same, true)), ("full", (FanMessage.DefaultMinutes, false)), ("full-0", FanMessageRefusal.Malformed),
                 ("full-61", FanMessageRefusal.Malformed), ("pump", (FanMessageKind.Pump, true)), ("pump-unnamed", FanMessageRefusal.Malformed),
                 ("give-back", (FanMessageKind.GiveBack, false)),
-                ("eleven-at-once", (FanDoor.PerSecond, FanDoor.PerSecond + 1)),
+                ("eleven-at-once", (FanDoor.PerSecond, FanDoor.PerSecond + 1)), ("cooler", (1, 1)), ("cooler-adopt-null", null),
+                ("cooler-adopt-blank", null), ("cooler-duty-101", null),
             ],
         };
         var chips = expected.Select(each => each.Item1).Where(name => !name.StartsWith("page", StringComparison.Ordinal)).ToList();
@@ -180,6 +182,19 @@ public sealed partial class FanControlTests
         if (name == "eleven-at-once")
         {
             return await TenASecondAsync();
+        }
+
+        // The host's lines to the GPUs' child, which reads them as untrusted input.
+        if (name.StartsWith("cooler", StringComparison.Ordinal))
+        {
+            var line = name switch
+            {
+                "cooler-adopt-null" => """{"duties":{},"adopt":null}""",
+                "cooler-adopt-blank" => """{"duties":{},"adopt":[""]}""",
+                "cooler-duty-101" => """{"duties":{"/gpu-nvidia/0/control/1":101}}""",
+                _ => """{"duties":{"/gpu-nvidia/0/control/1":40},"adopt":["/gpu-nvidia/0/control/1"]}""",
+            };
+            return CoolerLines.Read(Encoding.UTF8.GetBytes(line)) is { } read ? (read.Duties.Count, read.Adopt.Count) : null;
         }
 
         var curve = $$"""{"mode":"curve","points":[{"temperature":40,"duty":30},{"temperature":70,"duty":80}],"sources":["{{IntelCpu}}"],"later":1""" + "}";
