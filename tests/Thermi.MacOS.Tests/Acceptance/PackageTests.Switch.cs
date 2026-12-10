@@ -63,9 +63,13 @@ public sealed partial class PackageTests
         await window.WaitForExitAsync(cancel);
     }
 
+    // Pressed as VoiceOver presses it: the segment a person sees is the radio's label, and the radio itself is drawn under
+    // it, where a click at its middle may land on neither.
     private static async Task PickBetaAsync(OwnSession session, int window, CancellationToken cancel)
     {
-        await ClickAsync(session, window, Texts.English.Of(WindowText.ChannelBeta), "AXRadioButton", cancel);
+        var beta = Texts.English.Of(WindowText.ChannelBeta);
+        await WindowPage.CenterAsync(session, window, beta, cancel, "AXRadioButton");
+        await WindowPage.PressAsync(session, window, beta, cancel, role: "AXRadioButton");
         await ConfirmAsync(session, window, Texts.English.Of(WindowText.UseBeta), cancel);
     }
 
@@ -76,7 +80,7 @@ public sealed partial class PackageTests
         await WindowPage.PressAsync(session, window, name, cancel);
     }
 
-    // A person's click, which a switch and a radio button of WebKit's take as a press through the accessibility may not.
+    // A person's click on the switch, which is drawn where its control is.
     private static async Task ClickAsync(OwnSession session, int window, string name, string role, CancellationToken cancel)
     {
         var (x, y) = await WindowPage.CenterAsync(session, window, name, cancel, role);
