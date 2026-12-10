@@ -1,6 +1,6 @@
 # 0047. AMD's newer GPUs' fans are set through ADLX, once the person agrees
 
-**Status**: Proposed, for spec 019's R25; waiting for the owner.
+**Status**: Accepted by the owner on 2026-12-10, for spec 019's R13 and R25: every card ADLX tunes, the person's tuning reset only after asking once per card and never by an agent, a curve with its ramp that may outlive a restart, and the way back at the next sign-in when nobody is signed in.
 
 ## Context
 

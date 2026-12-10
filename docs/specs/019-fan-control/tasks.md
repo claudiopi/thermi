@@ -30,7 +30,7 @@ Each step's layer: A1 to A4 in `Thermi.Tests`, on Core's `Fans` over the fans of
 ## B5. The GPUs
 
 - [ ] T11. NVIDIA's and AMD's older coolers through the GPUs' child, A11: the second pipe, the driver's minimum, 0 % as the card's own mode, the marks, the child's dead-man switch, one writer at a time on a replacement, and the child that only hands them back after a death (R23, R24). On Linux, `amdgpu`'s `pwm1` with its read-back, which T8 leaves out of the allow list, the udev rule and the unit's `ReadWritePaths` (R3, R23).
-- [ ] T12. AMD's from RX 6000 on: its ADR on ADLX first, then A13 and the curves through it, asking before the first, and their way back (R25).
+- [ ] T12. AMD's cards that ADLX tunes: ADR 0047 first, then A13 and the curves through it, asking before the first, and their way back, across a restart and a sign-out (R13, R25).
 
 ## B6. Checks and docs
 
