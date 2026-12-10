@@ -231,6 +231,7 @@ internal static class ChildTestModes
                 Rescan = periods.TryGetValue("rescan", out var rescan) ? rescan : own.Rescan,
                 Retire = periods.GetValueOrDefault("retire", own.Retire),
                 StillThere = periods.GetValueOrDefault("stillThere", own.StillThere),
+                Tick = periods.GetValueOrDefault("tick", own.Tick),
             },
         };
     }

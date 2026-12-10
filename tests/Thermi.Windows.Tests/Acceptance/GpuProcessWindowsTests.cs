@@ -143,7 +143,7 @@ public sealed class GpuProcessWindowsTests
             "late" => "firstWait=1",
             "resting" => "firstWait=20;rest=60;linger=2",
             "asking" => "firstWait=20;rest=60",
-            "ended" => "firstWait=20;linger=2",
+            "ended" => "firstWait=20;linger=2;tick=4",
             _ => "firstWait=20",
         };
         await using var rig = new ChildRig(kind == "user" ? "user" : "console", periods, first: kind == "in time" ? "gpus:line" : "");
