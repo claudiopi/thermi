@@ -191,7 +191,7 @@ internal sealed partial class ChildHost
         {
             _givingBack.Heard = true;
             var sent = new ArrayBufferWriter<byte>();
-            CoolerLines.WriteLine(new CoolerLine(new Dictionary<string, double>()) { Seq = ++_seq }, sent);
+            CoolerLines.WriteLine(new CoolerLine(new Dictionary<string, double>()) { Adopt = [.. _toGiveBack], Seq = ++_seq }, sent);
             process.Send(sent.WrittenSpan);
         }
 

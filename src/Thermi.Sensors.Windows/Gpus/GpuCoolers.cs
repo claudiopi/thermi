@@ -17,8 +17,8 @@ internal sealed record CoolersSaid(IReadOnlyList<string> Holding, bool Kept, lon
 /// manual mode outlives the process that set it, so its dead-man switch gives every held cooler back and ends the process
 /// once the host wrote no line for <see cref="Silence"/>, or its pipe broke, which only a held cooler arms. A replaced
 /// child told to keep its coolers leaves them as they are for its successor, which adopts them; a give-back child, started
-/// after a death, hands every cooler it opened back with the host's first line, whatever its index now, and ends, or as
-/// its pipe breaks; the host ends one that hears nothing.
+/// after a death, hands back every NVIDIA cooler it opened, whatever its index now, and the AMD ones the host names, with
+/// the host's first line, and ends, or as its pipe breaks; the host ends one that hears nothing.
 /// </summary>
 internal sealed class GpuCoolers : IDisposable
 {
@@ -128,7 +128,7 @@ internal sealed class GpuCoolers : IDisposable
 
             if (_givesBack)
             {
-                SetEveryDefault();
+                SetEveryDefault(line.Adopt);
                 return true;
             }
 
@@ -153,11 +153,13 @@ internal sealed class GpuCoolers : IDisposable
         }
     }
 
-    private void SetEveryDefault()
+    // Every NVIDIA cooler, whose index may have moved since a driver's reset, and the others the host names: an AMD card's
+    // own mode, set where no one held it, would undo the person's tuning in AMD's software.
+    private void SetEveryDefault(IReadOnlyList<string> named)
     {
         _ended = true;
         _held.Clear();
-        foreach (var cooler in _controls())
+        foreach (var cooler in _controls().Where(cooler => cooler.Offer.Kind == "GpuNvidia" || named.Contains(cooler.Offer.Control)))
         {
             cooler.Control.SetDefault();
         }
@@ -184,7 +186,7 @@ internal sealed class GpuCoolers : IDisposable
         {
             lock (_lock)
             {
-                SetEveryDefault();
+                SetEveryDefault([]);
             }
 
             _end(ChildExits.Unheard);
