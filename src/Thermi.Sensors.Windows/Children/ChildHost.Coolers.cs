@@ -138,7 +138,7 @@ internal sealed partial class ChildHost
     private void GiveBackNow()
     {
         _rests.Died(fault: false);
-        _ticks ??= _time.CreateTimer(_ => Ticked(), null, Tick, Tick);
+        _ticks ??= _time.CreateTimer(_ => Ticked(), null, _periods.Tick, _periods.Tick);
         StartGivingBack();
     }
 
