@@ -45,8 +45,7 @@ internal sealed partial class ChildHost
     // A run of the service that ended with fans.json unread held coolers it cannot name: every one goes back, AMD's too.
     private bool _giveBackAll;
 
-    // Every cooler adopted since, where none could be named: an AMD card's, through ADLX or Overdrive 5, may be offered only
-    // once ADLX answers, as at the next sign-in, and those first offered then are adopted too, and no later one.
+    // Every cooler adopted since none could be named; an AMD card's may first be offered once ADLX answers, at a sign-in, and is adopted then.
     private HashSet<string>? _everyCooler;
 
     /// <summary>
