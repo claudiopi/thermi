@@ -122,7 +122,8 @@ public sealed class ReleaseGatesTests : IDisposable
             """{ "id": 1, "head_sha": "a1", "created_at": "2026-12-08T06:41:00Z" }]""";
         var script = Path.Combine(TestRecordings.RepoRoot(), "scripts", "last-published.ps1");
         var step = $". '{script}'; $jobs = '{jobs}' | ConvertFrom-Json -AsHashtable; " +
-            $"[Console]::Error.Write(((Find-Published ('{Runs}' | ConvertFrom-Json) {{ param($id) $jobs[\"$id\"] }}) | ForEach-Object {{ \"$($_.Sha) $($_.On)\" }}))";
+            $"[Console]::Error.Write(((Find-Published ('{Runs}' | ConvertFrom-Json) {{ param($id) $jobs[\"$id\"] }}) | " +
+            "ForEach-Object { \"$($_.Sha) $($_.On)\" }))";
 
         var (code, said) = await DesktopProcess.RunAsync("pwsh", ["-NoProfile", "-NonInteractive", "-Command", step], TimeSpan.FromMinutes(1));
 
