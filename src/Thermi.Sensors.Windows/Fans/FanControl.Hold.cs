@@ -1,5 +1,6 @@
 using Thermi.Core.Fans;
 using Thermi.Core.Sensors;
+using Thermi.Core.Sensors.Children;
 using Thermi.Sensors.Windows.Fans.Board;
 
 namespace Thermi.Sensors.Windows.Fans;
@@ -115,10 +116,10 @@ internal sealed partial class FanControl
     }
 
     // A mark that cannot be saved holds nothing: a crash would leave the fan with no way back.
-    private bool MarkHeld(FanDecision decision)
+    private bool MarkHeld(FanDecision decision, CardFans? card = null)
     {
         var unmarked = _file;
-        _file = _file.Held(decision.Control, new FanMark(_boot));
+        _file = _file.Held(decision.Control, new FanMark(_boot) { Card = card });
         if (!Save())
         {
             _file = unmarked;

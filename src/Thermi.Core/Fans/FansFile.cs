@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Thermi.Core.Sensors.Children;
 using Thermi.Core.Settings;
 
 namespace Thermi.Core.Fans;
@@ -84,6 +85,12 @@ public sealed record FansFile
         offered.Where(control => Find(control)?.Own != true)
             .Aggregate(this with { All = choice }, (file, control) => file.With(control, fan => fan with { Choice = choice }));
 
+    /// <summary>
+    /// The file with the person's yes to a card ADLX tunes given, or taken back as another program set its curve, so its next
+    /// curve asks again.
+    /// </summary>
+    public FansFile Agreed(string control, bool yes) => With(control, fan => fan with { Agreed = yes });
+
     /// <summary>The file with a fan's own choice dropped, so it runs the choice of all again.</summary>
     public FansFile Same(string control) => With(control, fan => fan with { Choice = All, Own = false });
 
@@ -101,7 +108,8 @@ public sealed record FansFile
             FanMessageKind.Set when mine => Chose(message.Control!, message.Choice!),
             FanMessageKind.Same when mine => Same(message.Control!),
             FanMessageKind.Pump when mine => Pump(message.Control!),
-            FanMessageKind.Read or FanMessageKind.Full or FanMessageKind.GiveBack or FanMessageKind.Set or FanMessageKind.Same or FanMessageKind.Pump => null,
+            FanMessageKind.Read or FanMessageKind.Full or FanMessageKind.GiveBack or FanMessageKind.Set or FanMessageKind.Same or FanMessageKind.Pump
+                or FanMessageKind.Agree => null,
             _ => null,
         };
     }
@@ -131,6 +139,13 @@ public sealed record FanEntry(string Control)
 
     public FanMark? Held { get; init; }
 
+    /// <summary>
+    /// On a card ADLX tunes, the person's yes to its first curve, which may reset AMD Software's tuning
+    /// (docs/adr/0047-amd-gpus-fans-are-set-through-adlx.md); taken back once another program sets its curve.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Agreed { get; init; }
+
     /// <summary>What a later version added here, written back as it came.</summary>
     [JsonExtensionData, JsonInclude]
     public UnknownFields? Unknown { get; internal set; }
@@ -138,11 +153,15 @@ public sealed record FanEntry(string Control)
 
 /// <summary>
 /// The mark of a fan held, made before its first write: the boot it was held in, by the OS's own id of it, so a mark of an
-/// earlier boot is cleared, writing nothing; on Linux, the mode found; on a Gigabyte board, what LibreHardwareMonitor saved.
+/// earlier boot is cleared, writing nothing; on Linux, the mode found; on a Gigabyte board, what LibreHardwareMonitor saved;
+/// on a card ADLX tunes, the curve and Zero RPM state found, a mark that outlives a restart.
 /// </summary>
 public sealed record FanMark(string Boot)
 {
     public FoundMode? Found { get; init; }
+
+    /// <summary>A card ADLX tunes's curve and Zero RPM state as found, which every way out writes back.</summary>
+    public CardFans? Card { get; init; }
 
     /// <summary>
     /// What LibreHardwareMonitor saved of a Gigabyte board's controller and of the header, by its fields' names, kept as it

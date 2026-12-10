@@ -1,14 +1,22 @@
 using LibreHardwareMonitor.Hardware;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using Thermi.Core.Pipe;
 using Thermi.Core.Sensors.Children;
 
 namespace Thermi.Sensors.Windows.Gpus;
 
-/// <summary>A cooler the GPUs' child can set: what it tells the host of it, and the library's control.</summary>
 internal sealed record CoolerControl(CoolerOffer Offer, IControl Control);
 
 /// <summary>What the child's line tells of its coolers, taken at once: those held, whether it kept them, and the host's last line it read.</summary>
-internal sealed record CoolersSaid(IReadOnlyList<string> Holding, bool Kept, long Heard);
+internal sealed record CoolersSaid(IReadOnlyList<string> Holding, bool Kept, long Heard)
+{
+    /// <summary>The coolers it can set: LibreHardwareMonitor's, but on a card ADLX tunes, and ADLX's.</summary>
+    public IReadOnlyList<CoolerOffer> Offers { get; init; } = [];
+
+    /// <summary>The cards ADLX tunes it let go of, writing nothing, as another program set their curve.</summary>
+    public IReadOnlyList<string> Taken { get; init; } = [];
+}
 
 /// <summary>
 /// The GPUs' child's side of the coolers (docs/adr/0044-fans-are-set-by-the-sensor-service-within-limits-it-keeps.md): it
@@ -18,7 +26,8 @@ internal sealed record CoolersSaid(IReadOnlyList<string> Holding, bool Kept, lon
 /// once the host wrote no line for <see cref="Silence"/>, or its pipe broke, which only a held cooler arms. A replaced
 /// child told to keep its coolers leaves them as they are for its successor, which adopts them; a give-back child, started
 /// after a death, hands back every NVIDIA cooler it opened, whatever its index now, and the AMD ones the host names, with
-/// the host's first line, and ends, or as its pipe breaks; the host ends one that hears nothing.
+/// the host's first line, and ends, or as its pipe breaks; the host ends one that hears nothing. A card ADLX tunes goes
+/// through <see cref="AdlxCoolers"/> alone, the same ways, and the library's control never touches it.
 /// </summary>
 internal sealed class GpuCoolers : IDisposable
 {
@@ -34,6 +43,7 @@ internal sealed class GpuCoolers : IDisposable
     private readonly Action<int> _end;
     private readonly ITimer _ticks;
     private readonly bool _givesBack;
+    private readonly AdlxCoolers _adlx;
     private long _heardAt;
     private long _heard;
     private bool _kept;
@@ -43,9 +53,13 @@ internal sealed class GpuCoolers : IDisposable
     /// <param name="controls">The coolers the child opened; none before its GPUs opened.</param>
     /// <param name="end">Ends the process with its code, once every cooler went back.</param>
     /// <param name="givesBack">A give-back child's: it ends once the host's first line handed every cooler back.</param>
-    public GpuCoolers(TimeProvider time, Func<IReadOnlyList<CoolerControl>> controls, Action<int> end, bool givesBack = false)
+    /// <param name="adlx">The cards ADLX tunes, which LibreHardwareMonitor's control then never touches.</param>
+    /// <param name="logger">Where what ADLX answered the cards is said.</param>
+    public GpuCoolers(
+        TimeProvider time, Func<IReadOnlyList<CoolerControl>> controls, Action<int> end, bool givesBack = false, IAdlxFans? adlx = null, ILogger? logger = null)
     {
         (_time, _controls, _end, _givesBack) = (time, controls, end, givesBack);
+        _adlx = new AdlxCoolers(adlx ?? NoAdlxFans.Instance, logger ?? NullLogger.Instance);
         _heardAt = time.GetTimestamp();
         _ticks = time.CreateTimer(_ => Ticked(), null, Tick, Tick);
     }
@@ -62,9 +76,9 @@ internal sealed class GpuCoolers : IDisposable
             {
                 lines.Add(chunk.AsSpan(0, count), each =>
                 {
-                    if (CoolerLines.Read(each) is { } line && Heard(line))
+                    if (CoolerLines.Read(each) is { } line && Heard(line) is { } code)
                     {
-                        _end(0);
+                        _end(code);
                     }
                 });
             }
@@ -80,20 +94,20 @@ internal sealed class GpuCoolers : IDisposable
     /// <summary>Every held cooler back to its card's own mode, as the process ends: what it writes later is not set.</summary>
     public void GiveBack() => GaveBack();
 
-    // Whether any cooler was held.
-    private bool GaveBack()
+    // Whether any cooler was held, and whether each card ADLX tunes read back what went back.
+    private (bool Held, bool Back) GaveBack()
     {
         lock (_lock)
         {
             _ended = true;
-            foreach (var cooler in _controls().Where(cooler => _held.Contains(cooler.Offer.Control)))
+            foreach (var cooler in Lhm().Where(cooler => _held.Contains(cooler.Offer.Control)))
             {
                 cooler.Control.SetDefault();
             }
 
-            var held = _held.Count > 0;
+            var held = _held.Count > 0 || _adlx.Any;
             _held.Clear();
-            return held;
+            return (held, _adlx.GiveBack());
         }
     }
 
@@ -102,20 +116,24 @@ internal sealed class GpuCoolers : IDisposable
     {
         lock (_lock)
         {
-            return new([.. _held], _kept, _heard);
+            return new([.. _held, .. _adlx.Holding], _kept, _heard)
+            {
+                Offers = [.. Lhm().Select(cooler => cooler.Offer), .. _adlx.Offers()],
+                Taken = _adlx.Taken,
+            };
         }
     }
 
     public void Dispose() => _ticks.Dispose();
 
-    // Whether a give-back child is done.
-    private bool Heard(CoolerLine line)
+    // A give-back child's exit code once it is done.
+    private int? Heard(CoolerLine line)
     {
         lock (_lock)
         {
             if (_ended)
             {
-                return false;
+                return null;
             }
 
             _heard = line.Seq;
@@ -123,17 +141,17 @@ internal sealed class GpuCoolers : IDisposable
             {
                 (_ended, _kept) = (true, true);
                 _held.Clear();
-                return false;
+                _adlx.Keep();
+                return null;
             }
 
             if (_givesBack)
             {
-                SetEveryDefault(line.All ? null : line.Adopt);
-                return true;
+                return SetEveryDefault(line.All ? null : line.Adopt, line) ? 0 : ChildExits.NotBack;
             }
 
             _heardAt = _time.GetTimestamp();
-            var controls = _controls();
+            var controls = Lhm();
             _held.UnionWith(line.Adopt.Where(control => controls.Any(cooler => cooler.Offer.Control == control)));
             foreach (var cooler in controls)
             {
@@ -149,28 +167,34 @@ internal sealed class GpuCoolers : IDisposable
                 }
             }
 
-            return false;
+            _adlx.Heard(line);
+            return null;
         }
     }
 
+    // LibreHardwareMonitor's coolers but on a card ADLX tunes, whose Overdrive 5 call would be a second writer.
+    private List<CoolerControl> Lhm() => [.. _controls().Where(cooler => !_adlx.Tunes(cooler.Offer.Control))];
+
     // Every NVIDIA cooler, whose index may have moved since a driver's reset, and the others the host names: an AMD card's
     // own mode, set where no one held it, would undo the person's tuning in AMD's software; every one, with none named,
-    // where no file tells which were held.
-    private void SetEveryDefault(IReadOnlyList<string>? named)
+    // where no file tells which were held. A card ADLX tunes gets what the host's line says was found: whether each read it back.
+    private bool SetEveryDefault(IReadOnlyList<string>? named, CoolerLine? line)
     {
         _ended = true;
         _held.Clear();
-        foreach (var cooler in _controls().Where(cooler => named is null || cooler.Offer.Kind == "GpuNvidia" || named.Contains(cooler.Offer.Control)))
+        foreach (var cooler in Lhm().Where(cooler => named is null || cooler.Offer.Kind == "GpuNvidia" || named.Contains(cooler.Offer.Control)))
         {
             cooler.Control.SetDefault();
         }
+
+        return line is null || _adlx.GiveNamedBack(line);
     }
 
     private void Ticked()
     {
         lock (_lock)
         {
-            if (_ended || _held.Count == 0 || _time.GetElapsedTime(_heardAt) < Silence)
+            if (_ended || (_held.Count == 0 && !_adlx.Any) || _time.GetElapsedTime(_heardAt) < Silence)
             {
                 return;
             }
@@ -187,14 +211,14 @@ internal sealed class GpuCoolers : IDisposable
         {
             lock (_lock)
             {
-                SetEveryDefault([]);
+                SetEveryDefault([], null);
             }
 
             _end(ChildExits.Unheard);
         }
-        else if (GaveBack())
+        else if (GaveBack() is { Held: true } gave)
         {
-            _end(ChildExits.Unheard);
+            _end(gave.Back ? ChildExits.Unheard : ChildExits.NotBack);
         }
     }
 }

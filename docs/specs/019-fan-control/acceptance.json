@@ -88,7 +88,7 @@
     {
       "id": "A13",
       "covers": ["R25"],
-      "description": "Given the Windows service over a fake of AMD's ADLX fan tuning, when a curve is set on a card ADLX tunes for a table of (the first curve on the card, a later one, the child's death), then the first asks the person before it applies, a later one applies, and a death hands the card back to its own fan control.",
+      "description": "Given the Windows service over a fake of AMD's ADLX fan tuning, when a curve is set on a card ADLX tunes for a table of (the first curve on the card, a later one, the child's death, a curve someone else set, nobody signed in), then the first asks the person before it applies, a later one applies as a curve never under the safety ramp, a death writes back the curve and Zero RPM state thermi found, another's curve or a reset asked for again lets the card go, writing nothing, and with nobody signed in the mark is kept and the found curve written back at the next sign-in.",
       "check": "AmdGpusAskBeforeTheirFirstCurve",
       "passes": false
     }

@@ -164,12 +164,6 @@ public sealed partial class FanControlTests
         Assert.All(pc.Store.Read()!.Fans, fan => Assert.Null(fan.Held));
     }
 
-    [Fact(Skip = "Waiting for its code")]
-    public void AmdGpusAskBeforeTheirFirstCurve()
-    {
-        // A13, written in spec 019's tasks.
-    }
-
     private static void Leave(Pc pc, string way)
     {
         switch (way)

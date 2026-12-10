@@ -27,7 +27,6 @@ internal sealed partial class FanControl
     // Headers this run wrote, which the library then holds in its own mode, writing them again only on a change.
     private readonly HashSet<string> _written = new(StringComparer.Ordinal);
 
-    // Why a cooler a crashed run held went back.
     private const string CrashedRun = "the run that held it ended";
 
     private bool _broken;
@@ -81,6 +80,7 @@ internal sealed partial class FanControl
         else if (coolers.Count > 0 && parts.Coolers is { } gpus)
         {
             coolers.ForEach(control => _unmarked[control] = CrashedRun);
+            gpus.Tune(FoundCards(), [], []);
             gpus.GiveBack(coolers);
         }
 
@@ -107,13 +107,14 @@ internal sealed partial class FanControl
     }
 
     // A mark of an earlier boot is cleared writing nothing, as the firmware set the header's mode as the PC started; but a
-    // Gigabyte header's keeps the only saved state that turns the board's second controller back on, which a warm reboot may
-    // leave off, so it is taken as a crash's, its controller read first.
+    // card ADLX tunes's is a crash's, as its driver may keep thermi's curve across a restart; and a Gigabyte header's keeps
+    // the only saved state that turns the board's second controller back on, which a warm reboot may leave off, so it is
+    // taken as a crash's, its controller read first.
     private void ClearEarlierBoot()
     {
         var earlier = _file.Fans.Where(fan => fan.Held is { } mark && mark.Boot != _boot).ToList();
         _earlier.UnionWith(earlier.Where(fan => fan.Held!.Saved is not null).Select(fan => fan.Control));
-        var cleared = earlier.Where(fan => fan.Held!.Saved is null).Select(fan => fan.Control).ToList();
+        var cleared = earlier.Where(fan => fan.Held is { Saved: null, Card: null }).Select(fan => fan.Control).ToList();
         if (cleared.Count == 0)
         {
             return;
