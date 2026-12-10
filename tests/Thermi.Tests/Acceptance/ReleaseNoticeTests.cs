@@ -38,7 +38,8 @@ public sealed class ReleaseNoticeTests : IDisposable
         var news = new ReleaseNews(lastAsk, new ReleaseVersion(0, 9, 5));
 
         Assert.Equal(nextInMinutes is { } next ? Started.AddMinutes(next) : null, ReleaseNotice.Next(asks, Started, lastAsk, Started));
-        Assert.Equal(turnedOff, ReleaseNotice.MacTurnedOff(turnedOff ? "{\"autoUpdates\":false}" : tells ? "{\"autoUpdates\":true}" : null));
+        var macState = UpdateState.Read(turnedOff ? "{\"autoUpdates\":false}" : tells ? "{\"autoUpdates\":true}" : null);
+        Assert.Equal(turnedOff, UpdatePolicy.OnMac(built: false, macState).OffByChoice);
         Assert.Equal(asks ? new ReleaseVersion(0, 9, 5) : null, ReleaseNotice.Newer(asks, news, "0.9.4"));
     }
 

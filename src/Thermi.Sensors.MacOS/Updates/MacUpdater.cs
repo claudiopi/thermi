@@ -6,9 +6,10 @@ namespace Thermi.Sensors.MacOS.Updates;
 
 /// <summary>
 /// The Mac service's updater (docs/adr/0036-mac-updates-that-go-back.md): a minute after launchd starts the service, when an hour
-/// passed since the last check, it reads the stable channel's manifest as Windows' service does, and downloads, checks
-/// and swaps in the app it offers at once, as a swap stops nothing running. A withdrawn version, or one that ends twice
-/// without stopping in its probation, goes back to the app kept, as on Windows.
+/// passed since the last check, it reads the manifest of the channel the person follows as Windows' service does, and
+/// downloads, checks and swaps in the app it offers at once, as a swap stops nothing running. With the person's switch off
+/// it takes no step, and the one due waits for it to be on again (docs/adr/0042-one-switch-turns-updates-on-and-off.md).
+/// A withdrawn version, or one that ends twice without stopping in its probation, goes back to the app kept, as on Windows.
 /// It decides nothing itself, Core's <see cref="UpdatePlan"/> does, and nothing it meets ends the service: each failure
 /// is said, and tried again at the next check.
 /// </summary>
@@ -26,10 +27,11 @@ internal sealed class MacUpdater(MacUpdateBuild build, UpdateFolder folder, AppS
     /// <summary>Whether a check is due or under way, which the service serves through rather than end idle with its socket unanswered.</summary>
     public bool Holding => _holding;
 
-    public bool Due()
+    // None while updates are off, so launchd's hourly start of a service with no client ends idle rather than wait for one.
+    private bool Due(UpdateState state)
     {
         var now = time.GetUtcNow();
-        return build.Built && (folder.Read().LastCheck is not { } last || now - last >= UpdateSchedule.Every - Slack || last > now);
+        return !Off(state) && (state.LastCheck is not { } last || now - last >= UpdateSchedule.Every - Slack || last > now);
     }
 
     /// <summary>
@@ -88,8 +90,9 @@ internal sealed class MacUpdater(MacUpdateBuild build, UpdateFolder folder, AppS
 
     /// <summary>
     /// A check a minute from now when one is due, and every hour after until <paramref name="served"/>: the first
-    /// check holds the service until it is done, so a start of launchd's with no client still checks. True once the app
-    /// was replaced, which the service, now the old one's, makes way for.
+    /// check holds the service until it is done, so a start of launchd's with no client still checks. With updates off,
+    /// the check stays due and is looked at again each minute, holding the service no longer, so it runs within a minute
+    /// of their being on again. True once the app was replaced, which the service, now the old one's, makes way for.
     /// </summary>
     public async Task<bool> RunAsync(CancellationToken served, CancellationToken stop)
     {
@@ -101,17 +104,23 @@ internal sealed class MacUpdater(MacUpdateBuild build, UpdateFolder folder, AppS
         using var either = CancellationTokenSource.CreateLinkedTokenSource(served, stop);
         try
         {
-            var due = Due();
+            var state = folder.Read();
+            var due = Due(state);
             _holding = due;
+            var until = due ? stop : either.Token;
+            var wait = due || Off(state) ? UpdateSchedule.FirstCheck : UpdateSchedule.Every;
             while (true)
             {
-                await Task.Delay(due ? UpdateSchedule.FirstCheck : UpdateSchedule.Every, time, due ? stop : either.Token);
-                if (await CheckAsync(stop))
+                await Task.Delay(wait, time, until);
+                until = either.Token;
+                var off = Off(folder.Read());
+                if (!off && await CheckAsync(stop))
                 {
                     return true;
                 }
 
-                due = false;
+                _holding = false;
+                wait = off ? UpdateSchedule.FirstCheck : UpdateSchedule.Every;
             }
         }
         catch (OperationCanceledException) when (either.IsCancellationRequested)
@@ -129,7 +138,10 @@ internal sealed class MacUpdater(MacUpdateBuild build, UpdateFolder folder, AppS
         }
     }
 
-    /// <summary>One check of the stable channel: true once the app was replaced. Never throws but for <paramref name="stop"/>.</summary>
+    /// <summary>
+    /// One check of the channel the state names, none with updates off: true once the app was replaced. Never throws but
+    /// for <paramref name="stop"/>.
+    /// </summary>
     public async Task<bool> CheckAsync(CancellationToken stop)
     {
         _holding = true;
@@ -142,7 +154,16 @@ internal sealed class MacUpdater(MacUpdateBuild build, UpdateFolder folder, AppS
                 return false;
             }
 
-            return await CheckHeldAsync(stop);
+            // The person's switch and channel are read under the lock, which the window holds as it writes them, so a
+            // change takes effect at the next check with no restart. Off, nothing is written, so the check stays due.
+            var read = folder.Read();
+            if (Off(read))
+            {
+                say("thermi did not check for updates: they are turned off.");
+                return false;
+            }
+
+            return await CheckHeldAsync(read, stop);
         }
         catch (Exception ex) when (ex is not OperationCanceledException || !stop.IsCancellationRequested) // Said; the next check tries again.
         {
@@ -155,11 +176,12 @@ internal sealed class MacUpdater(MacUpdateBuild build, UpdateFolder folder, AppS
         }
     }
 
-    private async Task<bool> CheckHeldAsync(CancellationToken stop)
+    private async Task<bool> CheckHeldAsync(UpdateState read, CancellationToken stop)
     {
         folder.Sweep();
         var now = time.GetUtcNow();
-        var state = UpdateCheck.Begun(folder.Read(), now, () => RandomNumberGenerator.GetInt32(100));
+        var channel = UpdatePolicy.OnMac(build.Built, read).Channel;
+        var state = UpdateCheck.Begun(read, now, () => RandomNumberGenerator.GetInt32(100));
         folder.Write(state);
 
         // A check run by hand may have swapped the app this service still runs from: the new one checks from now on. The
@@ -175,23 +197,23 @@ internal sealed class MacUpdater(MacUpdateBuild build, UpdateFolder folder, AppS
             state = SwitchHealth.InstalledByHand(state, build.Version);
             folder.Write(state);
         }
-        var envelope = await client.EnvelopeAsync(build.ManifestOf(Manifest.Stable), stop);
-        var read = envelope is null ? null : build.Open(envelope, state);
-        var plan = read?.Manifest is null ? null : UpdatePlan.Decide(state, read, Manifest.Stable, Manifest.MacApp, now, build.ReleaseKeyHash);
-        if (read?.Manifest is null || plan is null || plan.Kind == PlanKind.Refuse)
+        var envelope = await client.EnvelopeAsync(build.ManifestOf(channel), stop);
+        var opened = envelope is null ? null : build.Open(envelope, state);
+        var plan = opened?.Manifest is null ? null : UpdatePlan.Decide(state, opened, channel, Manifest.MacApp, now, build.ReleaseKeyHash);
+        if (opened?.Manifest is null || plan is null || plan.Kind == PlanKind.Refuse)
         {
-            say($"thermi refused the {Manifest.Stable} channel's manifest: {UpdateCheck.Refusal(envelope, read, plan)}.");
+            say($"thermi refused the {channel} channel's manifest: {UpdateCheck.Refusal(envelope, opened, plan)}.");
             return false;
         }
 
-        state = UpdateCheck.Taken(state, read, Manifest.Stable, build.ReleaseKeyHash, now);
+        state = UpdateCheck.Taken(state, opened, channel, build.ReleaseKeyHash, now);
         folder.Write(state);
-        var (next, swapped) = await CarryOutAsync(state, plan, read.Manifest.Urgent, stop);
+        var (next, swapped) = await CarryOutAsync(state, plan, opened.Manifest.Urgent, stop);
         folder.Write(next);
         return swapped;
     }
 
-    // What the plan asks of the Mac: a new app, the one kept, or nothing. A Mac never holds a version ready, as it swaps at once.
+    // A Mac never holds a version ready, as it swaps at once, so none made ready under the channel the person left is ever switched to.
     private async Task<(UpdateState State, bool Swapped)> CarryOutAsync(UpdateState state, Plan plan, bool urgent, CancellationToken stop)
     {
         if (plan.Kind == PlanKind.Wait)
@@ -289,6 +311,8 @@ internal sealed class MacUpdater(MacUpdateBuild build, UpdateFolder folder, AppS
         var done = SwitchHealth.Done(begun, time.GetUtcNow());
         return (SwitchHealth.Stopped(done with { Previous = kept ? done.Previous : null, InstalledUrgent = urgent }), true);
     }
+
+    private bool Off(UpdateState state) => UpdatePolicy.OnMac(build.Built, state).OffByChoice;
 
     private async Task<bool> FailedProbationAsync(UpdateState state, ReleaseVersion previous, CancellationToken stop)
     {

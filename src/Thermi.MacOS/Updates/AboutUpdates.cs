@@ -2,12 +2,12 @@ using System.ComponentModel;
 using System.Diagnostics;
 using Microsoft.Extensions.Logging;
 using Thermi.App.Releases;
-using Thermi.App.SettingsFile;
 using Thermi.Cli.Commands;
 using Thermi.Core.Bridge;
 using Thermi.Core.Messages;
 using Thermi.Core.Releases;
 using Thermi.Core.Updates;
+using Thermi.Core.Updates.Choice;
 using Thermi.Sensors.MacOS.Updates;
 
 namespace Thermi.MacOS.Updates;
@@ -16,6 +16,8 @@ namespace Thermi.MacOS.Updates;
 /// About's side of updates on a Mac (docs/adr/0036-mac-updates-that-go-back.md), as Chrome's About page: as it opens, a
 /// check now by the app's own service, as a check by hand runs it, and its line, from the state the service keeps; a
 /// restart at the person's word into the app the service swapped in under this process, which launchd's overlay takes too.
+/// And General's switch and channel, which the window writes into that state as the person, with no prompt, while it holds
+/// the lock the service holds through a check (docs/adr/0042-one-switch-turns-updates-on-and-off.md).
 /// </summary>
 internal sealed partial class AboutUpdates(TimeProvider time, ILogger log)
 {
@@ -27,16 +29,14 @@ internal sealed partial class AboutUpdates(TimeProvider time, ILogger log)
     // Asked once a window, as the rule sets the app's mode to what it is, which each read of About would do again.
     private bool? _replaceable;
 
-    // The state the service writes beside the settings, in the person's Application Support.
-    private static string StatePath => Path.Combine(Path.GetDirectoryName(ConfigStore.DefaultPath)!, "update", UpdateState.FileName);
-
     public UpdateLine Line() => Line(time.GetUtcNow(), _asked);
 
     /// <summary>A check now, at most once a minute, whose service writes down that it checked, which the line then says.</summary>
     public void Ask()
     {
         var now = time.GetUtcNow();
-        if (!Build.Built || Line(now, asked: null).Kind is UpdateLineKind.CannotReplace || !UpdateSchedule.MayAsk(_asked, now))
+        var kind = Line(now, asked: null).Kind;
+        if (!Build.Built || kind is UpdateLineKind.CannotReplace or UpdateLineKind.OffByChoice || !UpdateSchedule.MayAsk(_asked, now))
         {
             return;
         }
@@ -74,31 +74,71 @@ internal sealed partial class AboutUpdates(TimeProvider time, ILogger log)
         };
     }
 
-    private UpdateLine Line(DateTimeOffset now, DateTimeOffset? asked)
+    /// <summary>General's switch and channel, from the state the service reads before each check.</summary>
+    public UpdatesSwitch Switch()
     {
-        _replaceable ??= AppOwner.MayReplace(_app.Bundle);
-        var app = new MacApp(Build.Version, _app.Swapped, _replaceable.Value);
-        var line = UpdateStatus.OnMac(new UpdatePolicy(Build.Built, TurnedOff: false, Manifest.Stable), State(), app, now, asked);
-
-        // A build with no channel tells of a newer release in its line (docs/adr/0040-a-new-version-is-told-from-githubs-releases.md).
-        return ReleaseNotice.Line(line, ReleaseAsk.Newer(Build.Built, ReleaseAsk.MacTurnedOff()));
+        return UpdatesSwitch.OnMac(Policy(UpdateStateFile.OfPerson.ReadOrNone()), Replaceable());
     }
 
-    private static UpdateState State()
+    /// <summary>
+    /// Turns updates on or off, refused where the switch cannot change. In a build that only tells of a newer release, the
+    /// same choice turns that notice (docs/adr/0040-a-new-version-is-told-from-githubs-releases.md).
+    /// </summary>
+    public Task<UpdatesChange> SetAutoUpdates(bool on) => Switch() switch
+    {
+        { Lock: not null } => Task.FromResult(UpdatesChange.Refused),
+        var shown when shown.On == on => Task.FromResult(UpdatesChange.Done),
+        _ => WriteAsync(state => state with { AutoUpdates = on }, "automatic updates", on ? "on" : "off"),
+    };
+
+    /// <summary>
+    /// Picks the beta channel, or else stable (docs/adr/0046-the-person-picks-the-update-channel.md); refused while the
+    /// switch is off, which grays it out.
+    /// </summary>
+    public Task<UpdatesChange> SetChannel(bool beta) => Switch().Channel switch
+    {
+        null or { Lock: not null } => Task.FromResult(UpdatesChange.Refused),
+        var shown when shown.Beta == beta => Task.FromResult(UpdatesChange.Done),
+        _ => WriteAsync(state => state with { Channel = beta ? Manifest.Beta : Manifest.Stable }, "the update channel", beta ? Manifest.Beta : Manifest.Stable),
+    };
+
+    private bool Replaceable() => _replaceable ??= AppOwner.MayReplace(_app.Bundle);
+
+    private UpdateLine Line(DateTimeOffset now, DateTimeOffset? asked)
+    {
+        var app = new MacApp(Build.Version, _app.Swapped, Replaceable());
+        var state = UpdateStateFile.OfPerson.ReadOrNone();
+        var policy = Policy(state);
+        var line = UpdateStatus.OnMac(policy, state, app, now, asked);
+
+        // A build with no channel tells of a newer release in its line (docs/adr/0040-a-new-version-is-told-from-githubs-releases.md).
+        return ReleaseNotice.Line(line, ReleaseAsk.Newer(Build.Built, policy.OffByChoice));
+    }
+
+    private static UpdatePolicy Policy(UpdateState state) => UpdatePolicy.OnMac(Build.Built, state) with { Tells = ReleaseAsk.Tells };
+
+    // The service writes the state it read as a check ends, so a choice waits for one under way to let go of the lock.
+    private async Task<UpdatesChange> WriteAsync(Func<UpdateState, UpdateState> change, string control, string choice)
     {
         try
         {
-            return UpdateState.Read(File.Exists(StatePath) ? File.ReadAllText(StatePath) : null);
+            if (await UpdateStateFile.OfPerson.ChangeAsync(change, time))
+            {
+                return UpdatesChange.Done;
+            }
+
+            NotChanged(log, control, choice, "a check of updates held their state for a minute");
+            return UpdatesChange.Failed;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            return new UpdateState();
+            NotChanged(log, control, choice, ex.Message);
+            return UpdatesChange.Failed;
         }
     }
 
-    // The service in the app in place, which checks the channel the build names, swaps a version that passes in, and writes
-    // down and logs what it found, which the line reads: nothing waits for it here. A start with no shell gives its process
-    // or throws.
+    // Nothing waits for the check here: the service writes down what it found, which the line reads. A start with no shell
+    // gives its process or throws.
     private void Check()
     {
         var service = Path.Combine(Path.GetDirectoryName(_app.Program)!, "thermi-sensors");
@@ -117,4 +157,7 @@ internal sealed partial class AboutUpdates(TimeProvider time, ILogger log)
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "About could not check for updates with {Service}: {Why}")]
     private static partial void NotChecked(ILogger logger, string service, string why);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "The window could not set {Control} to {Choice}: {Why}")]
+    private static partial void NotChanged(ILogger logger, string control, string choice, string why);
 }

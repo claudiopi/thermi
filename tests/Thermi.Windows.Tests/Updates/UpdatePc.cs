@@ -7,6 +7,7 @@ using Microsoft.Extensions.Time.Testing;
 using sensors::Thermi.Sensors.Windows.Updates;
 using Thermi.Core.Install;
 using Thermi.Core.Updates;
+using Thermi.Tests.Shared.Updates;
 
 namespace Thermi.Windows.Tests.Updates;
 

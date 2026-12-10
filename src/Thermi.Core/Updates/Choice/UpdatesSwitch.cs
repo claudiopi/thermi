@@ -61,25 +61,24 @@ public sealed record UpdatesSwitch(bool On, UpdatesLock? Lock, UpdatesChannel? C
     }
 
     /// <summary>
-    /// On a Mac, from the service's <c>update/state.json</c>: <paramref name="autoUpdates"/>, on unless false, and
-    /// <paramref name="channel"/>, stable unless beta; an app the person cannot replace, not <paramref name="replaceable"/>,
-    /// is updated by the account that installed it.
+    /// On a Mac, from <paramref name="policy"/>, <see cref="UpdatePolicy.OnMac"/>'s of the service's state; an app the person
+    /// cannot replace, not <paramref name="replaceable"/>, is updated by the account that installed it.
     /// </summary>
-    public static UpdatesSwitch OnMac(bool built, bool tells, bool? autoUpdates, string? channel, bool replaceable)
+    public static UpdatesSwitch OnMac(UpdatePolicy policy, bool replaceable)
     {
-        if (!built && !tells)
+        if (!policy.Built && !policy.Tells)
         {
             return Nothing(UpdatesLock.NotBuilt);
         }
 
-        var beta = UpdatePolicy.ChannelOf(channel) == Manifest.Beta;
-        if (built && !replaceable)
+        var beta = policy.Channel == Manifest.Beta;
+        if (policy.Built && !replaceable)
         {
             return new(On: false, UpdatesLock.NotOwner, new UpdatesChannel(beta, UpdatesLock.NotOwner));
         }
 
-        var on = autoUpdates != false;
-        return built
+        var on = !policy.OffByChoice;
+        return policy.Built
             ? new(on, Lock: null, new UpdatesChannel(beta, OffLock(on)))
             : new(on, Lock: null, Channel: null) { NoticeOnly = true };
     }
