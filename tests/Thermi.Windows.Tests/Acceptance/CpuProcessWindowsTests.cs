@@ -122,16 +122,17 @@ public sealed class CpuProcessWindowsTests
             "replaced" => "firstWait=20;cpu.firstWait=20;rescan=5",
             _ => "firstWait=20;cpu.firstWait=20",
         };
-        await using var rig = new ChildRig(kind == "user" ? "user" : "console", periods, children: "cpu gpus", recording: TestRecordings.IntelAdmin);
+        await using var rig = new ChildRig(
+            kind == "user" ? "user" : "console", periods, children: "cpu gpus", recording: TestRecordings.IntelAdmin,
+            first: kind == "in time" ? "gpus:free cpu:line" : "gpus:free");
         await rig.ListenAsync();
         using var gpus = await rig.NextChildAsync("gpus");
         using var cpu = await rig.NextChildAsync("cpu");
-        gpus.Tell("free");
         switch (kind)
         {
             case "in time":
-                cpu.Tell("line");
-                var first = await rig.SnapshotAsync(_ => true, what: "at all");
+                await rig.SnapshotAsync(_ => true, what: "at all");
+                var first = rig.Snapshots[0].Snapshot;
                 Assert.True(ChildRig.HasCpu(first) && ChildRig.HasGpus(first), "The first snapshot left out a child's devices.");
                 break;
             case "late":
@@ -146,7 +147,6 @@ public sealed class CpuProcessWindowsTests
                 gpus.Tell("ask");
                 using (var next = await rig.NextChildAsync("gpus"))
                 {
-                    next.Tell("free");
                     using var after = await rig.NextChildAsync("gpus");
                 }
 
