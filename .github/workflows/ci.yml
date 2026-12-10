@@ -225,6 +225,7 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: src/Thermi.Settings.Web/package-lock.json
+      - uses: ./.github/actions/ubuntu-sources
       # The packages below come from a cache: a slow Ubuntu mirror can take most of the job's hour on them. apt trusts a
       # cached file by its size alone, so a file is kept only where its hash is the one the signed index gives for the
       # package and version its name says, a name of apt's own form, and only sha256sum reads a file before that.
@@ -870,6 +871,7 @@ jobs:
       # Installed before the check, which then installs nothing again, so Playwright downloads the browser of its own version.
       - run: npm ci --ignore-scripts --no-audit --no-fund
         working-directory: src/Thermi.Admin
+      - uses: ./.github/actions/ubuntu-sources
       - run: npx playwright install --with-deps chromium
         working-directory: src/Thermi.Admin
       - run: pwsh -NoProfile -File scripts/check.ps1 -Ci -Part Admin
