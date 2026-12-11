@@ -90,7 +90,10 @@ internal sealed class OracleTable
         }
     }
 
-    /// <summary>Drops the calls and the starts the page's tests no longer use, after a run of all of them.</summary>
+    /// <summary>
+    /// Drops the calls and the starts the page's tests no longer use, after a run of all of them, and each case a longer one on
+    /// its start begins with.
+    /// </summary>
     public void Prune()
     {
         var used = Lines("used").OfType<JsonObject>().ToList();
@@ -100,17 +103,16 @@ internal sealed class OracleTable
         var depths = used.SelectMany(one => one["cases"]?.AsArray() ?? []).OfType<JsonArray>()
             .GroupBy(pair => pair[0]!.GetValue<int>(), pair => pair[1]!.GetValue<int>())
             .ToDictionary(group => group.Key, group => group.Max());
-        var cases = Cases.Select((one, index) => (One: one!.AsObject(), Depth: depths.GetValueOrDefault(index))).Where(each => each.Depth > 0).ToList();
+        var cases = Cases.Select((one, index) => (One: one!.AsObject(), Depth: depths.GetValueOrDefault(index))).Where(each => each.Depth > 0)
+            .Select(each => Cut(each.One, each.Depth))
+            .ToList();
         Cases.Clear();
-        foreach (var (one, depth) in cases)
-        {
-            var calls = one["calls"]!.AsArray();
-            while (calls.Count > depth)
-            {
-                calls.RemoveAt(calls.Count - 1);
-            }
 
-            Cases.Add(one.DeepClone());
+        // A case cut to the first calls of another on the same start answers nothing the other does not, and, as the page
+        // takes the first case that fits, would be used, and kept, by every run.
+        foreach (var one in cases.Where(one => !cases.Any(other => Begins(one, other))))
+        {
+            Cases.Add(one);
         }
 
         var pure = used.SelectMany(one => one["pure"]?.AsArray() ?? []).Select(index => index!.GetValue<int>()).ToHashSet();
@@ -123,6 +125,24 @@ internal sealed class OracleTable
         {
             Starts.Remove(id);
         }
+    }
+
+    private static JsonObject Cut(JsonObject one, int depth)
+    {
+        var cut = one.DeepClone().AsObject();
+        var calls = cut["calls"]!.AsArray();
+        while (calls.Count > depth)
+        {
+            calls.RemoveAt(calls.Count - 1);
+        }
+
+        return cut;
+    }
+
+    private static bool Begins(JsonObject one, JsonObject other)
+    {
+        var (calls, longer) = (one["calls"]!.AsArray(), other["calls"]!.AsArray());
+        return calls.Count < longer.Count && JsonNode.DeepEquals(one["start"], other["start"]) && Leads(calls, longer);
     }
 
     /// <summary>Writes the table back, a start or a call to a line, and forgets what the tests asked.</summary>
