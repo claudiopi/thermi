@@ -94,6 +94,7 @@ internal sealed partial class FanControl(FanParts parts) : IDisposable
             _board = PwmHeaders.Board(parts.Kernel);
             _switch = parts.Switch();
             Volatile.Write(ref _on, _switch.On);
+            _program = _switch.On ? parts.Running().FirstOrDefault() : null;
             if (parts.Store is not { } store)
             {
                 return;
@@ -129,7 +130,7 @@ internal sealed partial class FanControl(FanParts parts) : IDisposable
     public void Step()
     {
         Kick();
-        var running = Holding ? parts.Running() : [];
+        var running = Holding ? parts.Running() : null;
         lock (_gate)
         {
             _steps++;
@@ -147,6 +148,9 @@ internal sealed partial class FanControl(FanParts parts) : IDisposable
 
             Refound();
             SwitchRead();
+
+            // Control turned on in this very step lists the units under the lock, as seldom, so it holds no fan beside one.
+            running ??= Holding ? parts.Running() : [];
             Retry();
             WokeUp();
             var snapshot = Interlocked.Exchange(ref _latest, null);
