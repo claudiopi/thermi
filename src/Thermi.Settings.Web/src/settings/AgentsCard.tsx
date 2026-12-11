@@ -74,7 +74,7 @@ export function AgentsCard({ data }: { data: WindowData }) {
               <li key={`${at}:${change.what}`}>
                 <span>{change.did}</span>
                 <span className="t-agent-when">{change.when}</span>
-                <code className="t-agent-what">{change.what}</code>
+                {change.what !== '' && <span className="t-agent-what">{change.what}</span>}
               </li>
             ))}
           </ul>
