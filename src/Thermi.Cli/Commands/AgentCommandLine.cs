@@ -32,6 +32,7 @@ internal enum AgentVerb
     StartWithWindows,
     Report,
     History,
+    Games,
     Top,
     End,
     Fans,
@@ -286,6 +287,12 @@ internal static class AgentCommandLine
         {
             ids, last, from, to, step, csv,
         };
+        var name = new Argument<string?>("name") { Arity = ArgumentArity.ZeroOrOne, Description = "A part of the game's or program's name, as cyber." };
+        var gamesLast = new Option<string?>("--last") { Description = "The span up to now, or to --to, as 12h or 7d; the last 30 days when none." };
+        var games = new Command("games", "Reads each game session kept beside the history: its game, time, FPS, 1 % low, longest frame, heat and power.")
+        {
+            name, gamesLast, from, to,
+        };
         return new()
         {
             [history] = it => new AgentRequest(AgentVerb.History)
@@ -293,6 +300,11 @@ internal static class AgentCommandLine
                 Ids = it.GetValue(ids) ?? [],
                 Span = new HistoryAsk(it.GetValue(last), it.GetValue(from), it.GetValue(to), it.GetValue(step)),
                 Csv = it.GetValue(csv),
+            },
+            [games] = it => new AgentRequest(AgentVerb.Games)
+            {
+                Search = it.GetValue(name),
+                Span = new HistoryAsk(it.GetValue(gamesLast), it.GetValue(from), it.GetValue(to), null),
             },
         };
     }

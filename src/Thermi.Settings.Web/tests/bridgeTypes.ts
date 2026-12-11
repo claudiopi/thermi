@@ -9,6 +9,7 @@ import type {
   ExtensionState,
   HostOs,
   FinderView,
+  GamesView,
   Language,
   Mark,
   Monitor,
@@ -157,6 +158,8 @@ export interface FakeState {
   exportRefused: string | null;
   /** The span of the history the page last asked C# for, and C#'s answer, or null before it asked one. */
   span: { ask: SpanAsk; chart: ChartView | null } | null;
+  /** The games C# last answered an item's options with, or null before it answered any. */
+  games: GamesView | null;
   /** Whether a shell finds thermi-cli, which only a Mac's app may leave off the PATH. */
   cliOnPath: boolean;
   /** What macOS's prompt for an administrator answers, to link thermi-cli onto the PATH. */
@@ -181,7 +184,7 @@ export interface OracleCall {
  * answers on a recorded history from the settings, sensors and language they name, and whether the page cleared it.
  */
 export interface PureCall {
-  method: 'search' | 'catalogSearch' | 'desktop' | 'spanChart' | 'historySize' | 'clearHistory';
+  method: 'search' | 'catalogSearch' | 'desktop' | 'spanChart' | 'games' | 'historySize' | 'clearHistory';
   args: unknown[];
 }
 

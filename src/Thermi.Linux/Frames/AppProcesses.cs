@@ -108,9 +108,11 @@ internal sealed class AppProcesses
         var first = Entries(process, "cmdline", MostArguments).FirstOrDefault();
         var windows = first is not null && first.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? first : null;
         var shown = (windows ?? program)?.Split(Separators)[^1];
+        var folder = GameLibraries.FolderOf(windows ?? program);
         return new AppName(
             shown?[..Math.Min(shown.Length, LongestName)],
-            GameLibraries.Holds(windows ?? program) || SteamApp(process));
+            folder is not null || SteamApp(process),
+            folder?[..Math.Min(folder.Length, LongestName)]);
     }
 
     private static string? Program(int process)

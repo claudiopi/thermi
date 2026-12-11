@@ -106,6 +106,8 @@ const compact = (call: PureCall): PureCall => {
       return { ...call, args: [call.args[0], language(1)] };
     case 'spanChart':
       return { ...call, args: [call.args[0], call.args[1], call.args[2], sensorsOf(call.args[3] as Sensor[]), language(4), call.args[5]] };
+    case 'games':
+      return { ...call, args: [call.args[0], call.args[1], language(2), call.args[3]] };
     case 'historySize':
       return { ...call, args: [language(0), call.args[1]] };
     default:

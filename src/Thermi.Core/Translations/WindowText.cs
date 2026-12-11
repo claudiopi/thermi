@@ -292,6 +292,20 @@ public enum WindowText
     /// <summary>What the window says when the CSV file an item's chart exports to refused the write, as one another program holds.</summary>
     HistoryExportFailed,
 
+    /// <summary>The name of an FPS item's list of the games played, and what it says with none: the history off, or none yet.</summary>
+    GamesPlayed,
+    GamesOff,
+    GamesNone,
+
+    /// <summary>A game's line in it: when it started, how long it was played, its average FPS and its 1 % low, in the blanks.</summary>
+    GameSummary,
+
+    GameLongestFrame,
+    GameCpuTemperature,
+    GameGpuTemperature,
+    GameCpuPower,
+    GameGpuPower,
+
     /// <summary>The window's menu bar on a Mac: its app menu's Quit, which closes the window alone.</summary>
     QuitWindow,
 

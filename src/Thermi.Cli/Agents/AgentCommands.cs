@@ -91,6 +91,7 @@ internal sealed partial class AgentCommands(IAgentEnvironment environment, TimeP
         AgentVerb.StartWithWindows => StartWithWindowsAsync(request.Switch, stop),
         AgentVerb.Report => ReportAsync(request, stop),
         AgentVerb.History => HistoryAsync(request, stop),
+        AgentVerb.Games => GamesAsync(request),
         AgentVerb.Top => _processes.TopAsync(request, stop),
         AgentVerb.End => OneAtATimeAsync(() => EndAsync(request), stop),
         AgentVerb.Fans => _fans.FansAsync(stop),

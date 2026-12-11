@@ -125,6 +125,7 @@ internal static class OverlayStart
         var time = trace.Time;
         await using var settings = new Settings(store, time, logs.CreateLogger<Settings>());
         await using var archive = App.Archive.ArchiveRecorder.ForPerson(time, logs);
+        archive.Played = () => games.Played;
         using var host = new OverlayHost(bus, settings, sensors, () => games.Answer, trace, logs.CreateLogger<OverlayHost>(), start);
         using var told = FollowGames(games, start.Kind, bus, trace, log);
         using var recorded = new App.Archive.RecorderFeed(sensors, settings, archive, time, static tick => tick());

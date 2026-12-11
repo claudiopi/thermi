@@ -132,6 +132,7 @@ export function fakeState(change: Partial<FakeState> = {}): FakeState {
     clearFails: false,
     exportRefused: null,
     span: null,
+    games: null,
     cliOnPath: true,
     cliAnswer: 'done',
     notices: 'allowed',

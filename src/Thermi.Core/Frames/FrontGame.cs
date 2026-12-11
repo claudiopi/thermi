@@ -1,3 +1,5 @@
+using Thermi.Core.Games;
+
 namespace Thermi.Core.Frames;
 
 /// <summary>
@@ -30,6 +32,9 @@ public sealed class FrontGame
         Game,
     }
 
+    /// <summary>The game picked last, with what the OS says of its program, or null for none and while frames go unread.</summary>
+    public PlayedGame? Played { get; private set; }
+
     /// <summary>
     /// The process whose frames to show this second. Null <paramref name="rates"/> means frames cannot be read;
     /// <paramref name="front"/> is the window in front, null for none or the desktop's. <paramref name="windows"/> lists an
@@ -47,6 +52,8 @@ public sealed class FrontGame
         ArgumentNullException.ThrowIfNull(choice);
         if (rates is null)
         {
+            // No game is played while its frames go unread, so a session ends as its game does, never kept at 0 FPS.
+            Played = null;
             return _game;
         }
 
@@ -65,6 +72,7 @@ public sealed class FrontGame
             (_game, _taking, _held) = (_taking, null, 0);
         }
 
+        Played = _game is { } picked && GameSensors.RateOf(rates, picked) is { } rate ? new PlayedGame(picked, candidates.Of(rate).Name) : null;
         return _game;
     }
 
@@ -102,7 +110,7 @@ public sealed class FrontGame
                 var name = names(rate);
                 var marked = choice.Marks(name.Program);
                 var rank = choice.AnyApp ? Rank.App : name.KnownGame ? Rank.Game : marked ? Rank.Marked : Rank.App;
-                candidate = new Candidate(rate, () => windows(rate), front, rank, marked, choice.AnyApp || rank > Rank.App);
+                candidate = new Candidate(rate, name, () => windows(rate), front, rank, marked, choice.AnyApp || rank > Rank.App);
                 _asked[rate] = candidate;
             }
 
@@ -110,9 +118,11 @@ public sealed class FrontGame
         }
     }
 
-    private sealed class Candidate(FrameRate rate, Func<IReadOnlyList<AppWindow>> windows, int? front, Rank rank, bool loose, bool counts)
+    private sealed class Candidate(FrameRate rate, AppName name, Func<IReadOnlyList<AppWindow>> windows, int? front, Rank rank, bool loose, bool counts)
     {
         public FrameRate Rate => rate;
+
+        public AppName Name => name;
 
         public Rank Rank => rank;
 

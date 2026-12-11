@@ -189,3 +189,95 @@
 .t-finder-done button {
   margin: -4px 0;
 }
+
+/* The games an FPS item lists: as many as fit 360 px, the rest a scroll away, so the item's own rows stay close under the
+   chart in one column. A game chosen carries the selection's accent mark, as a list's row does, and its numbers under it. */
+.t-games {
+  max-height: 360px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+  border-top: 1px solid var(--thermi-divider);
+}
+
+.t-game + .t-game {
+  border-top: 1px solid var(--thermi-divider);
+}
+
+.t-game-row {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-height: 52px;
+  box-sizing: border-box;
+  padding: 8px 16px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: default;
+}
+
+.t-game-row:hover,
+.t-game-row[aria-pressed='true'] {
+  background: var(--thermi-subtle-hover);
+}
+
+.t-game-row:focus-visible {
+  outline: 2px solid var(--colorStrokeFocus2);
+  outline-offset: -2px;
+}
+
+.t-game-row[aria-pressed='true']::before {
+  content: '';
+  position: absolute;
+  inset-inline-start: 0;
+  top: 18px;
+  width: 3px;
+  height: 16px;
+  border-radius: 2px;
+  background: var(--colorCompoundBrandBackground);
+}
+
+.t-game-name {
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.t-game-line {
+  color: var(--thermi-text2);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.t-game-facts {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 16px;
+  margin: 0;
+  padding: 4px 16px 12px;
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.t-game-facts > div {
+  display: contents;
+}
+
+.t-game-facts dt {
+  color: var(--thermi-text2);
+}
+
+.t-game-facts dd {
+  margin: 0;
+}
+
+@media (forced-colors: active) {
+  .t-game-row[aria-pressed='true']::before {
+    forced-color-adjust: none;
+    background: Highlight;
+  }
+}

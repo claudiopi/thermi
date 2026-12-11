@@ -1,4 +1,5 @@
 using Thermi.App.Sensors;
+using Thermi.Core.Games;
 using Thermi.Core.Pipe;
 using Thermi.Core.Ping;
 using Thermi.Core.Sensors;
@@ -12,7 +13,7 @@ namespace Thermi.App.Ping;
 /// first echo's end, a second at most, while an item reads the ping, so a call that reads once says what the echo did,
 /// never that it waits.
 /// </summary>
-internal sealed class PingFeed(ISensorFeed inner, PingReader reader) : ISensorFeed, IFollowsSettings
+internal sealed class PingFeed(ISensorFeed inner, PingReader reader) : ISensorFeed, IFollowsSettings, IPlaysGames
 {
     private readonly Lock _gate = new();
     private bool _answered;
@@ -20,6 +21,8 @@ internal sealed class PingFeed(ISensorFeed inner, PingReader reader) : ISensorFe
     private volatile Made? _made;
 
     public event EventHandler? Received;
+
+    public PlayedGame? Played => (inner as IPlaysGames)?.Played;
 
     public Snapshot? Latest => inner.Latest is { } read ? With(read) : null;
 
