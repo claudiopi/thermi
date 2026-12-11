@@ -14,7 +14,7 @@ Each step's layer: A1 to A4 in `Thermi.Tests`, on Core's `Fans` over the fans of
 ## B2. The rules, in Core
 
 - [x] T4. `FanRules` and `PartLimits`: a curve of up to 8 points from one temperature or the hottest of several, the floor and a pump's, the safety ramp, hysteresis and steps, a temperature lost, a stall, a duty read back off, a known fan program, and 100 % where a fan cannot be given back (R5–R12).
-- [x] T5. `FanCalibration` and `FanChips`: the pairing between 100 % and 50 %, the stop and start duties, the guards, and each OS's allow list (R3, R4).
+- [x] T5. `FanCalibration` and `FanChips`: the pairing between 100 % and 50 %, each duty held until the speeds hold, the speeds every 10 %, the stop and start duties, the guards, and each OS's allow list (R3, R4).
 - [x] T6. `FanMessage` and `fans.json`: the fans' messages, parsed with a cap, and the service's record with each fan's calibration, choice and held mark with its boot (R13, R18).
 
 ## B3. The service

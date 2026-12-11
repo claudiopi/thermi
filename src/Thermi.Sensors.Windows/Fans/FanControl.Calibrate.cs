@@ -111,7 +111,9 @@ internal sealed partial class FanControl
         parts.Log.Calibrated(ended.Control, ended.Outcome);
     }
 
-    // While a Gigabyte header calibrates, every header of its chip is held with it.
+    // While a Gigabyte header calibrates or waits to, every header of its chip is held with it, so the board runs none
+    // between two calibrations.
     private bool Calibrates(FanHeader header) =>
-        _calibrations.Current is { } calibration && _offers[header.Control].Together && _offers[calibration.Control].Together;
+        _calibrations.Progress is { } calibration && _offers[header.Control].Together
+        && _offers.TryGetValue(calibration.Control, out var offer) && offer.Together;
 }

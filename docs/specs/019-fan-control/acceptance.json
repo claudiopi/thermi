@@ -18,7 +18,7 @@
     {
       "id": "A3",
       "covers": ["R4"],
-      "description": "Given recorded fans that start, stop and answer the wrong control, when a calibration steps a control for a table of (a fan that follows it, a control no fan follows, one a fan follows the wrong way, a temperature too close to its limit at the start, a rise of 5 °C during it), then the first is paired with its stop and start duties with at most 5 s under 30 %, a pump's never under 50 %, the next two are never offered, the fourth never starts, and the fifth goes to 100 % and stops; and a calibration an earlier version made, or one that paired a fan another header holds, is asked for again, its choice and a person's pump mark kept.",
+      "description": "Given recorded fans that start, stop and answer the wrong control, when a calibration steps a control for a table of (a fan that follows it, a control no fan follows, one a fan follows the wrong way, a temperature too close to its limit at the start, a rise of 5 °C during it), then the first is paired with its stop and start duties and the speed it settles at every 10 %, though its speed takes seconds to reach each, with at most 30 s under 30 %, a pump's never under 50 %, the next two are never offered, the fourth never starts, and the fifth goes to 100 % and stops; and a calibration an earlier version made, or one that paired a fan another header holds, is asked for again, its choice and a person's pump mark kept.",
       "check": "ACalibrationPairsAndStopsWhenHot",
       "passes": true
     },
@@ -80,8 +80,8 @@
     },
     {
       "id": "A12",
-      "covers": ["R3", "R26"],
-      "description": "Given the Windows service over fake chips that save and restore as the LibreHardwareMonitor thermi pins does, a Gigabyte controller that a new process reads off after a crash, when it holds fans for a table of (an NCT6687D, a Gigabyte board with its second controller crashed and restarted in the same boot, a restart where the controller does not read back on until Give control back to the board, a warm restart that leaves it off after its first read failed, a partial save or a saved mode under its floor), then the NCT6687D goes back to the board's mode, every header of the Gigabyte chip is held together at least at the ramp while any is, the restart gives the controller and each header back to the board as they were before the first hold, the warm restart's next run turns the controller on and clears the marks once it reads on, and where it cannot, or a save is partial or under its floor, every header runs at 100 % until the give-back lands.",
+      "covers": ["R3", "R4", "R26"],
+      "description": "Given the Windows service over fake chips that save and restore as the LibreHardwareMonitor thermi pins does, a Gigabyte controller that a new process reads off after a crash, when it holds fans for a table of (an NCT6687D, a Gigabyte board with its second controller crashed and restarted in the same boot, a restart where the controller does not read back on until Give control back to the board, a warm restart that leaves it off after its first read failed, a partial save or a saved mode under its floor), then the NCT6687D goes back to the board's mode, every header of the Gigabyte chip is held together at least at the ramp while any is, and from the first header's calibration to the last's, an AMD card's cooler calibrating after them, the restart gives the controller and each header back to the board as they were before the first hold, the warm restart's next run turns the controller on and clears the marks once it reads on, and where it cannot, or a save is partial or under its floor, every header runs at 100 % until the give-back lands.",
       "check": "GigabyteAndMsiBoardsGoBackToTheBoard",
       "passes": true
     },

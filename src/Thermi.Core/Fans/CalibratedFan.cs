@@ -16,10 +16,10 @@ public sealed record FanSpeed(double Duty, double Rpm);
 public sealed record CalibratedFan(string Control, string? Fan = null)
 {
     /// <summary>
-    /// The calibrations' version: one made since a calibration holds every other fan still and stops for a fan program. An
-    /// earlier one reads 0, and is asked again, as its fan may be another's.
+    /// The calibrations' version: 2 waits for each speed to hold and reads one every 10 %. An earlier one is asked again, as
+    /// its fan may be another's and its speeds a fan's on its way to them.
     /// </summary>
-    public const int CurrentVersion = 1;
+    public const int CurrentVersion = 2;
 
     public int Version { get; init; }
 

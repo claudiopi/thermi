@@ -126,7 +126,8 @@ public sealed partial class FanControlTests
     // them, its controller on; and the same with the other kind of controller, which does not turn on for the next run's 5 s,
     // so every header runs at 100 % until "Give control back to the board" lands; the controller's first read failing, then a
     // warm restart that leaves it off, which the next boot's run turns on and reads back; and a saved mode under its floor,
-    // which is never written back, every header at 100 % instead.
+    // which is never written back, every header at 100 % instead. On a Gigabyte board, too, "Calibrate fans" holds every
+    // header from the first's calibration to the last's, the board running none between two.
     [Theory]
     [InlineData("nct6687d")]
     [InlineData("gigabyte")]
@@ -136,6 +137,11 @@ public sealed partial class FanControlTests
     public void GigabyteAndMsiBoardsGoBackToTheBoard(string row)
     {
         PinnedLibraryFits();
+        if (row == "gigabyte")
+        {
+            HeldFromOneCalibrationToTheNext();
+        }
+
         using var pc = row == "nct6687d" ? Pc.Intel("Nuvoton NCT6687D")
             : Pc.Gigabyte(row == "gigabyte" ? chip => new IsaBridgeGigabyteController(chip) : chip => new EcioPortGigabyteController(chip));
         var before = pc.Registers.State();
@@ -231,15 +237,15 @@ public sealed partial class FanControlTests
         }
     }
 
-    // Fan control turned off, a calibration turns it on again, as the page's one prompt does; its header runs at 50 % after
-    // its 5 s at 100 %; the PC goes to sleep, and wakes.
+    // Fan control turned off, a calibration turns it on again, as the page's one prompt does; its header runs at 90 % once its
+    // speeds held 3 s at 100 %; the PC goes to sleep, and wakes.
     private static void SleptCalibrating(Pc pc)
     {
         Assert.Equal(0, FanVerbs.Run(FanVerbs.Off, pc.Elevated));
         Assert.Equal(0, FanVerbs.Run(FanVerbs.Calibrate, pc.Elevated));
         Assert.Equal<object?>(1, pc.Values[FanSwitch.On]);
         pc.Seconds(7);
-        Assert.Equal(50, pc.Duty(0));
+        Assert.Equal(90, pc.Duty(0));
         pc.Service.Suspended();
         Assert.Equal(100, pc.Duty(0));
         pc.Registers.Wake();
@@ -247,7 +253,7 @@ public sealed partial class FanControlTests
         for (var second = 0; second < 8; second++)
         {
             pc.Seconds(1);
-            Assert.NotEqual(50, pc.Duty(0));
+            Assert.NotEqual(90, pc.Duty(0));
         }
     }
 
