@@ -35,9 +35,11 @@ public sealed partial class FanControlTests
         using var pc = Pc.Intel();
         pc.Calibrated(1, Fixed60);
         pc.Run();
-        pc.Service.Answer(new FanMessage(FanMessageKind.Read));
+        // With control off, the board opens at the step after a client asks, and its answer says so until then.
+        var first = pc.Service.Answer(new FanMessage(FanMessageKind.Read));
         pc.Seconds(1);
         var off = pc.Service.Answer(new FanMessage(FanMessageKind.Read));
+        Assert.Equal((true, false), (first.Opening, off.Opening));
         Assert.Equal((false, FanState.Auto, null), (off.On, off.Fans.Single(fan => fan.Id == pc.Control(1)).State, pc.Duty(1)));
         Assert.Equal(0, FanVerbs.Run(FanVerbs.On, pc.Elevated));
         pc.Seconds(3);
@@ -68,7 +70,6 @@ public sealed partial class FanControlTests
         if (way == "off")
         {
             ProgramRuns(pc);
-            OpensAsAsked(pc);
         }
     }
 

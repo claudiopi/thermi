@@ -41,18 +41,6 @@ public sealed partial class FanControlTests
         Assert.Equal(("FanControl.Service", null), (Program(), pc.Duty(1)));
     }
 
-    // A service started with control off opens the board at the step after a client asks, saying so until then.
-    private static void OpensAsAsked(Pc pc)
-    {
-        Assert.Equal(0, FanVerbs.Run(FanVerbs.Off, pc.Elevated));
-        pc.End();
-        pc.Run();
-        var first = pc.Service.Answer(new FanMessage(FanMessageKind.Read));
-        pc.Seconds(1);
-        var next = pc.Service.Answer(new FanMessage(FanMessageKind.Read));
-        Assert.Equal((true, false, true), (first.Opening, next.Opening, next.Fans.Count > first.Fans.Count));
-    }
-
     /// <summary>
     /// A recorded PC whose board's chip answers what the service sets: each header held reads back its duty, one in the
     /// board's mode its board's duty, each fan spins in a line with its header's duty and stops under 22 %, and the CPU reads

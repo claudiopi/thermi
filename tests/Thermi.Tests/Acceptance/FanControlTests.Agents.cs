@@ -62,8 +62,10 @@ public sealed partial class FanControlTests
             AgentActivity.Changes(lines).Where(change => change.Did == AgentDid.FansFull).Select(change => change.What));
         Assert.Equal(2, (await rig.RunAsync("fans", "full", "--minutes", "61")).Exit);
         rig.Opening = 100;
+        var asked = rig.Folder.Clock.GetUtcNow();
         var opening = (await rig.RunAsync("fans")).Json;
-        Assert.Equal((true, 0), ((bool?)opening["opening"], opening["fans"]!.AsArray().Count));
+        var waited = rig.Folder.Clock.GetUtcNow() - asked;
+        Assert.Equal((true, 0, true), ((bool?)opening["opening"], opening["fans"]!.AsArray().Count, waited >= TimeSpan.FromSeconds(2)));
         rig.Opening = 0;
 
         // The door judges a network logon by its token too; with no door, or a broken settings file, nothing is set.

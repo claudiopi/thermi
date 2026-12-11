@@ -120,7 +120,7 @@ public sealed record FansAnswer(bool On, IReadOnlyList<FanViewFan> Fans)
     /// <summary>The controls a crashed run left that the board no longer shows, each as that run left it until the PC restarts.</summary>
     public IReadOnlyList<string>? Lost { get; init; }
 
-    /// <summary>True where the board's fans were still to be found after 2 s, so only the GPUs' are listed.</summary>
+    /// <summary>True where the board's fans were still to be found when <c>thermi-cli</c> stopped waiting, so only the GPUs' are listed.</summary>
     public bool? Opening { get; init; }
 
     public static FansAnswer Of(FanView view) => new(view.On, view.Fans)

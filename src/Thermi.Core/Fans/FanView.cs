@@ -19,8 +19,8 @@ public sealed record FanView(bool On)
     public string? Program { get; init; }
 
     /// <summary>
-    /// Whether the board's fans are still to be found: with control off, the service opens the board only once a client
-    /// asks, at its next step, and lists the GPUs' fans alone until then.
+    /// Whether the board's fans are still to be found, and only the GPUs' are listed: with control off, the service opens the
+    /// board only once a client asks, at its next step, and while another program holds the bus, it tries again each step.
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool Opening { get; init; }
