@@ -51,7 +51,7 @@ internal sealed partial class FanControl
 
     private FanView View()
     {
-        var program = _states.ContainsValue(FanState.FanProgram) ? _program : null;
+        var program = _on || _states.ContainsValue(FanState.FanProgram) ? _program : null;
         return new FanView(_on)
         {
             All = _file.All,

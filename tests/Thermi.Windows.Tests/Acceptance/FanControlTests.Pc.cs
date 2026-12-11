@@ -85,6 +85,9 @@ public sealed partial class FanControlTests
 
         public ManualResetEventSlim Blocked { get; } = new();
 
+        /// <summary>The known fan programs running, by name.</summary>
+        public string[] Programs { get; set; } = [];
+
         /// <summary>The GPUs' coolers each next run reaches, through its GPUs' child.</summary>
         public IGpuCoolers? Coolers { get; set; }
 
@@ -240,7 +243,7 @@ public sealed partial class FanControlTests
                 blocking.Wait(TimeSpan.FromSeconds(30));
             }
 
-            return [];
+            return Programs;
         }
 
         private Snapshot Read()

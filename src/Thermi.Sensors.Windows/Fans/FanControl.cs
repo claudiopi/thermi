@@ -117,7 +117,7 @@ internal sealed partial class FanControl(FanParts parts) : IDisposable
     public void Step()
     {
         Kick();
-        var running = Active() ? parts.Running() : [];
+        var running = Active() ? parts.Running() : null;
         lock (_gate)
         {
             if (_failed && !_stopped)
@@ -133,10 +133,10 @@ internal sealed partial class FanControl(FanParts parts) : IDisposable
             {
                 var snapshot = Interlocked.Exchange(ref _latest, null);
                 _shown = snapshot ?? _shown;
-                _program = running.FirstOrDefault();
+                var programs = Programs(running);
                 if (!Waiting(parts.Time.GetTimestamp()))
                 {
-                    Run(snapshot, running);
+                    Run(snapshot, programs);
                 }
 
                 if (_calibrateSettled && _on && parts.Coolers?.Settled != false)
@@ -272,6 +272,11 @@ internal sealed partial class FanControl(FanParts parts) : IDisposable
         {
             parts.Log.Switched(on);
             _on = on;
+            if (on)
+            {
+                // Read now, so the first answer after control is turned on already names a fan program, never a choice.
+                _program = parts.Running().FirstOrDefault();
+            }
         }
 
         if (!on)
@@ -312,6 +317,14 @@ internal sealed partial class FanControl(FanParts parts) : IDisposable
         _stop.Cancel();
         _stop.Dispose();
         _bus?.Dispose();
+    }
+
+    // Control turned on in this very step read the programs running as it turned on.
+    private IReadOnlyCollection<string> Programs(IReadOnlyCollection<string>? running)
+    {
+        running ??= _on && _program is { } program ? [program] : [];
+        _program = running.FirstOrDefault();
+        return running;
     }
 
     private bool Active() => Volatile.Read(ref _heldCount) + Volatile.Read(ref _crashedCount) > 0 || Volatile.Read(ref _on);

@@ -20,7 +20,8 @@ public sealed partial class FanControlTests
     // it at 60 % for 3 s, control turned on as an administrator does, then leaves as it says, the service's stop and a
     // failure while another program holds the bus: each gives the fan back to the board's mode and logs it, but a
     // resume, after which the chip woke in its own mode, which sets it again once 5 s passed, and a sleep during a
-    // calibration, whose fan goes to 100 % before the PC sleeps and never back to the calibration's duty.
+    // calibration, whose fan goes to 100 % before the PC sleeps and never back to the calibration's duty. Turned on again
+    // while a fan program runs, the first answer already names it, so the page never offers a choice for an instant.
     [Theory]
     [InlineData("stop")]
     [InlineData("switch")]
@@ -63,6 +64,14 @@ public sealed partial class FanControlTests
         Assert.Null(pc.Duty(1));
         Assert.Contains(pc.Log.Entries, entry => entry.Event == "GaveBack" && entry.Message.Contains(pc.Control(1), StringComparison.Ordinal));
         Assert.Null(pc.Store.Read()!.Find(pc.Control(1))!.Held);
+        if (way == "off")
+        {
+            pc.Programs = ["FanControl.Service"];
+            Assert.Equal(0, FanVerbs.Run(FanVerbs.On, pc.Elevated));
+            Assert.Equal("FanControl.Service", pc.Service.Answer(new FanMessage(FanMessageKind.Read)).Program);
+            pc.Seconds(2);
+            Assert.Equal(("FanControl.Service", null), (pc.Service.Answer(new FanMessage(FanMessageKind.Read)).Program, pc.Duty(1)));
+        }
     }
 
     // Each row runs the CPU fan at 60 %, header 2 too in the first: a crash marked both in this boot, and a mark of an earlier
