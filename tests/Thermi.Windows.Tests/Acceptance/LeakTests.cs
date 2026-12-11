@@ -45,7 +45,8 @@ public sealed class LeakTests : IDisposable
     // Two overlays, one fading, outlined, vertical and with a graph and a maximum, so every way of painting is in each
     // round, and three items, past the maximum, with a tray icon each, whose values change every round. The service stops
     // every other round, so the stopped pill takes the items' place and their tooltips go and come back. The process's
-    // handles count from halfway, since the thread pool grows its threads, each with its handles, once along the way.
+    // handles count from halfway, since the thread pool grows its threads, each with its handles, once along the way. Each
+    // measure lands while the hottest item is critical, so the tooltip's listing of the processes holds its buffer at each.
     [Fact]
     public async Task NothingLeaksAfterTenThousandRounds()
     {
