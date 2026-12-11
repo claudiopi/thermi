@@ -202,6 +202,12 @@
       "items": {
         "type": "string"
       }
+    },
+    "opening": {
+      "type": [
+        "boolean",
+        "null"
+      ]
     }
   },
   "required": [

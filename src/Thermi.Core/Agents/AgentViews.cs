@@ -120,7 +120,15 @@ public sealed record FansAnswer(bool On, IReadOnlyList<FanViewFan> Fans)
     /// <summary>The controls a crashed run left that the board no longer shows, each as that run left it until the PC restarts.</summary>
     public IReadOnlyList<string>? Lost { get; init; }
 
-    public static FansAnswer Of(FanView view) => new(view.On, view.Fans) { Program = view.Program, Lost = view.Lost.Count > 0 ? view.Lost : null };
+    /// <summary>True where the board's fans were still to be found when <c>thermi-cli</c> stopped waiting, so only the GPUs' are listed.</summary>
+    public bool? Opening { get; init; }
+
+    public static FansAnswer Of(FanView view) => new(view.On, view.Fans)
+    {
+        Program = view.Program,
+        Lost = view.Lost.Count > 0 ? view.Lost : null,
+        Opening = view.Opening ? true : null,
+    };
 
     /// <summary>A Mac's fans, by their speeds in <paramref name="snapshot"/>, offered to no one.</summary>
     public static FansAnswer Mac(Snapshot snapshot) => new(
