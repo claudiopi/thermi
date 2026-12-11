@@ -13,8 +13,7 @@ public sealed partial class FanControlTests
 {
     private static readonly FanChoice CpuCurve = new() { Mode = FanMode.Curve, Points = [new(30, 40), new(60, 80)], Sources = [IntelCpu] };
 
-    // Two more of the Intel board's headers, each with a fan of its own.
-    private const string OtherControl = "/lpc/nct6798d/0/control/2";
+    // More of the Intel board's headers, each with a fan of its own, beside Board's OtherControl.
     private const string OtherFan = "/lpc/nct6798d/0/fan/2";
     private const string SharingControl = "/lpc/nct6798d/0/control/4";
     private const string SharingFan = "/lpc/nct6798d/0/fan/4";
