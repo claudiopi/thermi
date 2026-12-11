@@ -55,7 +55,9 @@ public sealed class FansFileTests
 
         // What a later version wrote is kept; a broken or oversized file is no file.
         var later = JsonNode.Parse(FansFile.Read(
-            """{"version":2,"fans":[{"control":"c","later":{"a":1},"calibration":{"control":"c","fan":null,"version":1,"later":2}}],"later":true}""")!.Write())!;
+            """
+            {"version":2,"fans":[{"control":"c","later":{"a":1},"calibration":{"control":"c","fan":null,"version":1,"later":2}}],"later":true}
+            """)!.Write())!;
         Assert.Equal((true, 1, 2), ((bool)later["later"]!, (int)later["fans"]![0]!["later"]!["a"]!, (int)later["fans"]![0]!["calibration"]!["later"]!));
         Assert.Null(FansFile.Read("""{"fans":"""));
 
