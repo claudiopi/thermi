@@ -39,10 +39,12 @@ internal sealed class OracleFans : IFans
     private bool _on;
     private bool _crashed;
     private bool _asked;
+    private bool _unsettled;
 
     /// <summary>
     /// A scene by its name, as the page's tests give it; none, a service that reports no fan; "mac", a Mac; "uncalibrated",
-    /// control on with no calibration, as an earlier version's are dropped, and the choice of all kept from before.
+    /// control on with no calibration, as an earlier version's are dropped, and the choice of all kept from before;
+    /// "unsettled", control on after a calibration stopped as the PC never settled, whose prompt said yes before.
     /// </summary>
     public OracleFans(string? scene, Func<Snapshot?> shown)
     {
@@ -60,7 +62,8 @@ internal sealed class OracleFans : IFans
         _lost = _crashed ? ["/lpc/it8689e/0/control/2"] : [];
         _program = scene == "program" ? "FanControl" : null;
         _calibrating = scene == "calibrating" ? new FanCalibrating(Headers[0].Control, 1, Headers.Length) : null;
-        if (scene is not ("off" or "calibrating" or "uncalibrated"))
+        (_unsettled, _asked) = (scene == "unsettled", scene == "unsettled");
+        if (scene is not ("off" or "calibrating" or "uncalibrated" or "unsettled"))
         {
             Calibrate();
         }
@@ -109,7 +112,7 @@ internal sealed class OracleFans : IFans
         if (ask == FanSwitchAsk.Calibrate)
         {
             Calibrate();
-            _on = true;
+            (_on, _unsettled) = (true, false);
             _calibrating = new FanCalibrating(Headers[0].Control, 1, Headers.Length);
         }
         else
@@ -143,6 +146,7 @@ internal sealed class OracleFans : IFans
         All = _file.All,
         Program = _on ? _program : null,
         Calibrating = _calibrating,
+        Unsettled = _unsettled,
         Lost = _lost,
         Fans = [.. Headers.Select(header =>
             FanViewFan.Of(header.Control, header.Name, _file.Find(header.Control), new FanOffer(null), _shown(), State(header.Control))),

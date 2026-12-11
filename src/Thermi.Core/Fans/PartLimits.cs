@@ -94,6 +94,26 @@ public static partial class PartLimits
         where known.Name is not null
         select new PartSensor(Part.Board, sensor.Id, known.Limit);
 
+    /// <summary>The CPU's temperature, its own or the board's reading of it where that reads nothing, with its limit.</summary>
+    public static (double Value, double Limit)? CpuReading(Snapshot snapshot) =>
+        new[] { Cpu(snapshot), BoardCpu(snapshot) }
+            .Select(part => Value(snapshot, part) is { } value ? (value, part!.Limit) : ((double, double)?)null)
+            .FirstOrDefault(part => part is not null);
+
+    /// <summary>The CPU's own temperature and the board's reading of it, each that reads, as a rise is judged on its own sensor.</summary>
+    public static IEnumerable<(string Id, double Value)> CpuReadings(Snapshot snapshot) =>
+        from part in new[] { Cpu(snapshot), BoardCpu(snapshot) }
+        let value = Value(snapshot, part)
+        where value is not null
+        select (part.Id, value.Value);
+
+    /// <summary>Each GPU's temperatures that read, each with its limit.</summary>
+    public static IEnumerable<(string Id, double Value, double Limit)> GpuReadings(Snapshot snapshot) =>
+        from part in Gpus(snapshot)
+        let value = Value(snapshot, part)
+        where value is not null
+        select (part.Id, value.Value, part.Limit);
+
     /// <summary>
     /// The CPU's limit: the TjMax an Intel CPU's distances tell, else by vendor and family, or <see cref="Default"/> for a
     /// CPU thermi does not know.
@@ -130,6 +150,9 @@ public static partial class PartLimits
         var distance = distances.FirstOrDefault(each => each.Name == $"{sensor.Name} {SensorMap.DistanceToTjMax}") ?? distances.FirstOrDefault();
         return distance?.Value is { } below ? Math.Round(value + below) : null;
     }
+
+    private static double? Value(Snapshot snapshot, PartSensor? part) =>
+        part is not null && SensorMap.Find(snapshot, part.Id) is { } sensor ? SensorMap.ReadingOf(sensor)?.Usable : null;
 
     private static bool IsBoardTemperature(RawSensor sensor) =>
         sensor is { Type: nameof(SensorKind.Temperature), HardwareType: "SuperIO" or "Motherboard" } && !SensorMap.NotConnected(sensor);

@@ -59,6 +59,7 @@ internal sealed partial class FanControl
             Program = program,
             Opening = _board is null && !_stopped && !_failed,
             Calibrating = _calibrations.Progress,
+            Unsettled = _calibrations.Unsettled,
             Lost = _lost ? [.. _crashed.Where(control => _board!.Headers.All(header => header.Control != control))] : [],
         };
     }

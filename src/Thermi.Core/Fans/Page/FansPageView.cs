@@ -58,6 +58,9 @@ public sealed record FansPageView(bool On)
     /// <summary>The calibration under way, or null where none runs or waits.</summary>
     public FansCalibrating? Calibrating { get; init; }
 
+    /// <summary>Fan control is on, and the last calibration stopped as the temperatures never held still: it is offered again.</summary>
+    public bool Unsettled { get; init; }
+
     /// <summary>The temperatures a curve may follow: the CPU's, the GPUs' and the board's, each with what it reads now.</summary>
     public IReadOnlyList<FanTemperature> Temperatures { get; init; } = [];
 
@@ -73,8 +76,11 @@ public sealed record FansPageView(bool On)
     public IReadOnlyList<FanRow> Fans { get; init; } = [];
 }
 
-/// <summary>A calibration under way as the page says it: the fan by its name, its place from 1, and how many it calibrates.</summary>
-public sealed record FansCalibrating(string Name, int At, int Of);
+/// <summary>
+/// A calibration under way as the page says it: the fan by its name, its place from 1, how many it calibrates, and whether it
+/// waits for the temperatures to hold still.
+/// </summary>
+public sealed record FansCalibrating(string Name, int At, int Of, bool Waiting = false);
 
 /// <summary>A temperature a curve may follow, by its sensor's id, with its device's and its own name and what it reads now.</summary>
 public sealed record FanTemperature(string Id, string Name)

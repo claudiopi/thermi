@@ -168,6 +168,12 @@ public enum FanText
     /// <summary>Under the calibration's card's title.</summary>
     CalibratingText,
 
+    /// <summary>Under the calibration's card's title while it waits for the temperatures to hold still.</summary>
+    CalibratingWaits,
+
+    /// <summary>The calibration stopped as the temperatures never held still for 10 minutes, over a button that tries again.</summary>
+    Unsettled,
+
     /// <summary>The calibration notice's title, over what calibrating does.</summary>
     CalibrateTitle,
 

@@ -2,51 +2,16 @@ using Thermi.Core.Sensors;
 
 namespace Thermi.Core.Fans;
 
-/// <summary>How a calibration of a control ended.</summary>
-public enum CalibrationOutcome
-{
-    /// <summary>A fan follows the control, as <see cref="FanCalibration.Result"/> says with its stop and start duties.</summary>
-    Paired,
-
-    /// <summary>No fan's speed followed the control: it is never offered.</summary>
-    NoFanFollows,
-
-    /// <summary>A fan's speed rose as the control fell: it is never offered.</summary>
-    FollowsTheWrongWay,
-
-    /// <summary>A temperature was within 15 °C of its part's limit, so it never started.</summary>
-    TooHot,
-
-    /// <summary>Neither the CPU's temperature nor the board's reading of it read: it never started, or went to 100 % and stopped.</summary>
-    NoCpuTemperature,
-
-    /// <summary>A temperature rose 5 °C since it started: the fan went to 100 % and it stopped.</summary>
-    Rose,
-
-    /// <summary>The PC went to sleep: the fan went to 100 % and it stopped.</summary>
-    Suspended,
-
-    /// <summary>No snapshot came for 2 s: the fan went to 100 % and it stopped.</summary>
-    ReadingsStopped,
-
-    /// <summary>The paired fan's speed read nothing: the fan went to 100 % and it stopped.</summary>
-    SpeedLost,
-
-    /// <summary>The fan stopped and never turned again, even at 100 %: it is marked stalled, and never held.</summary>
-    Stalled,
-
-    /// <summary>A known fan program runs: every fan goes back to it, this one too, and the calibrations waiting are dropped.</summary>
-    FanProgram,
-}
-
 /// <summary>
 /// Calibrates one control: it runs the control at 100 % and down 10 % at a time to 50 %, reading every fan's speed at each
 /// once it holds, and pairs it with the fan whose speed followed it; then, for a fan not marked a pump, goes on down 10 % at
 /// a time until the fan stops or 10 %, and raises it 5 % at a time until it starts again, with at most 30 s in all under
-/// 30 %. Each duty holds until every speed it reads holds, as a fan takes seconds to reach a duty's speed. It stops at 100 %
-/// on a rise of 5 °C, a suspend, the CPU's temperature or the fan's speed lost, or 2 s with no snapshot. Give it every new
-/// snapshot once a second with <see cref="Add"/>, call <see cref="Tick"/> often, and set the control to <see cref="Duty"/>
-/// after each.
+/// 30 %. Each duty holds until every speed it reads holds, as a fan takes seconds to reach a duty's speed. On a rise of 5 °C
+/// it runs the fan at 100 % until the temperatures hold still, as another program's load comes and goes, and goes on at the
+/// duty it left, or, looking for the duty its fan starts from, at the one it stopped at, so that start is from a standstill.
+/// It stops at 100 % on a fourth rise, 10 minutes with no calm, a suspend, the CPU's temperature or the fan's speed lost, or
+/// 2 s with no snapshot. Give it every new snapshot once a second with <see cref="Add"/>, call <see cref="Tick"/> often, and
+/// set the control to <see cref="Duty"/> after each.
 /// </summary>
 public sealed class FanCalibration
 {
@@ -68,6 +33,9 @@ public sealed class FanCalibration
     public const double Low = 30;
 
     public const double StepDuty = 5;
+
+    /// <summary>How many times a rise pauses it before the next stops it.</summary>
+    public const int MostPauses = 3;
 
     private const double TableStep = 10;
 
@@ -109,6 +77,9 @@ public sealed class FanCalibration
     private string? _fan;
     private List<FanSpeed> _speeds = [];
     private double? _stop;
+    private CalmWatch? _calm;
+    private double _resume;
+    private int _pauses;
 
     /// <summary>Starts at 100 % on the snapshot read now, which has to pass <see cref="CannotStart"/>.</summary>
     public FanCalibration(string control, bool pump, Snapshot snapshot, TimeProvider time)
@@ -119,8 +90,8 @@ public sealed class FanCalibration
         }
 
         (_control, _pump, _time) = (control, pump, time);
-        _cpus = CpuReadings(snapshot).ToDictionary(part => part.Id, part => part.Value, StringComparer.Ordinal);
-        _gpus = Gpus(snapshot).ToDictionary(part => part.Id, part => part.Value, StringComparer.Ordinal);
+        _cpus = PartLimits.CpuReadings(snapshot).ToDictionary(part => part.Id, part => part.Value, StringComparer.Ordinal);
+        _gpus = PartLimits.GpuReadings(snapshot).ToDictionary(part => part.Id, part => part.Value, StringComparer.Ordinal);
         var sensor = SensorMap.Find(snapshot, control);
         _chip = sensor?.Hardware;
         _card = FanRules.OnCard(control) ? FanRules.DeviceOf(control) : null;
@@ -135,6 +106,9 @@ public sealed class FanCalibration
 
     public CalibrationOutcome? Outcome { get; private set; }
 
+    /// <summary>Whether a rise paused it, its fan at 100 % until the temperatures hold still.</summary>
+    public bool Paused => _calm is not null;
+
     /// <summary>
     /// What it found, once it ended with a fan paired, none, or one stalled: a control with no fan, or the wrong one, is never
     /// offered, and a stalled one never held.
@@ -146,8 +120,9 @@ public sealed class FanCalibration
     /// temperature at least 15 °C under its part's limit.
     /// </summary>
     public static CalibrationOutcome? CannotStart(Snapshot snapshot) =>
-        Cpu(snapshot) is not { } cpu ? CalibrationOutcome.NoCpuTemperature
-        : Gpus(snapshot).Select(part => (part.Value, part.Limit)).Prepend(cpu).Any(part => part.Value > part.Limit - Margin) ? CalibrationOutcome.TooHot
+        PartLimits.CpuReading(snapshot) is not { } cpu ? CalibrationOutcome.NoCpuTemperature
+        : PartLimits.GpuReadings(snapshot).Select(part => (part.Value, part.Limit)).Prepend(cpu).Any(part => part.Value > part.Limit - Margin)
+            ? CalibrationOutcome.TooHot
         : null;
 
     /// <summary>Whether a header's name says it drives a pump, as <c>AIO Pump</c> or <c>W_PUMP</c>: it is marked one before it is calibrated.</summary>
@@ -162,10 +137,16 @@ public sealed class FanCalibration
             return;
         }
 
+        if (_calm is { } calm)
+        {
+            Wait(snapshot, calm, now);
+            return;
+        }
+
         var speeds = Speeds(snapshot);
         if (Hazard(snapshot, speeds) is { } reason)
         {
-            Stop(reason);
+            Pause(reason, now);
             return;
         }
 
@@ -182,13 +163,56 @@ public sealed class FanCalibration
 
     private CalibrationOutcome? Hazard(Snapshot snapshot, Dictionary<string, double> speeds)
     {
-        var cpus = CpuReadings(snapshot).Where(part => _cpus.ContainsKey(part.Id)).ToList();
+        var cpus = PartLimits.CpuReadings(snapshot).Where(part => _cpus.ContainsKey(part.Id)).ToList();
         return cpus.Count == 0 ? CalibrationOutcome.NoCpuTemperature
             : cpus.Exists(part => part.Value - _cpus[part.Id] >= MostRise)
-                || Gpus(snapshot).Any(part => _gpus.TryGetValue(part.Id, out var at) && part.Value - at >= MostRise)
+                || PartLimits.GpuReadings(snapshot).Any(part => _gpus.TryGetValue(part.Id, out var at) && part.Value - at >= MostRise)
                 ? CalibrationOutcome.Rose
             : _fan is not null && !speeds.ContainsKey(_fan) ? CalibrationOutcome.SpeedLost
             : null;
+    }
+
+    // A rise runs the fan at 100 % until the temperatures hold still; any other hazard, or a rise past its pauses, stops it.
+    // A fan looking for its start goes back to where it stopped, or, spun up, it would read as started where it never starts.
+    private void Pause(CalibrationOutcome reason, long now)
+    {
+        if (reason != CalibrationOutcome.Rose || _pauses == MostPauses)
+        {
+            Stop(reason);
+            return;
+        }
+
+        _underLow = UnderLow(now);
+        (_phase, _resume) = _phase == Phase.Up ? (Phase.Down, _stop ?? Duty!.Value) : (_phase, Duty!.Value);
+        (Duty, _calm) = (100, new CalmWatch(_time));
+        _pauses++;
+    }
+
+    // Once calm, it goes on at the duty it left, judging a rise from the temperatures now.
+    private void Wait(Snapshot snapshot, CalmWatch calm, long now)
+    {
+        if (!PartLimits.CpuReadings(snapshot).Any())
+        {
+            Stop(CalibrationOutcome.NoCpuTemperature);
+        }
+        else if (calm.Add(snapshot))
+        {
+            Again(_cpus, PartLimits.CpuReadings(snapshot).Select(part => (part.Id, part.Value)));
+            Again(_gpus, PartLimits.GpuReadings(snapshot).Select(part => (part.Id, part.Value)));
+            (Duty, _dutyAt, _steady, _last, _calm) = (_resume, now, 0, null, null);
+        }
+        else if (calm.Spent)
+        {
+            Stop(CalibrationOutcome.NeverCalm);
+        }
+    }
+
+    private static void Again(Dictionary<string, double> from, IEnumerable<(string Id, double Value)> now)
+    {
+        foreach (var (id, value) in now.Where(part => from.ContainsKey(part.Id)))
+        {
+            from[id] = value;
+        }
     }
 
     /// <summary>Stops at 100 % once no snapshot came for <see cref="MaxGap"/>, so a service that goes silent stops it too.</summary>
@@ -360,29 +384,6 @@ public sealed class FanCalibration
             (Outcome, Duty) = (outcome, 100);
         }
     }
-
-    // The CPU's temperature, its own or the board's reading of it where that reads nothing, with its limit.
-    private static (double Value, double Limit)? Cpu(Snapshot snapshot) =>
-        new[] { PartLimits.Cpu(snapshot), PartLimits.BoardCpu(snapshot) }
-            .Select(part => Value(snapshot, part) is { } value ? (value, part!.Limit) : ((double, double)?)null)
-            .FirstOrDefault(part => part is not null);
-
-    // The CPU's own temperature and the board's reading of it, each that reads: a rise is judged on the sensor it started on.
-    private static IEnumerable<(string Id, double Value)> CpuReadings(Snapshot snapshot) =>
-        from part in new[] { PartLimits.Cpu(snapshot), PartLimits.BoardCpu(snapshot) }
-        let value = Value(snapshot, part)
-        where value is not null
-        select (part.Id, value.Value);
-
-    // Each GPU's temperatures that read, each with its limit: one that read nothing at the start is never watched for a rise.
-    private static IEnumerable<(string Id, double Value, double Limit)> Gpus(Snapshot snapshot) =>
-        from part in PartLimits.Gpus(snapshot)
-        let value = Value(snapshot, part)
-        where value is not null
-        select (part.Id, value.Value, part.Limit);
-
-    private static double? Value(Snapshot snapshot, PartSensor? part) =>
-        part is not null && SensorMap.Find(snapshot, part.Id) is { } sensor ? SensorMap.ReadingOf(sensor)?.Usable : null;
 
     private Dictionary<string, double> Speeds(Snapshot snapshot) =>
         (_card is { } card ? FanFinder.CardFans(snapshot, card) : FanFinder.BoardFans(snapshot))

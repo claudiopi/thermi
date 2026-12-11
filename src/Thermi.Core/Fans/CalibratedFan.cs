@@ -5,6 +5,46 @@ using Thermi.Core.Settings;
 
 namespace Thermi.Core.Fans;
 
+/// <summary>How a calibration of a control ended.</summary>
+public enum CalibrationOutcome
+{
+    /// <summary>A fan follows the control, as <see cref="FanCalibration.Result"/> says with its stop and start duties.</summary>
+    Paired,
+
+    /// <summary>No fan's speed followed the control: it is never offered.</summary>
+    NoFanFollows,
+
+    /// <summary>A fan's speed rose as the control fell: it is never offered.</summary>
+    FollowsTheWrongWay,
+
+    /// <summary>A temperature is within 15 °C of its part's limit, so it cannot start: a calibration asked then waits for calm.</summary>
+    TooHot,
+
+    /// <summary>Neither the CPU's temperature nor the board's reading of it read: it never started, or went to 100 % and stopped.</summary>
+    NoCpuTemperature,
+
+    /// <summary>A temperature rose 5 °C since it started or went on, a fourth time: the fan went to 100 % and it stopped.</summary>
+    Rose,
+
+    /// <summary>The PC went to sleep: the fan went to 100 % and it stopped.</summary>
+    Suspended,
+
+    /// <summary>No snapshot came for 2 s: the fan went to 100 % and it stopped.</summary>
+    ReadingsStopped,
+
+    /// <summary>The paired fan's speed read nothing: the fan went to 100 % and it stopped.</summary>
+    SpeedLost,
+
+    /// <summary>The fan stopped and never turned again, even at 100 %: it is marked stalled, and never held.</summary>
+    Stalled,
+
+    /// <summary>A known fan program runs: every fan goes back to it, this one too, and the calibrations waiting are dropped.</summary>
+    FanProgram,
+
+    /// <summary>The temperatures never held still for 10 minutes: it never started, or the fan went to 100 % and it stopped.</summary>
+    NeverCalm,
+}
+
 /// <summary>A fan's speed in RPM at a duty in percent, as its calibration read it.</summary>
 public sealed record FanSpeed(double Duty, double Rpm);
 
@@ -92,18 +132,66 @@ public sealed record FanCalibrationStep(IReadOnlyList<FanDecision> Decisions)
 }
 
 /// <summary>A calibration under way: the control it calibrates, or starts next, its place from 1, and how many were asked.</summary>
-public sealed record FanCalibrating(string Control, int At, int Of);
+public sealed record FanCalibrating(string Control, int At, int Of)
+{
+    /// <summary>Whether it waits for the temperatures to hold still, to start or to go on after a rise.</summary>
+    public bool Waiting { get; init; }
+}
+
+/// <summary>
+/// Whether the temperatures hold still for a calibration: the CPU's and each GPU's, each at least 15 °C under its part's
+/// limit and each within 4 °C of where it was over the last minute, as a load that comes and goes would read as the fan's own
+/// doing.
+/// </summary>
+public sealed class CalmWatch(TimeProvider time)
+{
+    public static readonly TimeSpan Calm = TimeSpan.FromMinutes(1);
+
+    /// <summary>How long it waits before a calibration gives up, so the page never waits for good.</summary>
+    public static readonly TimeSpan MostWait = TimeSpan.FromMinutes(10);
+
+    public const double Band = 4;
+
+    private readonly long _from = time.GetTimestamp();
+    private long _since = time.GetTimestamp();
+    private Dictionary<string, (double Low, double High)> _range = [];
+
+    /// <summary>Whether it waited past <see cref="MostWait"/>.</summary>
+    public bool Spent => time.GetElapsedTime(_from) > MostWait;
+
+    /// <summary>Takes a snapshot, and says whether the temperatures held still for <see cref="Calm"/>.</summary>
+    public bool Add(Snapshot snapshot)
+    {
+        var now = time.GetTimestamp();
+        var parts = PartLimits.CpuReadings(snapshot).Concat(PartLimits.GpuReadings(snapshot).Select(gpu => (gpu.Id, gpu.Value)))
+            .ToDictionary(part => part.Id, part => part.Value, StringComparer.Ordinal);
+        var range = parts.ToDictionary(
+            part => part.Key,
+            part => _range.TryGetValue(part.Key, out var was) ? (Math.Min(was.Low, part.Value), Math.Max(was.High, part.Value)) : (part.Value, part.Value),
+            StringComparer.Ordinal);
+        var held = FanCalibration.CannotStart(snapshot) is null && parts.Count == _range.Count
+            && range.Values.All(each => each.Item2 - each.Item1 <= Band);
+        if (!held)
+        {
+            (_since, range) = (now, parts.ToDictionary(part => part.Key, part => (part.Value, part.Value), StringComparer.Ordinal));
+        }
+
+        _range = range;
+        return time.GetElapsedTime(_since, now) >= Calm;
+    }
+}
 
 /// <summary>
 /// "Calibrate fans" in each OS's service: every offered control, one at a time, by a <see cref="FanCalibration"/>. Meanwhile
 /// every other fan thermi holds keeps the duty it first ran at, but for a rise its rules ask, as one that moved beside it
-/// would be paired in its place.
+/// would be paired in its place. One that cannot start as a part is too hot waits for the temperatures to hold still.
 /// </summary>
-public sealed class FanCalibrations
+public sealed class FanCalibrations(TimeProvider time)
 {
     private readonly Queue<string> _waiting = new();
     private readonly Dictionary<string, double> _still = new(StringComparer.Ordinal);
     private int _asked;
+    private CalmWatch? _calm;
 
     /// <summary>The control calibrating now and its run, or null.</summary>
     public (string Control, FanCalibration Run)? Current { get; private set; }
@@ -111,13 +199,16 @@ public sealed class FanCalibrations
     /// <summary>The duty each other fan keeps while a calibration runs, the first the rules gave it, which they hold it at.</summary>
     public IReadOnlyDictionary<string, double> Still => Current is null ? ReadOnlyDictionary<string, double>.Empty : _still;
 
+    /// <summary>Whether the last calibration ended as the temperatures never held still: "Calibrate fans" tries again.</summary>
+    public bool Unsettled { get; private set; }
+
     /// <summary>Whether no control calibrates or waits to.</summary>
     public bool Idle => Current is null && _waiting.Count == 0;
 
     /// <summary>The control calibrating, or the next to, and where it stands among those asked; null while idle.</summary>
     public FanCalibrating? Progress =>
-        Current is { } now ? new FanCalibrating(now.Control, _asked - _waiting.Count, _asked)
-        : _waiting.TryPeek(out var next) ? new FanCalibrating(next, _asked - _waiting.Count + 1, _asked)
+        Current is { } now ? new FanCalibrating(now.Control, _asked - _waiting.Count, _asked) { Waiting = now.Run.Paused }
+        : _waiting.TryPeek(out var next) ? new FanCalibrating(next, _asked - _waiting.Count + 1, _asked) { Waiting = _calm is not null }
         : null;
 
     /// <summary>Queues each control, only while <see cref="Idle"/>: false when a calibration already runs or waits.</summary>
@@ -134,14 +225,14 @@ public sealed class FanCalibrations
             _waiting.Enqueue(control);
         }
 
-        _asked = _waiting.Count;
+        (_asked, Unsettled) = (_waiting.Count, false);
         return true;
     }
 
     /// <summary>Drops the calibration running and every one waiting, as when the fans are given back.</summary>
     public void Clear()
     {
-        Current = null;
+        (Current, _calm, Unsettled) = (null, null, false);
         _waiting.Clear();
     }
 
@@ -149,6 +240,7 @@ public sealed class FanCalibrations
     public FanCalibrationEnd? Suspend()
     {
         _waiting.Clear();
+        _calm = null;
         if (Current is not { } current)
         {
             return null;
@@ -170,18 +262,18 @@ public sealed class FanCalibrations
         ArgumentNullException.ThrowIfNull(start);
         if (Current is null)
         {
-            if (snapshot is null || !_waiting.TryDequeue(out var next))
+            if (snapshot is null || !_waiting.TryPeek(out var next) || Waits(snapshot, program, out var refused))
             {
                 return new FanCalibrationStep(decisions);
             }
 
-            if ((program ? CalibrationOutcome.FanProgram : FanCalibration.CannotStart(snapshot)) is { } refused)
+            if (refused is { } why)
             {
-                _waiting.Clear();
-                return new FanCalibrationStep(decisions) { Refused = (next, refused) };
+                Drop(why);
+                return new FanCalibrationStep(decisions) { Refused = (next, why) };
             }
 
-            Current = (next, start(next, snapshot));
+            Current = (_waiting.Dequeue(), start(next, snapshot));
             _still.Clear();
         }
 
@@ -209,8 +301,46 @@ public sealed class FanCalibrations
             return new FanCalibrationStep(calibrating);
         }
 
-        Current = null;
+        Finish(outcome);
         return new FanCalibrationStep(calibrating) { Ended = new FanCalibrationEnd(control, run, outcome) };
+    }
+
+    // Whether the next waits for the temperatures to hold still, once a part was too hot; else why it cannot start, if so.
+    private bool Waits(Snapshot snapshot, bool program, out CalibrationOutcome? refused)
+    {
+        refused = program ? CalibrationOutcome.FanProgram : FanCalibration.CannotStart(snapshot);
+        if (refused != CalibrationOutcome.TooHot && (refused is not null || _calm is null))
+        {
+            _calm = null;
+            return false;
+        }
+
+        _calm ??= new CalmWatch(time);
+        var calm = _calm.Add(snapshot);
+        if (!calm && !_calm.Spent)
+        {
+            return true;
+        }
+
+        (_calm, refused) = (null, calm ? null : CalibrationOutcome.NeverCalm);
+        return false;
+    }
+
+    // One that ended as the temperatures never held still drops what waits, as the next would wait as long.
+    private void Finish(CalibrationOutcome outcome)
+    {
+        Current = null;
+        if (outcome == CalibrationOutcome.NeverCalm)
+        {
+            Drop(outcome);
+        }
+    }
+
+    // What waits is dropped, for the next "Calibrate fans".
+    private void Drop(CalibrationOutcome why)
+    {
+        _waiting.Clear();
+        Unsettled = why == CalibrationOutcome.NeverCalm;
     }
 
     private void Take(FanCalibration run, Snapshot? snapshot, bool program)

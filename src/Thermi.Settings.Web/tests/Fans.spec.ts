@@ -40,7 +40,7 @@ const shows: { name: string; fans: FansScene; then: (main: Locator, page: Page) 
   {
     name: 'fans not calibrated yet, each offering its calibration where its choice would be',
     fans: 'uncalibrated',
-    then: async (main) => {
+    then: async (main, page) => {
       // No choice shows that the board, not thermi, runs; the row's own button asks for the calibration, which runs.
       await expect(main.getByRole('radiogroup')).toHaveCount(0);
       const calibrate = main.getByRole('button', { name: text('FanText.CalibrateFan', fan1) });
@@ -48,6 +48,11 @@ const shows: { name: string; fans: FansScene; then: (main: Locator, page: Page) 
       await expect(main.getByRole('status').filter({ hasText: text('FanText.Refused') })).toBeVisible();
       await calibrate.click();
       await expect(main.getByRole('progressbar', { name: text('FanText.Calibration') })).toBeVisible();
+
+      // A calibration that stopped as the PC never settled offers itself again.
+      const unsettled = await openFans(await page.context().newPage(), 'unsettled');
+      await unsettled.getByRole('status').getByRole('button').click();
+      await expect(unsettled.getByRole('progressbar', { name: text('FanText.Calibration') })).toBeVisible();
     },
   },
   {

@@ -213,6 +213,7 @@ export interface FansCalibrating {
   name: string;
   at: number;
   of: number;
+  waiting?: boolean;
 }
 
 export interface FansPageView {
@@ -221,6 +222,7 @@ export interface FansPageView {
   program?: string;
   uncalibrated: boolean;
   calibrating?: FansCalibrating;
+  unsettled: boolean;
   temperatures: FanTemperature[];
   mostPoints: number;
   giveBack: boolean;

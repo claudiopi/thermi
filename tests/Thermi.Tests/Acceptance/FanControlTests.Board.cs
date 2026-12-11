@@ -90,7 +90,7 @@ public sealed partial class FanControlTests
         IReadOnlyList<FanSetup>? beside = null,
         List<FanDecision>? ruled = null)
     {
-        var calibrations = new FanCalibrations();
+        var calibrations = new FanCalibrations(board.Time);
         Assert.True(calibrations.Ask([control, WrongWayControl]));
         Assert.False(calibrations.Ask([control]));
         FanCalibration? run = null;
@@ -113,7 +113,7 @@ public sealed partial class FanControlTests
         Step(null, 0);
         Assert.Null(calibrations.Current);
         var snapshot = board.Read();
-        for (var second = 1; second <= 400; second++)
+        for (var second = 1; second <= 1000; second++)
         {
             var step = Step(snapshot, second);
             if (step.Ended is not null)
@@ -135,8 +135,12 @@ public sealed partial class FanControlTests
             snapshot = sent ? board.Read() : null;
         }
 
-        // A known fan program or a suspend drops the header waiting.
-        Assert.Equal(run!.Outcome is not (CalibrationOutcome.FanProgram or CalibrationOutcome.Suspended), calibrations.Progress?.Control == WrongWayControl);
+        // A known fan program, a suspend or temperatures that never held still drop the header waiting, the last offering a
+        // calibration again.
+        var never = run!.Outcome == CalibrationOutcome.NeverCalm;
+        Assert.Equal(
+            (run.Outcome is not (CalibrationOutcome.FanProgram or CalibrationOutcome.Suspended) && !never, never),
+            (calibrations.Progress?.Control == WrongWayControl, calibrations.Unsettled));
 
         // Once it ended, the rules hold no fan still.
         Assert.Empty(calibrations.Still);

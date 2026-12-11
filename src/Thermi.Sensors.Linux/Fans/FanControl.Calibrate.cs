@@ -10,7 +10,7 @@ namespace Thermi.Sensors.Linux.Fans;
 /// </summary>
 internal sealed partial class FanControl
 {
-    private readonly FanCalibrations _calibrations = new();
+    private readonly FanCalibrations _calibrations = new(parts.Time);
     private int _calibrated;
 
     // A calibration's number above the last one run calibrates every offered header, once.
@@ -87,6 +87,7 @@ internal sealed partial class FanControl
                     _full.Contains(header.Control) ? FanState.NoWayBack : _states.GetValueOrDefault(header.Control, FanState.Auto)))],
                 Program = _switch.On || _states.ContainsValue(FanState.FanProgram) ? _program : null,
                 Calibrating = _calibrations.Progress,
+                Unsettled = _calibrations.Unsettled,
             };
         }
     }
