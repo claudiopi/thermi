@@ -1,0 +1,54 @@
+{
+  "spec": "020-game-sessions",
+  "steps": [
+    {
+      "id": "A1",
+      "covers": ["R1"],
+      "description": "Given the game's book on a fake clock, fed a second at a time a game picked, its process running or not, and its snapshots, when a session ends for a table of: its process ended, another process became the game, 2 minutes as no game after a shorter gap that went on, thermi ended, and a session played under a minute, then each kept session starts and ends where the game began and stopped being it, counts as played only the seconds it was the game, and the one under a minute is not kept.",
+      "check": "AGameSessionEndsWithItsGame",
+      "passes": false
+    },
+    {
+      "id": "A2",
+      "covers": ["R3", "R4"],
+      "description": "Given presents recorded of Zwift replayed through the frame tally and the PC's recorded sensors, when the book sums a session for a table of: a steady ride, a load at 0 FPS, a service of an earlier version that sends no lows, and a PC whose GPU reads no power, then its average FPS is the frames over the seconds played, the load included, its 1 % low each second's weighted by its frames, its longest frame the longest second's, its highest temperatures and average powers those of the seconds played, and what no second read is left out, never 0.",
+      "check": "AGameSessionIsSummed",
+      "passes": false
+    },
+    {
+      "id": "A3",
+      "covers": ["R2", "R10"],
+      "description": "Given a game's program and the path of its file, when it is named for a table of: a Steam game deep in its folder, an Epic game, a Proton game's Windows program under Steam on Linux, a marked app in no library, and a program with no path, then the game's name is its folder within its library, or else its program's name without its extension.",
+      "check": "AGameIsNamedByItsFolder",
+      "passes": false
+    },
+    {
+      "id": "A4",
+      "covers": ["R5"],
+      "description": "Given the recorder on a folder of the test's own and a fake clock, when sessions end and are read back for a table of: the history off, a line cut short, a file of another version, a clear, and a month past 400 days, then a session is appended to its month's file only with the history on, the reader skips what it cannot read and the other version, nothing from before the clear is read, and the old month is dropped as the hours are.",
+      "check": "GameSessionsAreKeptWithTheHistory",
+      "passes": false
+    },
+    {
+      "id": "A5",
+      "covers": ["R1", "R2"],
+      "description": "Given the overlay's feed and recorder on a folder of the test's own, fed recorded snapshots with frame slots and a desktop of the test's own whose app fills its monitor in a Steam library, when the app plays two minutes and its process ends, then its month's file holds one session under its folder's name and program, and nothing is appended while no game plays.",
+      "check": "TheOverlayKeepsTheGameItPlayed",
+      "passes": false
+    },
+    {
+      "id": "A6",
+      "covers": ["R8", "R9", "R11"],
+      "description": "Given a test environment's history folder holding sessions, when `games` answers for a table of: a part of a game's name, a span, the history off with sessions kept, a Mac that reads no frames, and bad arguments, then it answers the matching sessions of the span newest first with all they keep, says the history off and the frames unread where they are, and ends with 2 for the bad arguments; the MCP tool answers the same, and each answer validates against its schema.",
+      "check": "GamesAnswersTheSessions",
+      "passes": false
+    },
+    {
+      "id": "A7",
+      "covers": ["R7"],
+      "description": "Given the settings window's page with an FPS item, when its options show for a table of: sessions kept, a session chosen, and none with the history off, then the list shows the last sessions newest first, choosing one draws the chart over its span as a zoom with its other numbers beside it, and with none the list says the history is off.",
+      "check": "TheFpsItemListsItsGames",
+      "passes": false
+    }
+  ]
+}
