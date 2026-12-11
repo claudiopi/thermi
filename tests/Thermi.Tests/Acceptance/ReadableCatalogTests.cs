@@ -15,13 +15,17 @@ public sealed class ReadableCatalogTests
 {
     private const string Ite = "/lpc/it8689e/0";
 
+    private const string Board = "Gigabyte B650 GAMING X AX V2";
+
     private const string Nuvoton = "/lpc/nct6798d/0/temperature/0";
 
     private static Snapshot Desktop => TestRecordings.Read(TestRecordings.Admin);
 
     private static Snapshot NoAdmin => TestRecordings.Read(TestRecordings.NoAdmin);
 
-    // The recording's board sensor of the CPU reads what the CPU does, 76 °C, which bears out the third input of the table.
+    // The recording's board sensor of the CPU reads what the CPU does, 76 °C, which bears out the third input of the table;
+    // on the board it was recorded on, a B650 GAMING X AX V2, its fifth fan input is CPU_OPT, which an earlier model of that
+    // name wires elsewhere.
     [Fact]
     public void TheCatalogNamesBoardInputsLikelyAndSaysSo()
     {
@@ -29,11 +33,12 @@ public sealed class ReadableCatalogTests
         // (2026-11-25), where it ended the window while it named the catalog.
         var gpu = Desktop.Sensors.First(sensor => sensor.Id == "/gpu-nvidia/0/temperature/0");
         var withNuvoton = new Snapshot([
-            .. Desktop.Sensors,
+            .. Desktop.Sensors.Select(sensor => sensor.Id.StartsWith(Ite, StringComparison.Ordinal) ? sensor with { Board = Board } : sensor),
             new RawSensor(Nuvoton, "SuperIO", "Nuvoton NCT6798D", "Temperature", "Temperature #1", 41),
             gpu with { Id = "/gpu-nvidia/0/voltage/0", Type = "Voltage", Value = 0.9 },
         ]);
-        var devices = SensorCatalog.Build(withNuvoton);
+        // Read back as the pipe carries it, the board's model with it.
+        var devices = SensorCatalog.Build(SnapshotJson.Read(SnapshotJson.Write(withNuvoton))!);
         var rows = devices.SelectMany(device => device.Sensors).ToList();
         var spanish = Texts.Of("es");
 
@@ -47,9 +52,11 @@ public sealed class ReadableCatalogTests
                 ("/fan/0", Texts.English.Of(LikelyName.CpuFan), "Fan #1"),
                 ("/fan/1", Texts.English.Of(LikelyName.SystemFan1), "Fan #2"),
                 ("/fan/2", Texts.English.Of(LikelyName.SystemFan2), "Fan #3"),
+                ("/fan/4", Texts.English.Of(LikelyName.CpuOptionalFan), "Fan #5"),
                 ("/control/0", Duty(LikelyName.CpuFan), "Fan #1"),
                 ("/control/1", Duty(LikelyName.SystemFan1), "Fan #2"),
                 ("/control/2", Duty(LikelyName.SystemFan2), "Fan #3"),
+                ("/control/4", Duty(LikelyName.CpuOptionalFan), "Fan #5"),
             ],
             rows.Where(row => row.Name.From == NameFrom.Likely).Select(row => (row.Id[Ite.Length..], row.Name.Shown, row.Name.Library)));
         Assert.All(
@@ -61,13 +68,13 @@ public sealed class ReadableCatalogTests
             [
                 ($"{Ite}/temperature/5", 6),
                 ($"{Ite}/fan/3", 4),
-                ($"{Ite}/fan/4", 5),
                 ($"{Ite}/control/3", 4),
-                ($"{Ite}/control/4", 5),
                 ($"{Ite}/control/5", 6),
                 (Nuvoton, 1),
             ],
             rows.Where(row => row.Name is { From: NameFrom.Library, Chip: not null }).Select(row => (row.Id, row.Name.Input!.Value)));
+        var elsewhere = Desktop.Sensors.Single(sensor => sensor.Id == $"{Ite}/fan/4") with { Board = "Gigabyte B650 GAMING X AX" };
+        Assert.Equal(NameFrom.Library, SensorNames.Of(elsewhere, elsewhere.Id).From);
         Assert.All(rows.Where(row => row.Name.Chip is not null), row => Assert.Equal(row.Sensor.Hardware, row.Name.Chip));
         // Any other sensor keeps the library's name, but "Fan" in it reads "fan" (QA round 5, P9), a duty, which the library
         // names as its fan, says it is the duty, as "GPU fan duty", and a name another type of its device shares says its type

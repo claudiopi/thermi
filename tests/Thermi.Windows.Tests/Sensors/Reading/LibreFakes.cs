@@ -8,6 +8,9 @@ namespace Thermi.Windows.Tests.Sensors.Reading;
 /// <summary>LibreHardwareMonitor's devices and sensors as a recording lists them, for the service to read as it reads the library's.</summary>
 public static class LibreFakes
 {
+    /// <summary>The board every fake device hangs from, as the library names it.</summary>
+    public const string Board = "Gigabyte B650 GAMING X AX V2";
+
     /// <summary>The device of <paramref name="sensors"/>, all of one device, listing them in their order.</summary>
     public static IHardware Device(IReadOnlyList<RawSensor> sensors) =>
         Fake<IHardware>(new()
@@ -16,6 +19,7 @@ public static class LibreFakes
             ["Name"] = sensors[0].Hardware,
             ["Identifier"] = Identifier(SensorMap.DeviceIdOf(sensors[0])),
             ["Sensors"] = sensors.Select(Sensor).ToArray(),
+            ["Parent"] = Fake<IHardware>(new() { ["Name"] = Board }),
         });
 
     public static ISensor Sensor(RawSensor sensor) =>

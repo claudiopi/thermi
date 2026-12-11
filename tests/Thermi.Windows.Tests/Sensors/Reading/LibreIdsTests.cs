@@ -32,7 +32,7 @@ public sealed class LibreIdsTests
 
     // The PC of a 0.9.6 recording as 0.9.7 lists it, read through the service's collect, as the host and the GPUs' process
     // read every device; or one of its devices as each version lists it otherwise. What 0.9.6 read keeps its id and reads
-    // the same; the rest is marked new, and no two marked ids meet.
+    // the same; the rest is marked new, and no two marked ids meet. A Super I/O chip's sensors alone carry the board's model.
     [Theory] // Rows: each a decision of the rules: a Zen's PM table, a drive's kind and number, NVIDIA's loads, GPU memory, the line, the order
     [InlineData("no PM table")]
     [InlineData("Granite Ridge's PM table")]
@@ -55,6 +55,7 @@ public sealed class LibreIdsTests
         var marked = sent.Select(sensor => sensor.Id).Where(IsNew).ToList();
         Assert.Equal(Shown(old), Shown([.. sent.Where(sensor => !IsNew(sensor.Id))]));
         Assert.Equal(marked.Count, marked.Distinct(StringComparer.Ordinal).Count());
+        Assert.All(sent, sensor => Assert.Equal(sensor.HardwareType == "SuperIO" ? LibreFakes.Board : null, sensor.Board));
     }
 
     // The library this build ships keeps a drive's DiskInfoToolkit device where the service reads its profile; a device

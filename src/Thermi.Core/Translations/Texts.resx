@@ -408,6 +408,9 @@
   <data name="LikelyName.SystemFan1" xml:space="preserve">
     <value>System fan 1</value>
   </data>
+  <data name="LikelyName.CpuOptionalFan" xml:space="preserve">
+    <value>CPU optional fan</value>
+  </data>
   <data name="LikelyName.SystemFan2" xml:space="preserve">
     <value>System fan 2</value>
   </data>
