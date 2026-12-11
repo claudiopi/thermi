@@ -270,6 +270,7 @@ internal static class Program
 
         await using var settings = new Settings(store, time, logs.CreateLogger<Settings>());
         await using var archive = App.Archive.ArchiveRecorder.ForPerson(time, logs);
+        archive.Played = () => feed.Played;
         using var host = new OverlayHost(settings, () => feed.Shown, CultureInfo.CurrentCulture, time, logs.CreateLogger<OverlayHost>())
         {
             Service = () => sensors.State,

@@ -1,6 +1,7 @@
 using System.Net.NetworkInformation;
 using Thermi.App.Sensors;
 using Thermi.Core.Frames;
+using Thermi.Core.Games;
 using Thermi.Core.Pipe;
 using Thermi.Core.Sensors;
 using Thermi.Core.Settings;
@@ -15,7 +16,7 @@ namespace Thermi.Windows.Win32;
 /// the network changes, which it listens to while it runs, so an agent's call, which runs one of its own, lets go of them
 /// as it ends; the rest is read at most once a second.
 /// </summary>
-internal sealed class SystemFeed(ISensorFeed sensors, TimeProvider time) : ISensorFeed, IFollowsSettings
+internal sealed class SystemFeed(ISensorFeed sensors, TimeProvider time) : ISensorFeed, IFollowsSettings, IPlaysGames
 {
     private static readonly Snapshot NoSensors = new([]);
 
@@ -33,6 +34,17 @@ internal sealed class SystemFeed(ISensorFeed sensors, TimeProvider time) : ISens
     {
         add => _sensors.Received += value;
         remove => _sensors.Received -= value;
+    }
+
+    public PlayedGame? Played
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _game.Played;
+            }
+        }
     }
 
     public Snapshot? Latest => _sensors.Latest is { } read ? With(read) : null;

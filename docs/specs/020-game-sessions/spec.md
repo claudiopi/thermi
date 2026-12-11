@@ -1,6 +1,6 @@
 # 020. A summary of each game session
 
-**Status**: draft
+**Status**: approved
 
 **Budget**: 25 .NET and 2 page cases
 
@@ -17,7 +17,7 @@ A person who played wants to know how the game ran: "how did Cyberpunk run yeste
 
 ### Where it is kept
 
-- R5. Sessions are kept only while the history is on (spec 012's R10), in the history's folder (its R8, R9 and R25), one file of JSON lines for each UTC month of a session's end, with its format's version in its name, each line a session appended under the history's lock as it ends. A reader takes no lock, skips a line it cannot read, as one cut short by a power cut, and a file of another version. Months are kept 400 days within 4 MB, dropped as the hours are (spec 012's R6), and "Clear history…" clears them (its R11).
+- R5. Sessions are kept only while the history is on (spec 012's R10), in the history's folder (its R8, R9 and R25), one file of JSON lines for each UTC month of a session's end, with its format's version in its name, each line a session appended as it ends, as a session's minutes are. A reader takes no lock, skips a line it cannot read, as one cut short by a power cut, and a file of another version. Months are kept 400 days within 4 MB, dropped as the hours are (spec 012's R6), and "Clear history…" clears them (its R11).
 - R6. What the session's tally costs keeps the overlay within its budget while a game plays.
   Release check: A game's summary.
 

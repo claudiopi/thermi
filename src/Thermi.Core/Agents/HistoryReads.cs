@@ -61,10 +61,10 @@ public static class HistoryReads
     private static readonly string[] WithOffset = [.. Local.Select(format => format + "K")];
 
     /// <summary>
-    /// The span <paramref name="ask"/> names, the last hour up to <paramref name="now"/> unless it names one, a time with no
-    /// offset in <paramref name="zone"/>; or why the ask makes no sense.
+    /// The span <paramref name="ask"/> names, the last hour, or <paramref name="otherwise"/>, up to <paramref name="now"/> unless
+    /// it names one, a time with no offset in <paramref name="zone"/>; or why the ask makes no sense.
     /// </summary>
-    public static (HistoryWindow? Window, string? Error) Window(HistoryAsk ask, DateTimeOffset now, TimeZoneInfo zone)
+    public static (HistoryWindow? Window, string? Error) Window(HistoryAsk ask, DateTimeOffset now, TimeZoneInfo zone, TimeSpan? otherwise = null)
     {
         var (last, step) = (SpanOf(ask.Last), SpanOf(ask.Step));
         var (from, to) = (TimeOf(ask.From, zone), TimeOf(ask.To, zone));
@@ -78,7 +78,7 @@ public static class HistoryReads
             _ => null,
         };
         var end = to ?? now;
-        var start = from ?? (end.UtcTicks - DateTimeOffset.UnixEpoch.UtcTicks > (last ?? Span).Ticks ? end - (last ?? Span) : DateTimeOffset.UnixEpoch);
+        var start = from ?? (end.UtcTicks - DateTimeOffset.UnixEpoch.UtcTicks > (last ?? otherwise ?? Span).Ticks ? end - (last ?? otherwise ?? Span) : DateTimeOffset.UnixEpoch);
         error ??= start < DateTimeOffset.UnixEpoch ? "The history starts in 1970: --from is before it."
             : start >= end ? "The span ends before it starts: --from is not before --to."
             : null;

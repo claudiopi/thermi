@@ -125,6 +125,9 @@ internal interface IAgentEnvironment
     /// <summary>The folder of the person's history, which <c>history</c> only reads, where their overlay records it.</summary>
     string HistoryFolder => ArchiveFolder.Default;
 
+    /// <summary>Whether this PC reads frames at all, which a Mac does not, so it keeps no game's session.</summary>
+    bool ReadsFrames => Os != HostOs.MacOS;
+
     /// <summary>
     /// The folder of the logs the processes that run for the PC write, and why they are not to be trusted where they are not;
     /// or null where the OS's own log keeps them, or a per-user install's process writes the person's own.

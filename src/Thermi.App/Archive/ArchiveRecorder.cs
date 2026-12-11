@@ -1,8 +1,10 @@
+using System.Diagnostics;
 using System.Security.Cryptography;
 using System.Threading.Channels;
 using Microsoft.Extensions.Logging;
 using Thermi.App.SettingsFile;
 using Thermi.Core.Archive;
+using Thermi.Core.Games;
 using Thermi.Core.Sensors;
 using Thermi.Core.Settings;
 
@@ -12,7 +14,7 @@ namespace Thermi.App.Archive;
 /// What the overlay feeds the archive (<c>docs/adr/0031-the-history-is-the-persons-own.md</c>): each reading and tick, from
 /// any thread, which only add to the minute in progress, and the minutes they close, which a task of its own appends, so a
 /// slow disk never holds a paint or a reading. As the recording starts and each hour, the same task rolls hours up and drops old
-/// files, with the history on or off.
+/// files, with the history on or off. Beside the minutes it keeps the game's session, which it appends as it ends.
 /// </summary>
 internal sealed partial class ArchiveRecorder : IAsyncDisposable
 {
@@ -22,9 +24,10 @@ internal sealed partial class ArchiveRecorder : IAsyncDisposable
     private readonly TimeProvider _time;
     private readonly ILogger _log;
     private readonly MinuteBook _book;
+    private readonly GameBook _games;
 
     // Read by the task, and by the end of a session, which writes what the task has not taken yet.
-    private readonly Channel<ArchiveRecord?> _work = Channel.CreateUnbounded<ArchiveRecord?>();
+    private readonly Channel<Work?> _work = Channel.CreateUnbounded<Work?>();
     private readonly string _session = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(4));
     private readonly SessionFile _file = new();
     private readonly Task _writing;
@@ -50,6 +53,7 @@ internal sealed partial class ArchiveRecorder : IAsyncDisposable
     {
         (_store, _time, _log, _raised) = (store, time, log, raised);
         _book = new MinuteBook(time);
+        _games = new GameBook(time);
         _ready = ArchiveFolder.Ready(store.Folder, raised);
         if (!_ready)
         {
@@ -61,6 +65,12 @@ internal sealed partial class ArchiveRecorder : IAsyncDisposable
         _writing = Task.Run(WriteAsync);
         _work.Writer.TryWrite(null);
     }
+
+    /// <summary>The game picked as each reading comes, or null for none: none unless the host tells it.</summary>
+    public Func<PlayedGame?> Played { get; set; } = () => null;
+
+    /// <summary>Whether a process still runs, asked of a game's only while it is no game.</summary>
+    public Func<int, bool> Runs { get; set; } = Running;
 
     public static ArchiveRecorder ForPerson(TimeProvider time, ILoggerFactory logs) =>
         new(new ArchiveStore(ArchiveFolder.Default, time), time, logs.CreateLogger<ArchiveRecorder>(), Environment.IsPrivilegedProcess);
@@ -76,11 +86,21 @@ internal sealed partial class ArchiveRecorder : IAsyncDisposable
             if (config is not { History: HistoryMode.On })
             {
                 _book.Forget();
+                _games.Forget();
                 Hand(null);
                 return;
             }
 
-            Hand(snapshot is null ? _book.Tick() : _book.Add(MinuteBook.ReadingsOf(snapshot)));
+            if (snapshot is null)
+            {
+                Hand(_book.Tick());
+                HandSession(_games.Tick(Runs));
+                return;
+            }
+
+            var readings = MinuteBook.ReadingsOf(snapshot).ToList();
+            Hand(_book.Add(readings));
+            HandSession(_games.Add(Played(), readings, Runs));
         }
     }
 
@@ -94,6 +114,7 @@ internal sealed partial class ArchiveRecorder : IAsyncDisposable
         lock (_minute)
         {
             Hand(_book.Tick());
+            HandSession(_games.Tick(Runs));
         }
     }
 
@@ -104,25 +125,23 @@ internal sealed partial class ArchiveRecorder : IAsyncDisposable
     public void End()
     {
         ArchiveRecord? minute;
+        GameSession? session;
         lock (_minute)
         {
-            minute = _book.End();
+            (minute, session) = (_book.End(), _games.End());
         }
 
         lock (_writes)
         {
             while (_work.Reader.TryRead(out var queued))
             {
-                if (queued is not null)
+                if (queued is { } work)
                 {
-                    Guarded(() => Append(queued));
+                    Guarded(() => Append(work));
                 }
             }
 
-            if (minute is not null)
-            {
-                Guarded(() => Append(minute));
-            }
+            Guarded(() => Append(new Work(minute, session)));
         }
     }
 
@@ -141,12 +160,20 @@ internal sealed partial class ArchiveRecorder : IAsyncDisposable
     [LoggerMessage(Level = LogLevel.Warning, Message = "The history could not write a minute or keep its files")]
     private static partial void WriteFailed(ILogger logger, Exception exception);
 
+    private void HandSession(GameSession? session)
+    {
+        if (session is not null && !_work.Writer.TryWrite(new Work(null, session)))
+        {
+            Guarded(() => Append(new Work(null, session)));
+        }
+    }
+
     private void Hand(ArchiveRecord? minute)
     {
         // Once the recording ends the task takes nothing: a tick in flight as it does writes the minute it closed itself.
-        if (minute is not null && !_work.Writer.TryWrite(minute))
+        if (minute is not null && !_work.Writer.TryWrite(new Work(minute, null)))
         {
-            Guarded(() => Append(minute));
+            Guarded(() => Append(new Work(minute, null)));
         }
 
         if (_time.GetElapsedTime(_maintained) >= Maintained)
@@ -159,15 +186,15 @@ internal sealed partial class ArchiveRecorder : IAsyncDisposable
     // A null is the hourly roll-up and drop; anything else, a minute to append, unless a clear came after it began.
     private async Task WriteAsync()
     {
-        await foreach (var minute in _work.Reader.ReadAllAsync().ConfigureAwait(false))
+        await foreach (var work in _work.Reader.ReadAllAsync().ConfigureAwait(false))
         {
-            if (minute is null)
+            if (work is { } written)
             {
-                await GuardedAsync(MaintainAsync).ConfigureAwait(false);
+                Guarded(() => Append(written));
             }
             else
             {
-                Guarded(() => Append(minute));
+                await GuardedAsync(MaintainAsync).ConfigureAwait(false);
             }
         }
     }
@@ -202,8 +229,13 @@ internal sealed partial class ArchiveRecorder : IAsyncDisposable
         }
     }
 
-    private void Append(ArchiveRecord minute)
+    private void Append(Work work)
     {
+        if (work is not ({ Minute: not null } or { Session: not null }))
+        {
+            return;
+        }
+
         lock (_writes)
         {
             if (!Ready())
@@ -213,9 +245,15 @@ internal sealed partial class ArchiveRecorder : IAsyncDisposable
 
             try
             {
-                if (_store.ClearedAt() is not { } cleared || minute.Start >= cleared)
+                var cleared = _store.ClearedAt() ?? DateTimeOffset.MinValue;
+                if (work.Minute is { } minute && minute.Start >= cleared)
                 {
                     _store.AppendMinute(minute, _session, _file);
+                }
+
+                if (work.Session is { } session && session.Start >= cleared)
+                {
+                    GameFiles.Append(_store.Folder, session);
                 }
             }
             catch
@@ -243,6 +281,20 @@ internal sealed partial class ArchiveRecorder : IAsyncDisposable
         }
     }
 
+    // A process the OS no longer lists, or one it will not tell of, has ended as far as a game's session goes.
+    private static bool Running(int process)
+    {
+        try
+        {
+            using var running = Process.GetProcessById(process);
+            return true;
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+        {
+            return false;
+        }
+    }
+
     private async Task GuardedAsync(Func<Task> work)
     {
         try
@@ -266,4 +318,7 @@ internal sealed partial class ArchiveRecorder : IAsyncDisposable
 
         _failing = true;
     }
+
+    // A minute or a session to append; a null in their place in the queue is the hourly upkeep.
+    private readonly record struct Work(ArchiveRecord? Minute, GameSession? Session);
 }

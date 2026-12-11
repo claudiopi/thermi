@@ -21,18 +21,26 @@ public static class GameLibraries
     ];
 
     /// <summary>Whether the program at <paramref name="path"/>, a full path with either OS's separators, lies in a game library.</summary>
-    public static bool Holds(string? path)
+    public static bool Holds(string? path) => FolderOf(path) is not null;
+
+    /// <summary>
+    /// The game's own folder the program at <paramref name="path"/> lies in within a game library, as <c>Cyberpunk 2077</c>
+    /// for Steam's <c>steamapps\common\Cyberpunk 2077\bin\x64\Cyberpunk2077.exe</c>; null when it lies in none.
+    /// </summary>
+    public static string? FolderOf(string? path)
     {
         if (string.IsNullOrEmpty(path))
         {
-            return false;
+            return null;
         }
 
         var parts = path.Split(['\\', '/'], StringSplitOptions.RemoveEmptyEntries);
         var folders = parts.Length > 0 ? parts[..^1] : [];
-        return Folders.Any(library => Enumerable.Range(0, Math.Max(0, folders.Length - library.Run.Length))
-            .Any(at => Starts(folders, at, library.Run)
-                && !library.Launcher.Contains(folders[at + library.Run.Length], StringComparer.OrdinalIgnoreCase)));
+        return Folders.SelectMany(library => Enumerable.Range(0, Math.Max(0, folders.Length - library.Run.Length))
+                .Where(at => Starts(folders, at, library.Run)
+                    && !library.Launcher.Contains(folders[at + library.Run.Length], StringComparer.OrdinalIgnoreCase))
+                .Select(at => folders[at + library.Run.Length]))
+            .FirstOrDefault();
     }
 
     private static bool Starts(string[] folders, int at, string[] run) =>
