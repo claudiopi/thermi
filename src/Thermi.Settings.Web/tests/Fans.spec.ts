@@ -18,19 +18,6 @@ const choiceOf = (main: Locator, name: string): Locator => main.getByRole('radio
 // Rows: each is a state of the service's of its own, with its reason and one action, or a way to set a curve.
 const shows: { name: string; fans: FansScene; then: (main: Locator, page: Page) => Promise<void> }[] = [
   {
-    name: 'the switch off, with the fans listed',
-    fans: 'off',
-    then: async (main) => {
-      const control = main.getByRole('switch', { name: text('FanText.Switch') });
-      await expect(main.getByRole('switch').first()).toHaveAccessibleName(text('FanText.Switch'));
-      await expect(control).not.toBeChecked();
-      // Its fans are listed under it, each with its speed, though none is chosen for until it is on.
-      await expect(main.getByText(fan1, { exact: true }).first()).toBeVisible();
-      await expect(main.getByText(text('FanText.Rpm')).first()).toBeVisible();
-      await expect(main.getByRole('radiogroup')).toHaveCount(0);
-    },
-  },
-  {
     name: 'a known fan program running',
     fans: 'program',
     then: async (main) => {
@@ -48,6 +35,19 @@ const shows: { name: string; fans: FansScene; then: (main: Locator, page: Page) 
       await alert.getByRole('button', { name: text('FanText.GiveBack') }).click();
       await expect(alert).toHaveCount(0);
       await expect(choiceOf(main, fan1).getByRole('radio').first()).toBeEnabled();
+    },
+  },
+  {
+    name: 'fans not calibrated yet, each offering its calibration where its choice would be',
+    fans: 'uncalibrated',
+    then: async (main) => {
+      // No choice shows that the board, not thermi, runs; the row's own button asks for the calibration, which runs.
+      await expect(main.getByRole('radiogroup')).toHaveCount(0);
+      const calibrate = main.getByRole('button', { name: text('FanText.CalibrateFan', fan1) });
+      await calibrate.click();
+      await expect(main.getByRole('status').filter({ hasText: text('FanText.Refused') })).toBeVisible();
+      await calibrate.click();
+      await expect(main.getByRole('progressbar', { name: text('FanText.Calibration') })).toBeVisible();
     },
   },
   {
@@ -173,7 +173,7 @@ const shows: { name: string; fans: FansScene; then: (main: Locator, page: Page) 
     },
   },
   {
-    name: "an AMD card's first curve, which asks the person, saying what AMD Software's tuning loses, before it goes",
+    name: "an AMD card's first curve, which asks the person, saying what AMD Software's tuning loses, before it goes, then a curve at 0 %",
     fans: 'amd',
     then: async (main, page) => {
       const card = choiceOf(main, 'GPU Fan');
@@ -192,6 +192,20 @@ const shows: { name: string; fans: FansScene; then: (main: Locator, page: Page) 
       await expect(card.getByRole('radio', { name: text('FanText.Max') })).toBeChecked();
       await expect(ask).toHaveCount(0);
       expect((await fakeOf(page)).fansSet).toBe(2);
+
+      // A card's 0 % is its own mode, where its fan rests: the curve says 0 there, not the floor its other duties keep.
+      await card.getByRole('radio', { name: text('FanText.Custom') }).click();
+      await main.getByRole('button', { name: text('FanText.TypeNumbers') }).click();
+      const first = main.getByRole('spinbutton', { name: text('FanText.PointSpeed', 1) });
+      await first.fill('0');
+      await first.press('Enter');
+      const rest = main.getByRole('group', { name: text('FanText.Curve', 'GPU Fan') }).getByRole('slider').first();
+      await expect(rest).toHaveAttribute('aria-valuenow', '0');
+      // Keyed up from there it goes to its 20 % floor, and back down to 0, never in between.
+      await rest.press('ArrowUp');
+      await expect(rest).toHaveAttribute('aria-valuenow', '20');
+      await rest.press('ArrowDown');
+      await expect(rest).toHaveAttribute('aria-valuenow', '0');
     },
   },
 ];
@@ -205,11 +219,17 @@ test.describe('TheFansPageSetsACurveWithinItsFloor', () => {
   }
 });
 
-// The switch asks the OS: refused, it stays off and says so; accepted, the same prompt turns control on and calibrates the
-// board's fans, whose progress it shows; and off again, every fan is the board's.
+// The switch, first, off, with the fans listed under it, each with its speed, though none is chosen for until it is on. It
+// asks the OS: refused, it stays off and says so; accepted, the same prompt turns control on and calibrates the board's
+// fans, whose progress it shows; and off again, every fan is the board's.
 test('TurningFanControlOnAsksTheOs', async ({ page }) => {
   const main = await openFans(page, 'off');
   const control = main.getByRole('switch', { name: text('FanText.Switch') });
+  await expect(main.getByRole('switch').first()).toHaveAccessibleName(text('FanText.Switch'));
+  await expect(control).not.toBeChecked();
+  await expect(main.getByText(fan1, { exact: true }).first()).toBeVisible();
+  await expect(main.getByText(text('FanText.Rpm')).first()).toBeVisible();
+  await expect(main.getByRole('radiogroup')).toHaveCount(0);
   await control.click();
   await expect(main.getByRole('status').filter({ hasText: text('FanText.Refused') })).toBeVisible();
   await expect(control).not.toBeChecked();

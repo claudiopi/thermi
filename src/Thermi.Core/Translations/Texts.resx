@@ -3741,6 +3741,9 @@
   <data name="FanText.PumpItem" xml:space="preserve">
     <value>It pumps water (never under 50 %)</value>
   </data>
+  <data name="FanText.CalibrateFan" xml:space="preserve">
+    <value>Calibrate the fans, {0} among them</value>
+  </data>
   <data name="FanText.CalibrateAgain" xml:space="preserve">
     <value>Calibrate the fans again</value>
   </data>

@@ -40,12 +40,10 @@ function switchKey(view: FansPageView): TextKey {
 interface NoticeProps {
   view: FansPageView;
   said: TextKey | null;
-  busy: boolean;
-  onCalibrate: () => void;
 }
 
 /** At most one block under the switch: the calibration under way, what the prompt ended in, a fan program, or the calibration still due. */
-function Notice({ view, said, busy, onCalibrate }: NoticeProps) {
+function Notice({ view, said }: NoticeProps) {
   const t = useText();
   const calibrating = view.calibrating ?? null;
   if (calibrating !== null) {
@@ -64,18 +62,8 @@ function Notice({ view, said, busy, onCalibrate }: NoticeProps) {
   const notice =
     said !== null ? <InfoBar intent="warning" message={t(said)} />
     : program !== null ? <InfoBar intent="info" message={t('FanText.ProgramRunning', program)} />
-    : view.uncalibrated ? (
-      <InfoBar
-        intent="info"
-        title={t('FanText.CalibrateTitle')}
-        message={t('FanText.Uncalibrated')}
-        actions={
-          <Button shield disabled={busy} onClick={onCalibrate}>
-            {t('FanText.Calibrate')}
-          </Button>
-        }
-      />
-    ) : null;
+    : view.uncalibrated ? <InfoBar intent="info" title={t('FanText.CalibrateTitle')} message={t('FanText.Uncalibrated')} />
+    : null;
   return notice === null ? null : <div role="status">{notice}</div>;
 }
 
@@ -255,7 +243,7 @@ export function FansPage({ version, open = null }: FansPageProps) {
               />
             </CardRow>
           </Card>
-          <Notice view={view} said={said} busy={busy} onCalibrate={() => void ask('calibrate')} />
+          <Notice view={view} said={said} />
           {/* Listed while off too, each with its speed, so the person sees what turning it on lets them choose for. */}
           {listed.length > 0 && (
             <Card>
@@ -268,6 +256,7 @@ export function FansPage({ version, open = null }: FansPageProps) {
                   onPump={() => answered(bridge()?.markPump(row.id))}
                   onAgree={() => answered(bridge()?.agreeFan(row.id))}
                   onCalibrate={() => void ask('calibrate')}
+                  busy={busy}
                   opened={asked(row)}
                 />
               ))}

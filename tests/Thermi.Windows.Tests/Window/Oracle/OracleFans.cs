@@ -40,7 +40,10 @@ internal sealed class OracleFans : IFans
     private bool _crashed;
     private bool _asked;
 
-    /// <summary>A scene by its name, as the page's tests give it; none, a service that reports no fan; "mac", a Mac.</summary>
+    /// <summary>
+    /// A scene by its name, as the page's tests give it; none, a service that reports no fan; "mac", a Mac; "uncalibrated",
+    /// control on with no calibration, as an earlier version's are dropped, and the choice of all kept from before.
+    /// </summary>
     public OracleFans(string? scene, Func<Snapshot?> shown)
     {
         _shown = shown;
@@ -57,7 +60,7 @@ internal sealed class OracleFans : IFans
         _lost = _crashed ? ["/lpc/it8689e/0/control/2"] : [];
         _program = scene == "program" ? "FanControl" : null;
         _calibrating = scene == "calibrating" ? new FanCalibrating(Headers[0].Control, 1, Headers.Length) : null;
-        if (scene is not ("off" or "calibrating"))
+        if (scene is not ("off" or "calibrating" or "uncalibrated"))
         {
             Calibrate();
         }
@@ -65,6 +68,10 @@ internal sealed class OracleFans : IFans
         if (scene == "balanced")
         {
             _file = _file.ChoseAll(new FanChoice { Mode = FanMode.Balanced }, Offered());
+        }
+        else if (scene == "uncalibrated")
+        {
+            _file = _file.ChoseAll(new FanChoice { Mode = FanMode.Quiet }, [.. Headers.Select(header => header.Control)]);
         }
     }
 

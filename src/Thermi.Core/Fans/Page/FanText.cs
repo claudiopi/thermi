@@ -45,7 +45,7 @@ public enum FanText
     /// <summary>The notice while fans wait for their calibration.</summary>
     Uncalibrated,
 
-    /// <summary>The notice's button that calibrates every offered fan, behind the prompt.</summary>
+    /// <summary>A row's button, where its choice would be, that calibrates every offered fan, behind the prompt.</summary>
     Calibrate,
 
     /// <summary>The alert at the page's top after a crash whose give-back failed.</summary>
@@ -221,6 +221,9 @@ public enum FanText
 
     /// <summary>The menu's item that calibrates the board's fans again.</summary>
     CalibrateAgain,
+
+    /// <summary>The name, for a screen reader, of the button of a fan that waits for its calibration; {0} names the fan.</summary>
+    CalibrateFan,
 
     /// <summary>The choice of the temperature a curve follows.</summary>
     Follows,

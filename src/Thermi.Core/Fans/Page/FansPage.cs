@@ -128,9 +128,9 @@ public static class FansPage
 
     /// <summary>
     /// A curve as the rules hold it: no point under the floor or the safety ramp at its temperature, nor under the one
-    /// before it, so it never falls as it warms.
+    /// before it, so it never falls as it warms; but a card's 0 %, its own mode, where its fan rests, stays 0.
     /// </summary>
-    public static IReadOnlyList<CurvePoint> Held(IReadOnlyList<CurvePoint> points, double floor, double limit)
+    public static IReadOnlyList<CurvePoint> Held(IReadOnlyList<CurvePoint> points, double floor, double limit, bool card)
     {
         ArgumentNullException.ThrowIfNull(points);
         var least = 0d;
@@ -138,7 +138,7 @@ public static class FansPage
         [
             .. points.Select(point =>
             {
-                least = Math.Max(least, Math.Max(point.Duty, FanCurves.Ramp(floor, point.Temperature, limit)));
+                least = card && least <= 0 && point.Duty <= 0 ? 0 : Math.Max(least, Math.Max(point.Duty, FanCurves.Ramp(floor, point.Temperature, limit)));
                 return point with { Duty = Math.Round(least, 1) };
             }),
         ];
@@ -147,7 +147,8 @@ public static class FansPage
     private static FanRow Row(FanViewFan fan, FanView answer, double limit, PartSensor? cpu, Snapshot? shown)
     {
         var floor = fan.Floor ?? (fan.Pump ? FanCurves.PumpFloor : FanCurves.LowestFloor);
-        var curve = fan.Curve is { Count: > 0 } points ? Held(points, floor, limit) : null;
+        var card = FanRules.OnCard(fan.Id);
+        var curve = fan.Curve is { Count: > 0 } points ? Held(points, floor, limit, card) : null;
         var core = CardCore(fan.Id, shown);
         var sources = fan.Choice is { Mode: FanMode.Curve, Sources: { } chosen } ? chosen : (core ?? cpu) is { } part ? [part.Id] : [];
         var temperature = Hottest(shown, sources);
@@ -158,7 +159,7 @@ public static class FansPage
             Duty = fan.Duty,
             Mode = fan.Choice.Mode,
             Curve = curve,
-            Shape = curve ?? Held(FanCurves.Preset(FanMode.Balanced, limit)!, floor, limit),
+            Shape = curve ?? Held(FanCurves.Preset(FanMode.Balanced, limit)!, floor, limit, card),
             Sources = sources,
             Temperature = temperature,
             Floor = floor,
@@ -166,11 +167,12 @@ public static class FansPage
             Pump = fan.Pump,
             Stalled = fan.Stalled,
             Ask = fan.Ask,
-            Card = FanRules.OnCard(fan.Id),
+            Card = card,
             Device = FanRules.DeviceOf(fan.Id),
             Rpm = fan.Speeds is { Count: > 0 } speeds ? Speeds(speeds) : null,
             Folded = !FanRules.OnCard(fan.Id) && (fan.NoFan || (fan.Floor is null && fan.Speed is null or 0)),
             Settable = answer.On && answer.Program is null && fan.Floor is not null && !fan.Stalled && fan.State != FanState.NoWayBack,
+            Calibrate = answer.On && fan.Floor is null,
         };
     }
 

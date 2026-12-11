@@ -14,6 +14,8 @@ export interface FanLineProps {
   onChoice: (fan: string, choice: FanChoice) => void;
   onPump: () => void;
   onCalibrate: () => void;
+  /** Whether the OS's prompt for a calibration is open, which a row's button waits for. */
+  busy?: boolean;
   /** The person's yes to thermi's first curve on an AMD card, which the row asks for before its choice goes. */
   onAgree?: () => void;
   /** Whether the row is brought into view as it shows, as "Fan speed…" on its value asks. */
@@ -29,13 +31,24 @@ function menuOf(row: FanRow, t: ReturnType<typeof useText>, { onPump, onCalibrat
   ];
 }
 
-interface FanHeadProps extends Pick<FanLineProps, 'row' | 'view' | 'onPump' | 'onCalibrate'> {
+interface FanHeadProps extends Pick<FanLineProps, 'row' | 'view' | 'onPump' | 'onCalibrate' | 'busy'> {
   chosen: string;
   onChoose: (value: string) => void;
 }
 
+/** A row's calibration, behind the prompt, waiting while a calibration, a fan program or a give-back runs. */
+function CalibrateButton({ row, view, busy, onCalibrate }: { row: FanRow; view: FansPageView; busy: boolean; onCalibrate: () => void }) {
+  const t = useText();
+  const waits = busy || view.giveBack || (view.calibrating ?? null) !== null || (view.program ?? null) !== null;
+  return (
+    <Button shield disabled={waits} label={t('FanText.CalibrateFan', row.name)} onClick={onCalibrate}>
+      {t('FanText.Calibrate')}
+    </Button>
+  );
+}
+
 /** A fan's name and what it runs now, its speed, its choice, and its menu. */
-function FanHead({ row, view, chosen, onChoose, ...props }: FanHeadProps) {
+function FanHead({ row, view, chosen, onChoose, busy = false, ...props }: FanHeadProps) {
   const t = useText();
   const speed = row.speed ?? null;
   const entries = menuOf(row, t, props);
@@ -56,7 +69,8 @@ function FanHead({ row, view, chosen, onChoose, ...props }: FanHeadProps) {
           </>
         )}
       </div>
-      {choosing && (
+      {row.calibrate && <CalibrateButton row={row} view={view} busy={busy} onCalibrate={props.onCalibrate} />}
+      {choosing && !row.calibrate && (
         <Segmented
           label={t('FanText.FanSpeed', row.name)}
           choices={choices.map((each) => ({ value: each, text: t(choiceText[each]) }))}
@@ -100,7 +114,7 @@ export function FanLine(props: FanLineProps) {
   const preset = row.settable && !shared ? presetSays[chosen] : undefined;
   return (
     <div ref={line} className="fan-row">
-      <FanHead row={row} view={view} chosen={chosen} onChoose={choose} onPump={props.onPump} onCalibrate={props.onCalibrate} />
+      <FanHead row={row} view={view} chosen={chosen} onChoose={choose} onPump={props.onPump} onCalibrate={props.onCalibrate} busy={props.busy ?? false} />
       {row.stalled && <p className="fan-hint fan-body">{t('FanText.Stalled', row.name)}</p>}
       {preset !== undefined && (
         <p className="fan-hint fan-body">

@@ -2,7 +2,7 @@ import { type KeyboardEvent, type MouseEvent, useCallback, useRef, useState } fr
 import type { CurvePoint, FanRow } from '../bridge/bridge.g';
 import { useMeasured } from '../kit';
 import { useText } from '../texts/Texts';
-import { coolest, dutyAt, dutyText, hottest, moved } from './fanWords';
+import { coolest, dutyAt, dutyText, heldDuty, hottest, leastDuty, moved } from './fanWords';
 
 // Drawn in the page's own pixels, measured, so its text keeps the page's sizes at any width.
 const height = 260;
@@ -137,8 +137,7 @@ interface PointsProps {
 /** The curve's points, each a slider, and the dragged one's temperature and speed beside it. */
 function Points({ row, scale: { x, y }, points, moving, onKey, onDown, onRemove }: PointsProps) {
   const t = useText();
-  const floor = Math.round(row.floor);
-  const shown = (duty: number): number => Math.max(floor, duty);
+  const shown = (duty: number): number => heldDuty(row, duty);
   const tip = moving === null ? undefined : points[moving];
   return (
     <>
@@ -153,7 +152,7 @@ function Points({ row, scale: { x, y }, points, moving, onKey, onDown, onRemove 
           role="slider"
           tabIndex={0}
           aria-label={t('FanText.PointSpeed', index + 1)}
-          aria-valuemin={floor}
+          aria-valuemin={leastDuty(row)}
           aria-valuemax={100}
           aria-valuenow={Math.round(shown(point.duty))}
           aria-valuetext={`${degrees(point.temperature)}, ${dutyText(row, shown(point.duty), t)}`}
@@ -199,14 +198,30 @@ export function FanCurve({ row, most, onCurve }: FanCurveProps) {
     const curve = withPoint(points, at(event, event.currentTarget.getBoundingClientRect())[0], most);
     if (curve !== null) onCurve(curve);
   };
+  // A card's point keyed under its floor goes to 0 %, its own mode, and one keyed up from there to its floor.
+  const snapped = (curve: CurvePoint[]): CurvePoint[] =>
+    curve.map((point, at) =>
+      row.card && point.duty > 0 && point.duty < floor ? { ...point, duty: point.duty < (points[at]?.duty ?? 0) ? 0 : floor } : point,
+    );
   const key = (event: KeyboardEvent<SVGCircleElement>, index: number): void => {
-    const curve = keyedCurve(points, index, event.key, event.shiftKey);
-    if (curve === null) return;
+    const keyedTo = keyedCurve(points, index, event.key, event.shiftKey);
+    if (keyedTo === null) return;
+    const curve = snapped(keyedTo);
     event.preventDefault();
     if (!same(curve, points)) onCurve(curve);
   };
-  const shown = (duty: number): number => Math.max(floor, duty);
-  const edges = [{ temperature: coolest, duty: points[0]?.duty ?? 0 }, ...points, { temperature: hottest, duty: points.at(-1)?.duty ?? 0 }];
+  const shown = (duty: number): number => heldDuty(row, duty);
+  const ends = [{ temperature: coolest, duty: points[0]?.duty ?? 0 }, ...points, { temperature: hottest, duty: points.at(-1)?.duty ?? 0 }];
+  // The fan runs the higher of the line and its floor, so the line is drawn flat at the floor up to where it crosses it; a
+  // card's leaves its own mode for its floor at once, past its last point at 0 %.
+  const edges = ends.flatMap((point, index) => {
+    const next = ends[index + 1];
+    if (next === undefined || point.duty >= floor) return [point];
+    const step = row.card && point.duty <= 0 && next.duty > 0 ? [point, { temperature: point.temperature, duty: floor }] : [point];
+    if (next.duty <= floor) return step;
+    const share = (floor - point.duty) / (next.duty - point.duty);
+    return [...step, { temperature: point.temperature + (next.temperature - point.temperature) * share, duty: floor }];
+  });
   const line = edges.map((point) => `${x(point.temperature)},${y(shown(point.duty))}`).join(' ');
   const now = row.temperature ?? null;
   // The service's duty now, or while a point is dragged, what the dragged curve gives.
