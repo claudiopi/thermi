@@ -85,7 +85,7 @@ internal sealed partial class FanControl
                     header.Offer,
                     _shown,
                     _full.Contains(header.Control) ? FanState.NoWayBack : _states.GetValueOrDefault(header.Control, FanState.Auto)))],
-                Program = _states.ContainsValue(FanState.FanProgram) ? _program : null,
+                Program = _switch.On || _states.ContainsValue(FanState.FanProgram) ? _program : null,
                 Calibrating = _calibrations.Progress,
             };
         }

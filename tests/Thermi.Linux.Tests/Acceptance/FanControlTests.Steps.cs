@@ -165,7 +165,9 @@ public sealed partial class FanControlTests
         Assert.Matches(Calibrating, run.Modes());
     }
 
-    // fancontrol's unit runs, then ends; then an administrator turns control off, and on again.
+    // fancontrol's unit runs, then ends; then an administrator turns control off, and on again, then off, and on while it
+    // runs: a service that held nothing and a step turns on, and one started with control on, name it in their first answer
+    // and hold no fan.
     private static void ProgramAndSwitch(Steps run, FanControl fans)
     {
         var unit = Path.Combine(run.Units, "invocation:fancontrol.service");
@@ -180,6 +182,26 @@ public sealed partial class FanControlTests
         Assert.Equal(Back, run.Modes());
         Assert.False(fans.Answer(new FanMessage(FanMessageKind.Read)).On);
         run.Switch(on: true);
+        run.Until(fans, Held);
+
+        run.Switch(on: false);
+        run.Seconds(fans, 1);
+        File.WriteAllText(unit, "");
+        using (var off = run.Control())
+        {
+            run.Switch(on: true);
+            run.Seconds(off, 1);
+            Assert.Equal((Back, "fancontrol.service"), (run.Modes(), off.Answer(new FanMessage(FanMessageKind.Read)).Program));
+        }
+
+        using (var again = run.Control())
+        {
+            Assert.Equal("fancontrol.service", again.Answer(new FanMessage(FanMessageKind.Read)).Program);
+            run.Seconds(again, 1);
+            Assert.Equal(Back, run.Modes());
+        }
+
+        File.Delete(unit);
         run.Until(fans, Held);
     }
 
