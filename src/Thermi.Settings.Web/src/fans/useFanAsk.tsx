@@ -1,13 +1,10 @@
 import { type ReactNode, useState } from 'react';
-import type { FanChoice, FanRow } from '../bridge/bridge.g';
+import type { FanRow } from '../bridge/bridge.g';
 import { Dialog } from '../kit';
 import { useText } from '../texts/Texts';
 
 /** Whether the fan waits for the person's yes before thermi first holds it, as a card ADLX tunes does. */
 export const asks = (row: FanRow): boolean => row.ask !== undefined && row.ask !== null;
-
-/** Whether a choice, or with null "Same as all", holds the fan rather than give it to its own mode. */
-export const holds = (choice: FanChoice | null, all: string): boolean => (choice === null ? all !== 'auto' : choice.mode !== 'auto');
 
 interface Asked {
   cards: readonly FanRow[];

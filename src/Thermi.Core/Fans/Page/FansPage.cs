@@ -49,18 +49,32 @@ public static class FansPage
         return new FansPageView(answer.On)
         {
             Program = answer.Program,
-            All = answer.All.Mode,
             Uncalibrated = answer.On && WaitsForCalibration(answer),
             Calibrating = Calibrating(answer, Named),
             Temperatures = Temperatures(shown),
             GiveBack = answer.Fans.Any(fan => fan.State == FanState.NoWayBack),
             Fans =
             [
-                .. offered.Select(fan => Row(fan, answer, limit, cpu, shown) with { Name = Named(fan.Fan, fan.Name) }),
+                .. offered.Select(fan => Row(fan, answer, limit, cpu, shown) with { Name = Named(fan.Fan, fan.Name), Same = SameAs(offered, fan) }),
                 .. answer.Lost.Select(id => new FanRow(id, id) { Lost = true, State = FanState.NoWayBack }),
             ],
         };
     }
+
+    /// <summary>The fans that share a fan's curve, by their controls' ids: each it gave its curve to that still runs it.</summary>
+    public static IReadOnlyList<string> Sharing(FanView answer, string control)
+    {
+        ArgumentNullException.ThrowIfNull(answer);
+        var offered = answer.Fans.Where(fan => fan.Refusal is null).ToList();
+        return [.. offered.Where(fan => SameAs(offered, fan) == control).Select(fan => fan.Id)];
+    }
+
+    // The fan of its board or card this one was given its curve by, while that fan holds the same curve, sharing none itself.
+    private static string? SameAs(List<FanViewFan> offered, FanViewFan fan) =>
+        fan is { Own: true, Choice: { Mode: FanMode.Curve, Shares: { } shares } }
+            ? offered.FirstOrDefault(each => each.Id == shares && each.Own
+                && each.Choice.Equals(fan.Choice with { Shares = null }) && FanRules.DeviceOf(each.Id) == FanRules.DeviceOf(fan.Id))?.Id
+            : null;
 
     /// <summary>Whether a fan offered waits for its calibration before thermi sets it.</summary>
     public static bool WaitsForCalibration(FanView answer)
@@ -130,59 +144,48 @@ public static class FansPage
         ];
     }
 
-    /// <summary>The least a fan may run: its floor, then the safety ramp to 100 % at its part's limit.</summary>
-    public static IReadOnlyList<CurvePoint> Least(double floor, double limit) =>
-        [new(limit - FanCurves.RampFrom, floor), new(limit - FanCurves.RampTo, 100)];
-
     private static FanRow Row(FanViewFan fan, FanView answer, double limit, PartSensor? cpu, Snapshot? shown)
     {
         var floor = fan.Floor ?? (fan.Pump ? FanCurves.PumpFloor : FanCurves.LowestFloor);
         var curve = fan.Curve is { Count: > 0 } points ? Held(points, floor, limit) : null;
-        var sources = fan.Choice is { Mode: FanMode.Curve, Sources: { } chosen } ? chosen : cpu is null ? [] : [cpu.Id];
-        var (temperature, follows) = Hottest(shown, sources);
+        var core = CardCore(fan.Id, shown);
+        var sources = fan.Choice is { Mode: FanMode.Curve, Sources: { } chosen } ? chosen : (core ?? cpu) is { } part ? [part.Id] : [];
+        var temperature = Hottest(shown, sources);
         return new FanRow(fan.Id, fan.Name)
         {
             Fan = fan.Fan,
             Speed = fan.Speed,
             Duty = fan.Duty,
-            Own = fan.Own,
             Mode = fan.Choice.Mode,
-            Fixed = fan.Choice.Mode == FanMode.Fixed ? fan.Choice.Duty : null,
             Curve = curve,
             Shape = curve ?? Held(FanCurves.Preset(FanMode.Balanced, limit)!, floor, limit),
-            Least = Least(floor, limit),
             Sources = sources,
             Temperature = temperature,
-            Follows = follows,
             Floor = floor,
             State = fan.State,
             Pump = fan.Pump,
             Stalled = fan.Stalled,
             Ask = fan.Ask,
+            Card = FanRules.OnCard(fan.Id),
+            Device = FanRules.DeviceOf(fan.Id),
+            Rpm = fan.Speeds is { Count: > 0 } speeds ? Speeds(speeds) : null,
+            Folded = !FanRules.OnCard(fan.Id) && (fan.NoFan || (fan.Floor is null && fan.Speed is null or 0)),
             Settable = answer.On && answer.Program is null && fan.Floor is not null && !fan.Stalled && fan.State != FanState.NoWayBack,
         };
     }
 
-    // The hottest of a curve's temperatures, and its part: one a curve may follow by its sensor, else by its device, as a
-    // temperature an agent named.
-    private static (double? Value, Part? Part) Hottest(Snapshot? shown, IReadOnlyList<string> sources)
-    {
-        var read = shown is null
-            ? []
-            : sources.Select(id => SensorMap.Find(shown, id)).OfType<RawSensor>()
-                .Select(sensor => (Sensor: sensor, Value: SensorMap.ReadingOf(sensor)?.Usable))
-                .Where(each => each.Value is not null)
-                .ToList();
-        if (read.Count == 0)
-        {
-            return (null, null);
-        }
+    // The core of a cooler's own card, which a preset follows, as the rules run it; null for a board's header.
+    private static PartSensor? CardCore(string control, Snapshot? shown) =>
+        shown is null ? null : FanRules.CoreOf(control, PartLimits.Gpus(shown));
 
-        var (sensor, value) = read.MaxBy(each => each.Value);
-        var part = Parts(shown!).FirstOrDefault(part => part.Id == sensor.Id)?.Part
-            ?? (sensor.HardwareType.StartsWith("Gpu", StringComparison.Ordinal) ? Part.GpuCore
-                : sensor.HardwareType == "Cpu" ? Part.Cpu
-                : Part.Board);
-        return (value, part);
+    // A fan's speed at each duty from 0 to 100 %, as its calibration read it, to the nearest 10 RPM.
+    private static double[] Speeds(IReadOnlyList<FanSpeed> speeds)
+    {
+        var calibrated = new CalibratedFan(string.Empty) { Speeds = speeds };
+        return [.. Enumerable.Range(0, 101).Select(duty => Math.Round(calibrated.SpeedAt(duty)!.Value / 10) * 10)];
     }
+
+    // The hottest of a curve's temperatures that reads.
+    private static double? Hottest(Snapshot? shown, IReadOnlyList<string> sources) =>
+        shown is null ? null : sources.Select(id => SensorMap.Find(shown, id)).OfType<RawSensor>().Max(sensor => SensorMap.ReadingOf(sensor)?.Usable);
 }

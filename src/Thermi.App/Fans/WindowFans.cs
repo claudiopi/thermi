@@ -17,12 +17,26 @@ internal sealed class WindowFans(IFans? fans, Func<Snapshot?> shown, Func<(Texts
 
     public Task<FansPageView> ViewAsync() => AskAsync(Read);
 
-    /// <summary>A fan's choice; with no fan, the choice of all; with no choice, the fan back to the choice of all.</summary>
-    public Task<FansPageView> SetAsync(string? fan, FanChoice? choice) =>
-        AskAsync(
-            fan is null ? new FanMessage(FanMessageKind.All) { Choice = choice }
-            : choice is null ? new FanMessage(FanMessageKind.Same) { Control = fan }
-            : new FanMessage(FanMessageKind.Set) { Control = fan, Choice = choice });
+    /// <summary>
+    /// A fan's choice. A curve goes to each fan sharing it too; any other choice leaves them the curve, each its own. Any
+    /// set refused says so, though a later one passes.
+    /// </summary>
+    public async Task<FansPageView> SetAsync(string fan, FanChoice choice)
+    {
+        var now = fans is { Blocked: null } ? await fans.AskAsync(Read) : null;
+        var sharing = now is null ? [] : FansPage.Sharing(now, fan);
+        var view = await AskAsync(new FanMessage(FanMessageKind.Set) { Control = fan, Choice = choice });
+        var refused = view.Refused;
+        foreach (var other in refused ? [] : sharing)
+        {
+            var kept = now!.Fans.First(each => each.Id == other).Choice with { Shares = null };
+            var shared = choice.Mode == FanMode.Curve ? choice with { Shares = fan } : kept;
+            view = await AskAsync(new FanMessage(FanMessageKind.Set) { Control = other, Choice = shared });
+            refused |= view.Refused;
+        }
+
+        return view with { Refused = refused };
+    }
 
     public Task<FansPageView> PumpAsync(string fan) => AskAsync(new FanMessage(FanMessageKind.Pump) { Control = fan });
 

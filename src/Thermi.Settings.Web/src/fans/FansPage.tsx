@@ -1,44 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import type { FanChoice, FanRow, FanSwitchAsk, FansBlocked, FansPageView } from '../bridge/bridge.g';
 import { bridge } from '../bridge/useWindow';
-import { Button, Card, CardRow, CardStack, InfoBar, Progress, Segmented, Switch } from '../kit';
+import { Button, Card, CardRow, CardStack, InfoBar, LinkButton, Progress, Switch } from '../kit';
 import { useText, type TextKey } from '../texts/Texts';
 import { FanLine } from './FanLine';
-import { asks, useFanAsk } from './useFanAsk';
-import { presets, presetText } from './fanWords';
 import { PageLoading } from '../app/PageLoading';
 import './fans.css';
-
-interface AllFansProps {
-  view: FansPageView;
-  disabled: boolean;
-  onChoose: (choice: FanChoice) => void;
-  onAgree: (card: FanRow) => void;
-}
-
-/** All fans, which asks for each card ADLX tunes that follows it; kept, All goes to every other fan and those cards wait. */
-function AllFans({ view, disabled, onChoose, onAgree }: AllFansProps) {
-  const t = useText();
-  const [ask, asking] = useFanAsk(onAgree);
-  const chosen = (mode: string): void => {
-    const go = (): void => onChoose({ mode: mode as FanChoice['mode'] });
-    ask(mode === 'auto' ? [] : view.fans.filter((row) => asks(row) && !row.own), go, go);
-  };
-  return (
-    <Card>
-      <CardRow label={t('FanText.All')} description={t('FanText.AllHint')}>
-        <Segmented
-          label={t('FanText.All')}
-          choices={presets.map((mode) => ({ value: mode, text: t(presetText[mode] ?? 'FanText.Auto') }))}
-          value={view.all}
-          disabled={disabled}
-          onChange={chosen}
-        />
-      </CardRow>
-      {asking}
-    </Card>
-  );
-}
 
 const blockedText: Record<FansBlocked, TextKey> = {
   'service-stopped': 'FanText.BlockedServiceStopped',
@@ -58,7 +25,7 @@ const fixText: Partial<Record<FansBlocked, TextKey>> = {
 export interface FansPageProps {
   /** Counts each refresh of the window, new readings included, on which the fans are read again. */
   version: number;
-  /** The fan whose row opens as the page does, by its control's or its speed's sensor id, as "Fan speed…" on its value asks. */
+  /** The fan whose row is brought into view as the page opens, by its control's or its speed's sensor id, as "Fan speed…" on its value asks. */
   open?: string | null;
 }
 
@@ -77,7 +44,7 @@ interface NoticeProps {
   onCalibrate: () => void;
 }
 
-/** At most one block between the switch and All fans: the calibration under way, what the prompt ended in, a fan program, or the calibration still due. */
+/** At most one block under the switch: the calibration under way, what the prompt ended in, a fan program, or the calibration still due. */
 function Notice({ view, said, busy, onCalibrate }: NoticeProps) {
   const t = useText();
   const calibrating = view.calibrating ?? null;
@@ -100,6 +67,7 @@ function Notice({ view, said, busy, onCalibrate }: NoticeProps) {
     : view.uncalibrated ? (
       <InfoBar
         intent="info"
+        title={t('FanText.CalibrateTitle')}
         message={t('FanText.Uncalibrated')}
         actions={
           <Button shield disabled={busy} onClick={onCalibrate}>
@@ -141,9 +109,43 @@ function Blocked({ view, blocked, onFix }: { view: FansPageView; blocked: FansBl
   );
 }
 
+interface FoldedProps {
+  rows: readonly FanRow[];
+  /** Whether they show as the page opens, as one of them is the fan "Fan speed…" asked for. */
+  shown: boolean;
+}
+
+/** The board's headers with no fan, folded under the line that counts them. */
+function Folded({ rows, shown }: FoldedProps) {
+  const t = useText();
+  // Until the person shows or hides them, they show as the page opened them.
+  const [chosen, setChosen] = useState<boolean | null>(null);
+  const open = chosen ?? shown;
+  if (rows.length === 0) return null;
+  return (
+    <>
+      <p className="fan-hint fans-folded">
+        {t('FanText.NoFanCount', rows.length)} <LinkButton onClick={() => setChosen(!open)}>{t(open ? 'FanText.HideThem' : 'FanText.ShowThem')}</LinkButton>
+      </p>
+      {open && (
+        <Card>
+          {rows.map((row) => (
+            <div key={row.id} className="fan-row fan-head">
+              <div className="fan-name">
+                <div className="fan-title fan-muted">{row.name}</div>
+              </div>
+              <div className="fan-says">{t('FanText.NoFanLine')}</div>
+            </div>
+          ))}
+        </Card>
+      )}
+    </>
+  );
+}
+
 /**
- * The Fans page: the switch first, at most one notice under it, "All fans", then a row for each fan. Every state, choice
- * and curve it shows is C#'s answer, which the page draws as it comes.
+ * The Fans page: the switch first, at most one notice under it, then, once fan control is on, a row for each fan, and the
+ * headers with no fan folded. Every state, choice and curve it shows is C#'s answer, which the page draws as it comes.
  */
 export function FansPage({ version, open = null }: FansPageProps) {
   const t = useText();
@@ -217,8 +219,9 @@ export function FansPage({ version, open = null }: FansPageProps) {
     show(mine, await from.fans());
   };
   const program = view.program ?? null;
-  const calibrating = view.calibrating !== undefined && view.calibrating !== null;
-  const choose = (fan: string | null, choice: FanChoice | null): void => answered(bridge()?.setFan(fan, choice));
+  const choose = (fan: string, choice: FanChoice): void => answered(bridge()?.setFan(fan, choice));
+  const asked = (row: FanRow): boolean => open !== null && (row.id === open || row.fan === open);
+  const folded = view.fans.filter((row) => row.folded);
   return (
     <div className="fans-page">
       <h2 className="fans-title">{t('FanText.FansTab')}</h2>
@@ -252,29 +255,25 @@ export function FansPage({ version, open = null }: FansPageProps) {
             </CardRow>
           </Card>
           <Notice view={view} said={said} busy={busy} onCalibrate={() => void ask('calibrate')} />
-          {view.on && program === null && !view.giveBack && (
-            <AllFans
-              view={view}
-              disabled={view.uncalibrated || calibrating}
-              onChoose={(choice) => choose(null, choice)}
-              onAgree={(card) => answered(bridge()?.agreeFan(card.id))}
-            />
+          {view.on && (
+            <Card>
+              {view.fans
+                .filter((row) => !row.folded)
+                .map((row) => (
+                  <FanLine
+                    key={row.id}
+                    row={row}
+                    view={view}
+                    onChoice={choose}
+                    onPump={() => answered(bridge()?.markPump(row.id))}
+                    onAgree={() => answered(bridge()?.agreeFan(row.id))}
+                    onCalibrate={() => void ask('calibrate')}
+                    opened={asked(row)}
+                  />
+                ))}
+            </Card>
           )}
-          <h3 className="fans-group">{t('FanText.Board')}</h3>
-          <Card>
-            {view.fans.map((row) => (
-              <FanLine
-                key={row.id}
-                row={row}
-                view={view}
-                onChoice={(choice) => choose(row.id, choice)}
-                onPump={() => answered(bridge()?.markPump(row.id))}
-                onAgree={() => answered(bridge()?.agreeFan(row.id))}
-                onCalibrate={() => void ask('calibrate')}
-                opened={open !== null && (row.id === open || row.fan === open)}
-              />
-            ))}
-          </Card>
+          {view.on && <Folded rows={folded} shown={folded.some(asked)} />}
         </CardStack>
       )}
     </div>

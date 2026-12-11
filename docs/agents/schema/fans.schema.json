@@ -83,6 +83,12 @@
                 "items": {
                   "type": "string"
                 }
+              },
+              "shares": {
+                "type": [
+                  "string",
+                  "null"
+                ]
               }
             }
           },
@@ -123,6 +129,30 @@
             "type": "boolean"
           },
           "stalled": {
+            "type": "boolean"
+          },
+          "speeds": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "object",
+              "properties": {
+                "duty": {
+                  "type": "number"
+                },
+                "rpm": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "duty",
+                "rpm"
+              ]
+            }
+          },
+          "noFan": {
             "type": "boolean"
           },
           "refusal": {

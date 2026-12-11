@@ -20,7 +20,7 @@ public sealed record FansFile
 
     public IReadOnlyList<FanEntry> Fans { get; init; } = [];
 
-    /// <summary>The choice of every fan with none of its own: "All fans" on the page.</summary>
+    /// <summary>The choice of every fan with none of its own.</summary>
     public FanChoice All { get; init; } = FanChoice.Auto;
 
     /// <summary>What a later version added here, written back as it came.</summary>

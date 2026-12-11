@@ -162,6 +162,7 @@ export interface FanChoice {
   duty?: number;
   points?: CurvePoint[];
   sources?: string[];
+  shares?: string;
 }
 
 export type FanFinderRefusal = 'no-board-fans' | 'driver-may-be-missing';
@@ -175,21 +176,22 @@ export interface FanRow {
   lost: boolean;
   speed?: number;
   duty?: number;
-  own: boolean;
   mode: FanMode;
-  fixed?: number;
   curve?: CurvePoint[];
   shape: CurvePoint[];
-  least: CurvePoint[];
   sources: string[];
   temperature?: number;
-  follows?: Part;
   floor: number;
   state: FanState;
   pump: boolean;
   stalled: boolean;
   settable: boolean;
   ask?: FanAsk;
+  card: boolean;
+  device: string;
+  rpm?: number[];
+  folded: boolean;
+  same?: string;
 }
 
 export type FanState = 'auto' | 'held' | 'held-with-chip' | 'checking' | 'temperature-lost' | 'cpu-temperature-lost' | 'speed-lost' | 'stalled' | 'taken' | 'fan-program' | 'no-way-back';
@@ -216,7 +218,6 @@ export interface FansPageView {
   on: boolean;
   blocked?: FansBlocked;
   program?: string;
-  all: FanMode;
   uncalibrated: boolean;
   calibrating?: FansCalibrating;
   temperatures: FanTemperature[];
@@ -417,8 +418,6 @@ export interface OverlayPlace {
 }
 
 export type OverlayPreset = 'standard' | 'gaming' | 'minimal';
-
-export type Part = 'cpu' | 'gpu-core' | 'gpu-hot-spot' | 'gpu-memory' | 'board';
 
 export type PillLayout = 'pills' | 'each' | 'one';
 
@@ -714,7 +713,7 @@ export interface Bridge {
   openSystemMonitor(): Promise<void>;
   programFace(name: string): Promise<ProgramFace | null>;
   fans(): Promise<FansPageView>;
-  setFan(fan: string | null, choice: FanChoice | null): Promise<FansPageView>;
+  setFan(fan: string, choice: FanChoice): Promise<FansPageView>;
   markPump(fan: string): Promise<FansPageView>;
   agreeFan(fan: string): Promise<FansPageView>;
   giveFansBack(): Promise<FansPageView>;

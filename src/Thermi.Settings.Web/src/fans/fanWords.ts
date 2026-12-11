@@ -1,4 +1,4 @@
-import type { CurvePoint, FanMode, FanRow, FansPageView, Part } from '../bridge/bridge.g';
+import type { CurvePoint, FanRow, FansPageView } from '../bridge/bridge.g';
 import type { TextKey } from '../texts/Texts';
 
 /** The temperatures a curve's chart spans, in °C, which a point's temperature stays within. */
@@ -11,55 +11,77 @@ export function between(points: readonly CurvePoint[], at: number, temperature: 
   return Math.round(Math.min(high, Math.max(low, temperature)));
 }
 
-const followsText: Record<Part, TextKey> = {
-  cpu: 'FanText.FollowsCpu',
-  'gpu-core': 'FanText.FollowsGpu',
-  'gpu-hot-spot': 'FanText.FollowsGpu',
-  'gpu-memory': 'FanText.FollowsGpu',
-  board: 'FanText.FollowsBoard',
+/**
+ * The curve with one point moved, its temperature between its neighbours' and its duty within 0 and 100 %: the curve never
+ * falls as it warms, so the points after it rise to it and those before it fall to it.
+ */
+export function moved(points: readonly CurvePoint[], at: number, temperature: number, duty: number): CurvePoint[] {
+  const held = Math.round(Math.min(100, Math.max(0, duty)));
+  return points.map((each, index) =>
+    index === at ? { temperature: between(points, at, temperature), duty: held }
+    : index > at ? { ...each, duty: Math.max(each.duty, held) }
+    : { ...each, duty: Math.min(each.duty, held) },
+  );
+}
+
+/** The duty a curve gives at a temperature, between its points, flat past its ends. */
+export function dutyAt(points: readonly CurvePoint[], temperature: number): number {
+  const first = points[0];
+  const last = points.at(-1);
+  if (first === undefined || last === undefined) return 0;
+  if (temperature <= first.temperature) return first.duty;
+  const after = points.findIndex((point) => point.temperature >= temperature);
+  const [low, high] = [points[after - 1], points[after]];
+  if (after < 0 || low === undefined || high === undefined) return last.duty;
+  return low.duty + ((high.duty - low.duty) * (temperature - low.temperature)) / (high.temperature - low.temperature);
+}
+
+/** Each fan's choice, in its order: the board's or the card's own, the presets, and a curve of its own. */
+export const choices = ['auto', 'quiet', 'balanced', 'max', 'custom'] as const;
+
+export const choiceText: Record<(typeof choices)[number], TextKey> = {
+  auto: 'FanText.Auto',
+  quiet: 'FanText.Quiet',
+  balanced: 'FanText.Balanced',
+  max: 'FanText.Max',
+  custom: 'FanText.Custom',
 };
 
-/** The presets "All fans" and each fan's drop-down offer, in their order. */
-export const presets: readonly FanMode[] = ['auto', 'quiet', 'balanced', 'max'];
+export const presetSays: Partial<Record<string, TextKey>> = { quiet: 'FanText.QuietSays', balanced: 'FanText.BalancedSays', max: 'FanText.MaxSays' };
 
-export const presetText: Record<string, TextKey> = { auto: 'FanText.Auto', quiet: 'FanText.Quiet', balanced: 'FanText.Balanced', max: 'FanText.Max' };
-
-/** A text by its key and what fills its blanks. */
-export type Said = readonly [TextKey, ...(string | number)[]];
-
-/** What the fan does now, in one line, from where the service says it stands; nothing for a fan only shown, as a Mac's. */
-export function saysOf(row: FanRow, view: FansPageView): Said | null {
-  const temperature = row.temperature === undefined || row.temperature === null ? '' : `${Math.round(row.temperature)} °C`;
-  const duty = Math.round(row.duty ?? row.floor);
-  const program = view.program ?? null;
-  if (view.blocked !== undefined && view.blocked !== null) return null;
-  if (row.lost) return ['FanText.GoneLine'];
-  if (row.stalled) return ['FanText.StalledLine'];
-  if (row.state === 'no-way-back') return ['FanText.FullUntilBack'];
-  if (program !== null) return ['FanText.ProgramRuns', program];
-  if (row.state === 'taken') return ['FanText.TakenLine'];
-  if (row.state === 'temperature-lost' || row.state === 'cpu-temperature-lost') return ['FanText.LostLine'];
-  if (!view.on) return ['FanText.BoardRuns'];
-  if (row.ask !== undefined && row.ask !== null && (row.own ? row.mode : view.all) !== 'auto') return ['FanText.AskLine'];
-  if (!row.settable) return ['FanText.BoardUntilCalibrated'];
-  // A held fan's temperature reads, or it would be given back: what its curve follows is C#'s.
-  if (row.state === 'held' && row.mode !== 'auto') return [followsText[row.follows ?? 'cpu'], temperature, duty];
-  return row.state === 'auto' ? ['FanText.BoardRuns'] : ['FanText.AutoHeld', duty];
-}
+/** The fan's choice as its row shows it: a curve is Custom; a fixed speed, which only an earlier version set, none of them. */
+export const chosenOf = (row: FanRow): string => (row.mode === 'curve' ? 'custom' : row.mode);
 
 /** A text by its key, as `useText` gives it. */
 export type Say = (key: TextKey, ...blanks: (string | number)[]) => string;
 
-/** The fan's drop-down: its own curve or fixed speed where it has one, "Same as all" with what all run, and each preset. */
-export function choicesOf(row: FanRow, view: FansPageView, t: Say): { value: string; text: string }[] {
-  const own =
-    !row.own ? []
-    : row.mode === 'curve' ? [{ value: 'curve', text: t('FanText.CustomCurve') }]
-    : row.mode === 'fixed' ? [{ value: 'fixed', text: t('FanText.FixedSpeed', Math.round(row.fixed ?? row.floor)) }]
-    : [];
-  return [
-    ...own,
-    { value: 'same', text: t('FanText.SameAsAll', t(presetText[view.all] ?? 'FanText.Auto')) },
-    ...presets.map((mode) => ({ value: mode, text: t(presetText[mode] ?? 'FanText.Auto') })),
-  ];
+/** A duty as the page says it: with its speed in RPM once the fan's calibration read one, from that. */
+export function dutyText(row: FanRow, duty: number, t: Say): string {
+  const shown = Math.round(duty);
+  const rpm = row.rpm?.[Math.min(100, Math.max(0, shown))];
+  return rpm === undefined ? `${shown} %` : t('FanText.DutyRpm', shown, Math.round(rpm).toLocaleString());
+}
+
+/** What the fan does now, in one line, from where the service says it stands; nothing for a fan only shown, as a Mac's. */
+export function saysOf(row: FanRow, view: FansPageView, t: Say): string | null {
+  const program = view.program ?? null;
+  const duty = dutyText(row, row.duty ?? row.floor, t);
+  if (view.blocked !== undefined && view.blocked !== null) return null;
+  if (row.lost) return t('FanText.GoneLine');
+  if (row.stalled) return t('FanText.StalledLine');
+  if (row.state === 'no-way-back') return t('FanText.FullUntilBack');
+  if (program !== null) return t('FanText.ProgramRuns', program);
+  if (row.state === 'taken') return t('FanText.TakenLine');
+  if (row.state === 'temperature-lost' || row.state === 'cpu-temperature-lost') return t('FanText.LostLine');
+  const runs = row.card ? t('FanText.CardRuns') : t('FanText.BoardRuns');
+  if (!view.on) return runs;
+  if (row.ask !== undefined && row.ask !== null && row.mode !== 'auto') return t('FanText.AskLine');
+  if (!row.settable) return t('FanText.BoardUntilCalibrated');
+  if (row.state === 'auto') return runs;
+  if (row.mode === 'auto') return t('FanText.AutoHeld', Math.round(row.duty ?? row.floor));
+  const same = view.fans.find((fan) => fan.id === row.same);
+  if (same !== undefined) return t('FanText.SameCurve', same.name, duty);
+  if (row.mode === 'fixed') return t('FanText.FixedAt', duty);
+  // A held fan's temperature reads, or it would be given back.
+  return t('FanText.DutyAt', duty, Math.round(row.temperature ?? 0));
 }

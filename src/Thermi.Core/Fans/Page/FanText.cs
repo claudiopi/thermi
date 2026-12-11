@@ -45,7 +45,7 @@ public enum FanText
     /// <summary>The notice while fans wait for their calibration.</summary>
     Uncalibrated,
 
-    /// <summary>The button that calibrates every offered fan, behind the prompt.</summary>
+    /// <summary>The notice's button that calibrates every offered fan, behind the prompt.</summary>
     Calibrate,
 
     /// <summary>The alert at the page's top after a crash whose give-back failed.</summary>
@@ -53,12 +53,6 @@ public enum FanText
 
     /// <summary>The alert's action, which tries the give-back again.</summary>
     GiveBack,
-
-    /// <summary>The row whose choice every fan with none of its own runs.</summary>
-    All,
-
-    /// <summary>Under All fans.</summary>
-    AllHint,
 
     /// <summary>The board's or the card's own mode.</summary>
     Auto,
@@ -71,15 +65,6 @@ public enum FanText
 
     /// <summary>A preset.</summary>
     Max,
-
-    /// <summary>A fan's drop-down while it runs All fans, which {0} names.</summary>
-    SameAsAll,
-
-    /// <summary>A fan's drop-down once a drag made its curve its own.</summary>
-    CustomCurve,
-
-    /// <summary>A fan's drop-down at a fixed speed.</summary>
-    FixedSpeed,
 
     /// <summary>Asked before a curve of its own is dropped; {0} names the fan.</summary>
     DropTitle,
@@ -105,20 +90,11 @@ public enum FanText
     /// <summary>The question's action that lets thermi set it.</summary>
     AskYes,
 
-    /// <summary>A fan's line while its choice waits for that yes, kept, as a card that follows All fans does.</summary>
+    /// <summary>A fan's line while its choice waits for that yes, kept.</summary>
     AskLine,
 
-    /// <summary>The drop-down's name for a screen reader; {0} names the fan.</summary>
+    /// <summary>The name of a fan's choice for a screen reader; {0} names the fan.</summary>
     FanSpeed,
-
-    /// <summary>A held fan's line while its curve follows the CPU: {0} the temperature, {1} its duty.</summary>
-    FollowsCpu,
-
-    /// <summary>A held fan's line while its curve follows a GPU: {0} the temperature, {1} its duty.</summary>
-    FollowsGpu,
-
-    /// <summary>A held fan's line while its curve follows the board: {0} the temperature, {1} its duty.</summary>
-    FollowsBoard,
 
     /// <summary>A fan on Auto that thermi holds with its board, at {0}.</summary>
     AutoHeld,
@@ -147,47 +123,8 @@ public enum FanText
     /// <summary>A fan given back as a temperature it follows reads nothing.</summary>
     LostLine,
 
-    /// <summary>The pump's mark, and its switch.</summary>
+    /// <summary>The pump's mark beside a fan's name.</summary>
     Pump,
-
-    /// <summary>The pump's switch, off.</summary>
-    PumpHint,
-
-    /// <summary>The pump's switch, on.</summary>
-    PumpMarked,
-
-    /// <summary>The arrow that opens a fan's row, {0} its name.</summary>
-    Open,
-
-    /// <summary>Under the curve of a preset.</summary>
-    DragHint,
-
-    /// <summary>After the hint, for a fan that runs All fans.</summary>
-    DragLeavesAll,
-
-    /// <summary>Before the hint, where the fan has no curve and a drag starts from Balanced's.</summary>
-    Faded,
-
-    /// <summary>On an opened fan on Auto.</summary>
-    AutoSays,
-
-    /// <summary>The opened row's action that hands the fan to the board's own mode.</summary>
-    GiveFanBack,
-
-    /// <summary>The opened row's folded options.</summary>
-    Advanced,
-
-    /// <summary>The fixed speed's switch and slider.</summary>
-    Fixed,
-
-    /// <summary>The fixed speed's hint, {0} its floor.</summary>
-    FixedHint,
-
-    /// <summary>The curve's points, for the keyboard and a screen reader.</summary>
-    Points,
-
-    /// <summary>The points' hint.</summary>
-    PointsHint,
 
     /// <summary>A point's temperature box.</summary>
     PointTemperature,
@@ -204,20 +141,8 @@ public enum FanText
     /// <summary>The curve's name for a screen reader.</summary>
     Curve,
 
-    /// <summary>The floor's line on the curve.</summary>
-    Lowest,
-
-    /// <summary>The safety ramp's area on the curve.</summary>
-    SafeLimit,
-
-    /// <summary>The calibration's row.</summary>
+    /// <summary>The calibration's progress bar's name.</summary>
     Calibration,
-
-    /// <summary>The calibration's row, {0} the floor.</summary>
-    CalibrationHint,
-
-    /// <summary>The board's fans' heading.</summary>
-    Board,
 
     /// <summary>Where the service did not answer.</summary>
     BlockedServiceStopped,
@@ -243,11 +168,80 @@ public enum FanText
     /// <summary>Under the calibration's card's title.</summary>
     CalibratingText,
 
-    /// <summary>Advanced's choice of the temperature a curve follows.</summary>
-    Temperature,
+    /// <summary>The calibration notice's title, over what calibrating does.</summary>
+    CalibrateTitle,
 
-    /// <summary>Under the temperature a curve follows.</summary>
-    TemperatureHint,
+    /// <summary>The choice that opens a fan's curve of its own.</summary>
+    Custom,
+
+    /// <summary>What Quiet does, in one line.</summary>
+    QuietSays,
+
+    /// <summary>What Balanced does, in one line.</summary>
+    BalancedSays,
+
+    /// <summary>What Max does, in one line.</summary>
+    MaxSays,
+
+    /// <summary>After a preset's line: starts a curve of its own from the preset's.</summary>
+    Adjust,
+
+    /// <summary>A card's cooler on Auto, which its card runs.</summary>
+    CardRuns,
+
+    /// <summary>A fan at a fixed speed, {0} its duty.</summary>
+    FixedAt,
+
+    /// <summary>A held fan's line: {0} its duty, {1} the temperature its curve follows.</summary>
+    DutyAt,
+
+    /// <summary>A duty with its speed from the calibration: {0} the duty, {1} the speed.</summary>
+    DutyRpm,
+
+    /// <summary>A fan that shares another's curve: {0} that fan, {1} its duty.</summary>
+    SameCurve,
+
+    /// <summary>The line that counts the headers with no fan, {0}, folded under it.</summary>
+    NoFanCount,
+
+    /// <summary>Unfolds the headers with no fan.</summary>
+    ShowThem,
+
+    /// <summary>Folds them again.</summary>
+    HideThem,
+
+    /// <summary>A header with no fan.</summary>
+    NoFanLine,
+
+    /// <summary>A row's menu, {0} the fan.</summary>
+    More,
+
+    /// <summary>The menu's item that marks a fan a pump.</summary>
+    PumpItem,
+
+    /// <summary>The menu's item that calibrates the board's fans again.</summary>
+    CalibrateAgain,
+
+    /// <summary>The choice of the temperature a curve follows.</summary>
+    Follows,
+
+    /// <summary>Gives the fan {0} of the same board or card this curve.</summary>
+    UseToo,
+
+    /// <summary>Under the chart.</summary>
+    ChartHint,
+
+    /// <summary>Shows the curve's points as numbers.</summary>
+    TypeNumbers,
+
+    /// <summary>Hides them again.</summary>
+    HideNumbers,
+
+    /// <summary>The floor's band on the chart, {0} the floor.</summary>
+    Band,
+
+    /// <summary>The marker of the temperature now: {0} the temperature, {1} its duty.</summary>
+    NowAt,
 
     /// <summary>The unit after a fan's speed.</summary>
     Rpm,
