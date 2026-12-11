@@ -20,6 +20,9 @@ public sealed partial class FanControlTests
     private const string EmptyControl = "/lpc/nct6798d/0/control/0";
     private const string WrongWayControl = "/lpc/nct6798d/0/control/3";
 
+    // A header whose fan, made up, runs at 30 RPM a point of its duty.
+    private const string OtherControl = "/lpc/nct6798d/0/control/2";
+
     // The Intel desktop's RTX 5050, whose cooler the driver runs from 30 %.
     private const string GpuControl = "/gpu-nvidia/0/control/1";
     private const string GpuCore = "/gpu-nvidia/0/temperature/0";
@@ -45,6 +48,7 @@ public sealed partial class FanControlTests
         var board = new Board(TestRecordings.Read(TestRecordings.IntelAdmin));
         board.Header(IntelControl, IntelFan, Line((Value(series[0], IntelControl)!.Value, Value(series[0], IntelFan)!.Value), (100, full)));
         board.Header(WrongWayControl, "/lpc/nct6798d/0/fan/3", duty => 2200 - (12 * duty));
+        board.Header(OtherControl, "/lpc/nct6798d/0/fan/2", duty => 30 * duty);
         board.Header(GpuControl, "/gpu-nvidia/0/fan/1", Line((0, 0), (100, 3000)));
         board.Values[IntelCpu] = 50;
         board.Values[IntelBoardCpu] = 50;
@@ -72,33 +76,50 @@ public sealed partial class FanControlTests
     }
 
     /// <summary>
-    /// Calibrates a control on the board as a service's "Calibrate fans" does, a snapshot a second unless
-    /// <paramref name="during"/>, which changes the board before it, says none comes, and gives each second's duty to
-    /// <paramref name="duties"/>. The GPU's cooler, held at 40 % as it started, never falls under that while it runs.
+    /// Calibrates a control on the board as a service's "Calibrate fans" does, with a header that waits after it, a snapshot a
+    /// second unless <paramref name="during"/>, which changes the board before it, says none comes, and gives each second's
+    /// duty to <paramref name="duties"/>. The rules hold the fans <paramref name="beside"/> it meanwhile, with the programs
+    /// running on the board, and set each decision on it, which <paramref name="ruled"/> gets.
     /// </summary>
     private static FanCalibration Calibrate(
-        Board board, string control, bool pump = false, Func<int, FanCalibrations, bool>? during = null, List<double?>? duties = null)
+        Board board,
+        string control,
+        bool pump = false,
+        Func<int, FanCalibrations, bool>? during = null,
+        List<double?>? duties = null,
+        IReadOnlyList<FanSetup>? beside = null,
+        List<FanDecision>? ruled = null)
     {
         var calibrations = new FanCalibrations();
-        Assert.True(calibrations.Ask([control]));
+        Assert.True(calibrations.Ask([control, WrongWayControl]));
         Assert.False(calibrations.Ask([control]));
         FanCalibration? run = null;
-        var held = new Dictionary<string, double>(StringComparer.Ordinal) { [GpuControl] = 40 };
-        FanCalibrationStep Step(Snapshot? snapshot)
+        var rules = new FanRules(board.Time);
+        FanCalibrationStep Step(Snapshot? snapshot, int second)
         {
-            return calibrations.Step(snapshot, [new FanDecision(GpuControl, 30, FanState.Held)], held, (each, first) =>
+            var decisions = second == 0 ? [] : rules.Step(snapshot, beside ?? [], board.Running, calibrations.Still);
+            var step = calibrations.Step(snapshot, decisions, board.Running.Exists(FanRules.IsFanProgram), (each, first) =>
                 run = new FanCalibration(each, pump, first, board.Time) { Board = TestBoard });
+            foreach (var other in step.Decisions.Where(decision => decision.Control != control))
+            {
+                board.Set(other.Control, other.Duty);
+                ruled?.Add(other);
+            }
+
+            return step;
         }
 
         // It starts only on a snapshot.
-        Assert.Equal(30, Step(null).Decisions[0].Duty);
+        Step(null, 0);
+        Assert.Null(calibrations.Current);
         var snapshot = board.Read();
         for (var second = 1; second <= 60; second++)
         {
-            var step = Step(snapshot);
-            Assert.Equal(40, step.Decisions[0].Duty);
+            var step = Step(snapshot, second);
             if (step.Ended is not null)
             {
+                // A known fan program has the fan calibrating given back that second, as every other.
+                Assert.Equal(run!.Outcome == CalibrationOutcome.FanProgram, step.Decisions.Any(each => each.Control == control && each.Duty is null));
                 break;
             }
 
@@ -114,8 +135,14 @@ public sealed partial class FanControlTests
             snapshot = sent ? board.Read() : null;
         }
 
+        // A known fan program or a suspend drops the header waiting.
+        Assert.Equal(run!.Outcome is not (CalibrationOutcome.FanProgram or CalibrationOutcome.Suspended), calibrations.Progress?.Control == WrongWayControl);
+
+        // Once it ended, the rules hold no fan still.
+        Assert.Empty(calibrations.Still);
+
         // One that ended stays as it ended, whatever comes after.
-        var ended = (run!.Outcome, run.Duty);
+        var ended = (run.Outcome, run.Duty);
         run.Add(board.Read());
         run.Suspend();
         Assert.Equal(ended, (run.Outcome, run.Duty));
@@ -203,6 +230,8 @@ public sealed partial class FanControlTests
         public Dictionary<string, string> Names { get; } = new(StringComparer.Ordinal);
 
         public Dictionary<string, string> Chips { get; } = new(StringComparer.Ordinal);
+
+        public List<string> Running { get; } = [];
 
         public double ReadBackOffset { get; set; }
 

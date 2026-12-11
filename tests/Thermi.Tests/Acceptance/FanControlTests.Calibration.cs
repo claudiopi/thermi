@@ -1,5 +1,6 @@
 using Thermi.Core.Fans;
 using Thermi.Core.Fans.Page;
+using Thermi.Core.Sensors;
 
 namespace Thermi.Tests.Acceptance;
 
@@ -8,11 +9,12 @@ public sealed partial class FanControlTests
 {
     private const string Ryzen9950X = "AMD Ryzen 9 9950X";
 
-    // The CPU fan stops at 20 % and starts again from 25 %, as the board's fans answer, unless a row says otherwise: one
-    // that never stops within the 5 s under 30 %, one that stops at 10 % and starts only at 30 %, and one that never starts
-    // again. The CPU is at 50 °C, 50 under its limit. Each row gives, for each case it names, what a calibration ended with:
-    // its outcome, the fan paired, the duties it stopped at and started from, the duty it leaves set and the pump's mark; or
-    // why it cannot start.
+    // The CPU fan stops at 20 % and starts again from 25 %, as the board's fans answer, unless a row says otherwise:
+    // one that never stops within the 5 s under 30 %, one that stops at 10 % and starts only at 30 %, and one that
+    // never starts again. Beside the header calibrating, another fan's ramp may rise or fall meanwhile, as a Gigabyte
+    // board's headers held with their chip follow theirs. The CPU is at 50 °C, 50 under its limit. Each row gives, for
+    // each case it names, what a calibration ended with: its outcome, the fan paired, the duties it stopped at and
+    // started from, the duty it leaves set and the pump's mark; or why it cannot start.
     [Theory]
     [InlineData("follows")]
     [InlineData("follows-never-stopping")]
@@ -27,24 +29,33 @@ public sealed partial class FanControlTests
     {
         (string, object?)[] expected = row switch
         {
-            "follows" => [(row, new Calibrated(CalibrationOutcome.Paired, IntelFan, 20, 25))],
+            "follows" =>
+            [
+                (row, new Calibrated(CalibrationOutcome.Paired, IntelFan, 20, 25)),
+                ("follows-beside-a-rising-fan", new Calibrated(CalibrationOutcome.Paired, IntelFan, 20, 25)),
+            ],
             "follows-never-stopping" => [(row, new Calibrated(CalibrationOutcome.Paired, IntelFan, null, 5))],
             "follows-starting-late" => [(row, new Calibrated(CalibrationOutcome.Paired, IntelFan, 10, 30))],
             "never-starts-again" => [(row, new Calibrated(CalibrationOutcome.Stalled, IntelFan, 20))],
             "pump" => [(row, new Calibrated(CalibrationOutcome.Paired, IntelFan) { Pump = true })],
-            "no-fan" => [(row, new Calibrated(CalibrationOutcome.NoFanFollows))],
+            "no-fan" =>
+            [
+                (row, new Calibrated(CalibrationOutcome.NoFanFollows)),
+                ("no-fan-beside-a-falling-fan", new Calibrated(CalibrationOutcome.NoFanFollows)),
+            ],
             "wrong-way" => [(row, new Calibrated(CalibrationOutcome.FollowsTheWrongWay))],
 
             // A Ryzen at 75 °C: the 9950X's limit is 95 °C, a 7800X3D's 89 and a 9800X3D's 95 again; an earlier Ryzen's and
-            // a CPU's thermi does not know, 90.
+            // a CPU's thermi does not know, 90. Nor does one start while a known fan program runs.
             "cannot-start" =>
             [
                 ("9950x", null), ("7800x3d", CalibrationOutcome.TooHot), ("9800x3d", null), ("5800x3d", null), ("epyc", null),
-                ("no-cpu", CalibrationOutcome.NoCpuTemperature),
+                ("no-cpu", CalibrationOutcome.NoCpuTemperature), ("fan-program", CalibrationOutcome.FanProgram),
             ],
 
             // The CPU's own reads no number and the board's reading of it rises 5 °C; a suspend; snapshots that stop; the CPU's
-            // temperature lost; and the fan's speed lost once it is paired.
+            // temperature lost; the fan's speed lost once it is paired; and a known fan program that starts, which every fan is
+            // given back to, the one calibrating too.
             _ =>
             [
                 ("rise-on-board-cpu", new Calibrated(CalibrationOutcome.Rose) { Duty = 100 }),
@@ -52,6 +63,7 @@ public sealed partial class FanControlTests
                 ("readings-stop", new Calibrated(CalibrationOutcome.ReadingsStopped) { Duty = 100 }),
                 ("cpu-lost", new Calibrated(CalibrationOutcome.NoCpuTemperature) { Duty = 100 }),
                 ("speed-lost", new Calibrated(CalibrationOutcome.SpeedLost) { Duty = 100 }),
+                ("fan-program", new Calibrated(CalibrationOutcome.FanProgram)),
             ],
         };
         Func<string, object?> calibrate = row switch
@@ -72,10 +84,21 @@ public sealed partial class FanControlTests
         var board = Intel();
         var control = row switch
         {
-            "no-fan" => EmptyControl,
+            "no-fan" or "no-fan-beside-a-falling-fan" => EmptyControl,
             "wrong-way" => WrongWayControl,
             _ => IntelControl,
         };
+        // The fan beside it follows the board's temperature from 40 % at 30 °C to 100 % at 70 °C, and as the calibration
+        // reads its fan's speed at 100 % and then at 50 %, its curve falls from 60 °C to 40, or the GPU reads 85 °C, whose
+        // safety ramp raises it.
+        var (beside, from, gpu) = row switch
+        {
+            "no-fan-beside-a-falling-fan" => (IntelControl, 60, double.NaN),
+            "follows-beside-a-rising-fan" => (OtherControl, 40, 85),
+            _ => (null, 40, 99.0),
+        };
+        Put(board, IntelBoardTemperature, from);
+        var ruled = new List<FanDecision>();
         (board.StopsUnder, board.StartsFrom) = row switch
         {
             "follows-never-stopping" => (0, 0),
@@ -94,13 +117,19 @@ public sealed partial class FanControlTests
             {
                 var answer = new FanView(On: true) { Calibrating = calibrations.Progress, Fans = [new FanViewFan(control, "Fan #2")] };
                 page ??= FansPage.Of(answer, null, board.Read());
-                return Put(board, GpuCore, second < 3 ? double.NaN : 99);
+                Put(board, IntelBoardTemperature, second < 6 ? from : 40);
+                return Put(board, GpuCore, second < (beside is null ? 3 : 6) ? double.NaN : gpu);
             },
-            duties);
+            duties,
+            beside is null ? [] : [Beside(board, beside)],
+            ruled: ruled);
+
+        Assert.Equal(Kept(beside, gpu, ruled), ruled.Select(each => each.Duty).Distinct());
+        Assert.All(ruled, each => Assert.Equal(FanState.Held, each.State));
 
         // The page names the fan calibrating and where it stands, and that the board's fans wait for it.
         Assert.NotNull(page);
-        Assert.Equal((new FansCalibrating("Fan #2", 1, 1), true), (page.Calibrating, page.Uncalibrated));
+        Assert.Equal((new FansCalibrating("Fan #2", 1, 2), true), (page.Calibrating, page.Uncalibrated));
         Assert.InRange(duties.Count(duty => duty < FanCalibration.Low), 0, (int)FanCalibration.MostUnderLow.TotalSeconds);
         Assert.InRange(duties.Min() ?? 0, row == "pump" ? FanCurves.PumpFloor : 0, 100);
         var result = calibration.Result!;
@@ -126,17 +155,38 @@ public sealed partial class FanControlTests
             "suspend" => (second, calibration) => second != 3 || Suspend(calibration),
             "readings-stop" => (second, _) => second < 3,
             "cpu-lost" => (second, _) => second < 3 || (Put(board, IntelCpu, null) && Put(board, IntelBoardCpu, null)),
-            _ => (second, _) => second < 12 || Put(board, IntelFan, double.NaN),
+            "speed-lost" => (second, _) => second < 12 || Put(board, IntelFan, double.NaN),
+            "fan-program" => (second, _) => second != 2 || Run(board, "FanControl.exe"),
+            _ => (_, _) => true,
         };
-
         var calibration = Calibrate(board, IntelControl, false, during);
         return new Calibrated(calibration.Outcome) { Duty = calibration.Duty };
+    }
+
+    // The fan beside it keeps its first duty as its curve moves, which the rules hold it at, so they never judge it taken,
+    // but for the GPU's ramp.
+    private static double?[] Kept(string? beside, double gpu, List<FanDecision> ruled) =>
+        beside is null ? [] : gpu is double.NaN ? [ruled[0].Duty] : [ruled[0].Duty, FanCurves.Ramp(30, gpu, PartLimits.Default)];
+
+    // A fan held beside the one calibrating, calibrated on this board, on a curve of the board's temperature.
+    private static FanSetup Beside(Board board, string control)
+    {
+        var chip = SensorMap.Find(board.Read(), control)?.Hardware;
+        var calibration = new CalibratedFan(control, SensorMap.OwnFan(control)) { Start = 20, Chip = chip, Board = TestBoard };
+        var curve = new FanChoice { Mode = FanMode.Curve, Points = [new(30, 40), new(70, 100)], Sources = [IntelBoardTemperature] };
+        return Kept(board, control, curve, calibration);
     }
 
     // Each sets something during a calibration, and lets that second's snapshot come.
     private static bool Put(Board board, string id, double? value)
     {
         board.Values[id] = value;
+        return true;
+    }
+
+    private static bool Run(Board board, string program)
+    {
+        board.Running.Add(program);
         return true;
     }
 
@@ -147,22 +197,21 @@ public sealed partial class FanControlTests
         return true;
     }
 
-    // A Ryzen at 75 °C as itself or as another model, or with no CPU temperature, and why a calibration cannot start on it.
+    // A Ryzen at 75 °C as itself or as another model, or with no CPU temperature, or a fan program running, and why a
+    // calibration cannot start on it.
     private static CalibrationOutcome? CannotStartOn(string name)
     {
         var board = Ryzen();
         board.Values[RyzenCpu] = name == "no-cpu" ? null : 75;
-        if (name is not ("9950x" or "no-cpu"))
+        if (name is not ("9950x" or "no-cpu" or "fan-program"))
         {
             board.Chips[Ryzen9950X] = name == "epyc" ? "AMD EPYC 4564P" : $"AMD Ryzen 7 {name.ToUpperInvariant()}";
         }
 
         var calibrations = new FanCalibrations();
         calibrations.Ask([RyzenControl]);
-        var refusal = calibrations
-            .Step(board.Read(), [], new Dictionary<string, double>(), (each, first) => new FanCalibration(each, false, first, board.Time))
-            .Refused;
-        if (refusal is not null)
+        var refusal = calibrations.Step(board.Read(), [], name == "fan-program", (each, first) => new FanCalibration(each, false, first, board.Time)).Refused;
+        if (refusal is not null && name != "fan-program")
         {
             Assert.Throws<ArgumentException>(() => new FanCalibration(RyzenControl, false, board.Read(), board.Time));
         }

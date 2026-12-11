@@ -24,7 +24,7 @@ internal sealed partial class FanControl
     {
         if (Holding || !_calibrations.Idle)
         {
-            var decisions = Calibrating(snapshot, _rules.Step(snapshot, Setups(), running));
+            var decisions = Calibrating(snapshot, _rules.Step(snapshot, Setups(), running, _calibrations.Still), running.Any(FanRules.IsFanProgram));
             Marked(decisions);
             foreach (var decision in decisions)
             {
@@ -38,7 +38,7 @@ internal sealed partial class FanControl
         Save();
     }
 
-    // Every offered header but the one calibrating, as Core keeps a board's fan.
+    // The calibrating header is left out: its duty is the calibration's.
     private List<FanSetup> Setups()
     {
         var full = _fullUntil is { } until && parts.Time.GetTimestamp() < until;
