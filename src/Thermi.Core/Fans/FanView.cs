@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Thermi.Core.Sensors;
 
 namespace Thermi.Core.Fans;
@@ -16,6 +17,13 @@ public sealed record FanView(bool On)
 
     /// <summary>The known fan program running, by its name, while every fan is given back to it.</summary>
     public string? Program { get; init; }
+
+    /// <summary>
+    /// Whether the board's fans are still to be found: with control off, the service opens the board only once a client
+    /// asks, at its next step, and lists the GPUs' fans alone until then.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Opening { get; init; }
 
     /// <summary>The calibration under way, or null where none runs or waits.</summary>
     public FanCalibrating? Calibrating { get; init; }

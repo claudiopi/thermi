@@ -17,8 +17,9 @@ public sealed partial class FanControlTests
     // A service whose fans are held, on Auto, stalled and not offered. In R20's order, from a network logon, elevated, while
     // agents only read and while fan control is off, fans full is refused and the service is asked nothing but a read; let,
     // it asks every held fan at 100 % for its minutes, 10 when none. fans answers every fan each time, against its schema,
-    // and the agents' log says each fans full. The door's own judgment of a network logon refuses too, and with no door or a
-    // broken settings file nothing is set. The MCP tools answer as the commands, and a Mac's fans are read, never set.
+    // and the agents' log says each fans full; the first waits for the board the service opens as it is asked, and one that
+    // does not open within 2 s says so. The door's own judgment of a network logon refuses too, and with no door or a broken
+    // settings file nothing is set. The MCP tools answer as the commands, and a Mac's fans are read, never set.
     [Fact]
     public async Task AgentsOnlyRunTheFansFaster()
     {
@@ -35,6 +36,7 @@ public sealed partial class FanControlTests
         ];
 
         JsonObject made = [];
+        rig.Opening = 2;
         using (var logs = ThermiLog.Create(log, rig.Folder.Clock, trace: false))
         {
             rig.Log = logs.CreateLogger("Thermi.Cli");
@@ -59,6 +61,10 @@ public sealed partial class FanControlTests
             ["every held fan at 100 % for 5 minutes"],
             AgentActivity.Changes(lines).Where(change => change.Did == AgentDid.FansFull).Select(change => change.What));
         Assert.Equal(2, (await rig.RunAsync("fans", "full", "--minutes", "61")).Exit);
+        rig.Opening = 100;
+        var opening = (await rig.RunAsync("fans")).Json;
+        Assert.Equal((true, 0), ((bool?)opening["opening"], opening["fans"]!.AsArray().Count));
+        rig.Opening = 0;
 
         // The door judges a network logon by its token too; with no door, or a broken settings file, nothing is set.
         rig.DoorReadsOnly = true;

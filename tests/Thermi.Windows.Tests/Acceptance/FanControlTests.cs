@@ -68,6 +68,7 @@ public sealed partial class FanControlTests
         if (way == "off")
         {
             ProgramRuns(pc);
+            OpensAsAsked(pc);
         }
     }
 
