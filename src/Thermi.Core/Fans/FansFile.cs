@@ -49,7 +49,7 @@ public sealed record FansFile
     }
 
     // An earlier version's calibration may have paired a fan another fan drove, and two that paired one fan would show two
-    // rows of one name and speed, one of them wrong.
+    // rows of one name and speed, one of them wrong. A person's pump mark outlives it, for the next calibration to start with.
     private FansFile Trusted()
     {
         var shared = Fans.Where(fan => fan.Calibration is { Offered: true })
@@ -62,7 +62,9 @@ public sealed record FansFile
             Fans =
             [
                 .. Fans.Select(fan => fan.Calibration is { } calibration
-                    && (calibration.Version < CalibratedFan.CurrentVersion || shared.Contains(fan.Control)) ? fan with { Calibration = null } : fan),
+                    && (calibration.Version < CalibratedFan.CurrentVersion || shared.Contains(fan.Control))
+                        ? fan with { Calibration = null, Pump = fan.Pump || calibration.Pump }
+                        : fan),
             ],
         };
     }
@@ -96,7 +98,7 @@ public sealed record FansFile
 
     /// <summary>The file with a calibration's result: a stall's mark taken off, or put on where the fan never turned again.</summary>
     public FansFile Calibrated(CalibratedFan calibration, CalibrationOutcome outcome) =>
-        With(calibration.Control, fan => fan with { Calibration = calibration, Stalled = outcome == CalibrationOutcome.Stalled });
+        With(calibration.Control, fan => fan with { Calibration = calibration, Stalled = outcome == CalibrationOutcome.Stalled, Pump = false }).Trusted();
 
     /// <summary>The file with a calibrated fan marked a pump, by a person; only a new calibration takes the mark off.</summary>
     public FansFile Pump(string control) =>
@@ -155,6 +157,13 @@ public sealed record FanEntry(string Control)
     public bool Own { get; init; }
 
     public CalibratedFan? Calibration { get; init; }
+
+    /// <summary>A person's pump mark kept from a calibration asked for again, until the next one ends.</summary>
+    public bool Pump { get; init; }
+
+    /// <summary>Whether a calibration starts it as a pump, never running it down to where it stops.</summary>
+    [JsonIgnore]
+    public bool MarkedPump => Pump || Calibration?.Pump == true;
 
     /// <summary>The stall's mark: it read 0 RPM at 100 %, and is held again only after a new calibration, whatever restarts.</summary>
     public bool Stalled { get; init; }

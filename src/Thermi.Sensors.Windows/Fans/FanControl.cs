@@ -83,9 +83,11 @@ internal sealed partial class FanControl(FanParts parts) : IDisposable
     /// </summary>
     public void Start()
     {
+        var on = FanSwitch.IsOn(parts.Value(FanSwitch.On));
+        var running = on ? parts.Running() : [];
         lock (_gate)
         {
-            _on = FanSwitch.IsOn(parts.Value(FanSwitch.On));
+            (_on, _program) = (on, running.FirstOrDefault());
             _boot = parts.Boot();
             // A folder anyone may change holds a file no one can trust, read as a broken one: its marks may be gone.
             var held = parts.Store.Held();
@@ -129,11 +131,11 @@ internal sealed partial class FanControl(FanParts parts) : IDisposable
                 SwitchChanged();
             }
 
+            var programs = Programs(running);
             if (!_stopped && !_failed && (_board is not null || ((_wantBoard || _asked) && OpenBoard())))
             {
                 var snapshot = Interlocked.Exchange(ref _latest, null);
                 _shown = snapshot ?? _shown;
-                var programs = Programs(running);
                 if (!Waiting(parts.Time.GetTimestamp()))
                 {
                     Run(snapshot, programs);

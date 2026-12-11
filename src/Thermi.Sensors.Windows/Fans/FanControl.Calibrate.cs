@@ -96,7 +96,7 @@ internal sealed partial class FanControl
     {
         var name = _board?.Headers.FirstOrDefault(each => each.Control == control)?.Name
             ?? parts.Coolers?.Coolers.FirstOrDefault(cooler => cooler.Control == control)?.Name;
-        var pump = _file.Find(control)?.Calibration?.Pump == true || (name is not null && FanCalibration.NamedPump(name));
+        var pump = _file.Find(control)?.MarkedPump == true || (name is not null && FanCalibration.NamedPump(name));
         return new FanCalibration(control, pump, snapshot, parts.Time) { Board = _board?.Name };
     }
 

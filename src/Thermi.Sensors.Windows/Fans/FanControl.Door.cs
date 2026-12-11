@@ -78,6 +78,9 @@ internal sealed partial class FanControl
     /// </summary>
     public void SwitchChanged()
     {
+        // Read before the lock, as a step reads them, so the pipe's answers never wait on the list of processes; a step
+        // that turns control on reads them here under its own.
+        var running = parts.Running();
         lock (_gate)
         {
             if (_switchReadAt is { } read && parts.Time.GetElapsedTime(read) < TimeSpan.FromSeconds(1))
@@ -86,11 +89,11 @@ internal sealed partial class FanControl
                 return;
             }
 
-            ReadSwitch();
+            ReadSwitch(running);
         }
     }
 
-    private void ReadSwitch()
+    private void ReadSwitch(IReadOnlyCollection<string> running)
     {
         (_switchReadAt, _switchAsked) = (parts.Time.GetTimestamp(), false);
         var on = FanSwitch.IsOn(parts.Value(FanSwitch.On));
@@ -100,8 +103,8 @@ internal sealed partial class FanControl
             _on = on;
             if (on)
             {
-                // Read now, so the first answer after control is turned on already names a fan program, never a choice.
-                _program = parts.Running().FirstOrDefault();
+                // So the first answer after control is turned on already names a fan program, never a choice.
+                _program = running.FirstOrDefault();
             }
         }
 
