@@ -88,10 +88,6 @@
   fill: var(--colorNeutralBackground3);
 }
 
-.fan-band-text {
-  fill: var(--colorNeutralForeground3);
-}
-
 .fan-area {
   fill: var(--colorBrandBackground2);
   opacity: 0.6;

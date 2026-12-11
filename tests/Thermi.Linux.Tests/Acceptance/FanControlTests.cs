@@ -128,6 +128,7 @@ public sealed partial class FanControlTests
                 Choice = new FanChoice { Mode = FanMode.Fixed, Duty = 60 },
                 Calibration = new CalibratedFan(header.Control, header.Control.Replace("/control/", "/fan/", StringComparison.Ordinal))
                 {
+                    Version = CalibratedFan.CurrentVersion,
                     Chip = header.Hardware,
                 },
             }),

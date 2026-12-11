@@ -83,9 +83,11 @@ internal sealed partial class FanControl(FanParts parts) : IDisposable
     /// </summary>
     public void Start()
     {
+        var on = FanSwitch.IsOn(parts.Value(FanSwitch.On));
+        var running = on ? parts.Running() : [];
         lock (_gate)
         {
-            _on = FanSwitch.IsOn(parts.Value(FanSwitch.On));
+            (_on, _program) = (on, running.FirstOrDefault());
             _boot = parts.Boot();
             // A folder anyone may change holds a file no one can trust, read as a broken one: its marks may be gone.
             var held = parts.Store.Held();
@@ -117,7 +119,7 @@ internal sealed partial class FanControl(FanParts parts) : IDisposable
     public void Step()
     {
         Kick();
-        var running = Active() ? parts.Running() : [];
+        var running = Active() ? parts.Running() : null;
         lock (_gate)
         {
             if (_failed && !_stopped)
@@ -126,17 +128,17 @@ internal sealed partial class FanControl(FanParts parts) : IDisposable
             }
             else if (_switchAsked && !_stopped)
             {
-                SwitchChanged();
+                SwitchAsked(running);
             }
 
+            var programs = Programs(running);
             if (!_stopped && !_failed && (_board is not null || ((_wantBoard || _asked) && OpenBoard())))
             {
                 var snapshot = Interlocked.Exchange(ref _latest, null);
                 _shown = snapshot ?? _shown;
-                _program = running.FirstOrDefault();
                 if (!Waiting(parts.Time.GetTimestamp()))
                 {
-                    Run(snapshot, running);
+                    Run(snapshot, programs);
                 }
 
                 if (_calibrateSettled && _on && parts.Coolers?.Settled != false)
@@ -243,48 +245,6 @@ internal sealed partial class FanControl(FanParts parts) : IDisposable
         WriteFull();
         RetryBoards();
         _stopped = GiveBackAll("the service failed") && _boards.Values.All(left => left == 0);
-    }
-
-    /// <summary>
-    /// The switch's control code, which any signed-in user may send: the values are read again, at most once a second, the
-    /// next step reading those asked for sooner; off hands every fan back at once, on opens the board, and a new
-    /// calibration's number calibrates every offered fan.
-    /// </summary>
-    public void SwitchChanged()
-    {
-        lock (_gate)
-        {
-            if (_switchReadAt is { } read && parts.Time.GetElapsedTime(read) < TimeSpan.FromSeconds(1))
-            {
-                _switchAsked = true;
-                return;
-            }
-
-            ReadSwitch();
-        }
-    }
-
-    private void ReadSwitch()
-    {
-        (_switchReadAt, _switchAsked) = (parts.Time.GetTimestamp(), false);
-        var on = FanSwitch.IsOn(parts.Value(FanSwitch.On));
-        if (on != _on)
-        {
-            parts.Log.Switched(on);
-            _on = on;
-        }
-
-        if (!on)
-        {
-            GiveBackAll("fan control was turned off");
-            return;
-        }
-
-        _wantBoard = true;
-        if (OpenBoard())
-        {
-            AskedToCalibrate();
-        }
     }
 
     /// <summary>

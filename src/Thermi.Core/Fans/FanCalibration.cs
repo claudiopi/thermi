@@ -286,6 +286,7 @@ public sealed class FanCalibration
         Duty = null;
         Result = new CalibratedFan(_control, paired ? _fan : null)
         {
+            Version = CalibratedFan.CurrentVersion,
             Pump = _pump,
             Stop = _stop,
             Start = start,

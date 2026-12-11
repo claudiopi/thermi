@@ -73,6 +73,26 @@ export async function layoutFaults(page: Page): Promise<string[]> {
         faults.push(`cut sideways: ${named(control)}`);
       }
     }
+    // A chart's text is drawn over its shapes: none drawn after it, as its line or the marker of now, crosses it.
+    for (const label of shown.filter((element): element is SVGTextElement & HTMLElement => element instanceof SVGTextElement)) {
+      const chart = label.ownerSVGElement;
+      const box = label.getBBox();
+      const from = label.getCTM();
+      if (chart === null || from === null) continue;
+      const after = [...chart.querySelectorAll<SVGGeometryElement>('polygon, polyline, path, circle, ellipse, rect, line')].filter(
+        (shape) => label.compareDocumentPosition(shape) & Node.DOCUMENT_POSITION_FOLLOWING && shape.checkVisibility({ opacityProperty: true }),
+      );
+      const samples = [0.1, 0.5, 0.9].flatMap((across) => [0.25, 0.75].map((down) => new DOMPoint(box.x + box.width * across, box.y + box.height * down)));
+      const crossed = after.find((shape) => {
+        const to = shape.getCTM()?.inverse();
+        const style = getComputedStyle(shape);
+        return to !== undefined && samples.some((sample) => {
+          const at = sample.matrixTransform(from).matrixTransform(to);
+          return (style.fill !== 'none' && shape.isPointInFill(at)) || (style.stroke !== 'none' && shape.isPointInStroke(at));
+        });
+      });
+      if (crossed !== undefined) faults.push(`under the chart's ${crossed.getAttribute('class') ?? crossed.tagName}: ${named(label)}`);
+    }
     // The title row's end is the room Windows' caption buttons take, which nothing of the row's own may reach; a menu it
     // opens comes over them.
     for (const title of document.querySelectorAll<HTMLElement>('.t-title')) {

@@ -67,7 +67,7 @@ internal static class FoundBack
 
     /// <summary>A fan's floor, or 20 %, 50 % for a header its name calls a pump, where it was never calibrated.</summary>
     public static double Floor(FanEntry fan, PwmHeader header) =>
-        fan.Calibration is not null ? FanCurves.Floor(fan.Calibration)
+        fan.Calibration is not null || fan.Pump ? FanCurves.Floor(fan)
         : FanCalibration.NamedPump(header.Name) ? FanCurves.PumpFloor
         : FanCurves.LowestFloor;
 

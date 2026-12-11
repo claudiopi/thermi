@@ -74,6 +74,33 @@ public sealed partial class FanControlTests
         };
 
         Assert.Equal(expected, expected.Select(each => (each.Item1, calibrate(each.Item1))));
+        if (row == "follows")
+        {
+            AskedAgain();
+        }
+    }
+
+    // A calibration from before one held every other fan still and stopped for a fan program is asked again, as are two
+    // that paired the same fan, which would show two rows of one name and speed; their choices and a person's pump mark
+    // stay, and headers no fan follows are no pair.
+    private static void AskedAgain()
+    {
+        var it = "/lpc/it8689e/0/";
+        var trusted = FansFile.Read("""
+            {"fans":[
+              {"control":"IT/control/0","calibration":{"control":"IT/control/0","fan":"IT/fan/4"}},
+              {"control":"IT/control/2","choice":{"mode":"quiet"},"own":true,"calibration":{"control":"IT/control/2","fan":"IT/fan/0","pump":true}},
+              {"control":"IT/control/4","calibration":{"control":"IT/control/4","fan":null,"version":1}},
+              {"control":"IT/control/5","calibration":{"control":"IT/control/5","fan":null,"version":1}},
+              {"control":"IT/control/1","calibration":{"control":"IT/control/1","fan":"IT/fan/1","version":1}}
+            ]}
+            """.Replace("IT/", it, StringComparison.Ordinal))!
+            .Calibrated(new CalibratedFan($"{it}control/3", $"{it}fan/1") { Version = CalibratedFan.CurrentVersion }, CalibrationOutcome.Paired);
+        Assert.Equal(
+            [null, null, null, "none", "none", null],
+            new[] { 0, 2, 3, 4, 5, 1 }.Select(header => trusted.Find($"{it}control/{header}")!.Calibration is { } kept ? kept.Fan ?? "none" : null));
+        var pump = trusted.Find($"{it}control/2")!;
+        Assert.Equal((FanMode.Quiet, true, FanCurves.PumpFloor), (pump.Choice.Mode, pump.MarkedPump, FanCurves.Floor(pump)));
     }
 
     // A whole calibration, never more than 5 s under 30 %, nor a pump's under 50 %. The GPU's temperature reads no number as

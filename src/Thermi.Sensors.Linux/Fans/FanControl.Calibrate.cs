@@ -45,7 +45,7 @@ internal sealed partial class FanControl
     private FanCalibration Start(string control, Snapshot snapshot)
     {
         var header = _headers.First(each => each.Control == control);
-        var pump = _file.Find(control)?.Calibration?.Pump == true || FanCalibration.NamedPump(header.Name);
+        var pump = _file.Find(control)?.MarkedPump == true || FanCalibration.NamedPump(header.Name);
         return new FanCalibration(control, pump, snapshot, parts.Time) { Board = _board };
     }
 

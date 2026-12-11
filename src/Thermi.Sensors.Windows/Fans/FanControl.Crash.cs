@@ -145,7 +145,7 @@ internal sealed partial class FanControl
         var marked = headers.Where(header => _file.Find(header.Control)?.Held is not null).ToList();
         var saved = marked
             .Select(header => (header.Index, Fan: _file.Find(header.Control)!))
-            .Select(each => new GigabyteSaved.Header(each.Index, each.Fan.Held!.Saved, FanCurves.Floor(each.Fan.Calibration)))
+            .Select(each => new GigabyteSaved.Header(each.Index, each.Fan.Held!.Saved, FanCurves.Floor(each.Fan)))
             .ToList();
         var earlier = marked.Count > 0 && marked.All(header => _earlier.Contains(header.Control));
         if (!TakeBus("given back to the board"))

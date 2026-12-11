@@ -19,6 +19,28 @@ public sealed partial class FanControlTests
 
     private static readonly TimeSpan Second = TimeSpan.FromSeconds(1);
 
+    // EveryWayOutGivesTheFansBack's turns on while a fan program runs.
+    private static void ProgramRuns(Pc pc)
+    {
+        pc.Programs = ["FanControl.Service"];
+        string? Program()
+        {
+            return pc.Service.Answer(new FanMessage(FanMessageKind.Read)).Program;
+        }
+
+        Assert.Equal(0, FanVerbs.Run(FanVerbs.Off, pc.Elevated));
+        Assert.Equal(0, FanVerbs.Run(FanVerbs.On, pc.Elevated));
+        pc.Seconds(1);
+        Assert.Equal(("FanControl.Service", null), (Program(), pc.Duty(1)));
+        Assert.Equal(0, FanVerbs.Run(FanVerbs.Off, pc.Elevated));
+        pc.Seconds(2);
+        Assert.Equal(0, FanVerbs.Run(FanVerbs.On, pc.Elevated));
+        Assert.Equal("FanControl.Service", Program());
+        pc.End();
+        pc.Run();
+        Assert.Equal(("FanControl.Service", null), (Program(), pc.Duty(1)));
+    }
+
     /// <summary>
     /// A recorded PC whose board's chip answers what the service sets: each header held reads back its duty, one in the
     /// board's mode its board's duty, each fan spins in a line with its header's duty and stops under 22 %, and the CPU reads
@@ -85,6 +107,9 @@ public sealed partial class FanControlTests
 
         public ManualResetEventSlim Blocked { get; } = new();
 
+        /// <summary>The known fan programs running, by name.</summary>
+        public string[] Programs { get; set; } = [];
+
         /// <summary>The GPUs' coolers each next run reaches, through its GPUs' child.</summary>
         public IGpuCoolers? Coolers { get; set; }
 
@@ -119,6 +144,7 @@ public sealed partial class FanControlTests
         {
             var calibration = new CalibratedFan(Control(header), fan ? $"{_prefix}fan/{header}" : null)
             {
+                Version = CalibratedFan.CurrentVersion,
                 Start = fan ? 25 : null,
                 Stop = fan ? 20 : null,
                 Speeds = fan ? [new(25, Rpm(25)), new(100, Rpm(100))] : [],
@@ -239,7 +265,7 @@ public sealed partial class FanControlTests
                 blocking.Wait(TimeSpan.FromSeconds(30));
             }
 
-            return [];
+            return Programs;
         }
 
         private Snapshot Read()

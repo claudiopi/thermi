@@ -18,7 +18,7 @@
     {
       "id": "A3",
       "covers": ["R4"],
-      "description": "Given recorded fans that start, stop and answer the wrong control, when a calibration steps a control for a table of (a fan that follows it, a control no fan follows, one a fan follows the wrong way, a temperature too close to its limit at the start, a rise of 5 °C during it), then the first is paired with its stop and start duties with at most 5 s under 30 %, a pump's never under 50 %, the next two are never offered, the fourth never starts, and the fifth goes to 100 % and stops.",
+      "description": "Given recorded fans that start, stop and answer the wrong control, when a calibration steps a control for a table of (a fan that follows it, a control no fan follows, one a fan follows the wrong way, a temperature too close to its limit at the start, a rise of 5 °C during it), then the first is paired with its stop and start duties with at most 5 s under 30 %, a pump's never under 50 %, the next two are never offered, the fourth never starts, and the fifth goes to 100 % and stops; and a calibration an earlier version made, or one that paired a fan another header holds, is asked for again, its choice and a person's pump mark kept.",
       "check": "ACalibrationPairsAndStopsWhenHot",
       "passes": true
     },
@@ -32,7 +32,7 @@
     {
       "id": "A5",
       "covers": ["R1", "R12", "R15", "R17", "R22"],
-      "description": "Given the Windows service over a fake chip that saves a header at its first write and restores it on SetDefault and Close, as the LibreHardwareMonitor thermi pins does, a client's read while fan control is off lists the board's fan on its own mode and writes nothing; then with fan control turned on through the elevated mode's value, when it holds a fan for a table of (Windows' stop while another program holds the bus, an update's switch, fan control turned off, a resume or a sleep during a calibration, an unhandled exception while the bus is held), then each gives the fan back to the board's own mode and logs it, the stop and the failure trying again until it lands, a resume sets it again after 5 s, a sleep sets the calibrating fan to 100 % before the PC sleeps and never back to the calibration's duty, and the service reads each second with no client while control is on.",
+      "description": "Given the Windows service over a fake chip that saves a header at its first write and restores it on SetDefault and Close, as the LibreHardwareMonitor thermi pins does, a client's read while fan control is off lists the board's fan on its own mode and writes nothing; then with fan control turned on through the elevated mode's value, when it holds a fan for a table of (Windows' stop while another program holds the bus, an update's switch, fan control turned off, a resume or a sleep during a calibration, an unhandled exception while the bus is held), then each gives the fan back to the board's own mode and logs it, the stop and the failure trying again until it lands, a resume sets it again after 5 s, a sleep sets the calibrating fan to 100 % before the PC sleeps and never back to the calibration's duty, and the service reads each second with no client while control is on; and, turned on while a fan program runs, by a step, at once or as the service starts, its first answer names the program and holds no fan.",
       "check": "EveryWayOutGivesTheFansBack",
       "passes": true
     },
