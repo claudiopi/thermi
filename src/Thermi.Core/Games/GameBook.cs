@@ -50,7 +50,6 @@ public sealed class GameBook(TimeProvider time)
         return _open is { } open && (time.GetUtcNow() - open.Last >= Away || (open.Gone && !runs(open.Process))) ? Close() : null;
     }
 
-    /// <summary>The session in progress, ended now, as the recording ends.</summary>
     public GameSession? End() => Close();
 
     /// <summary>Drops the session in progress, as the history turned off or settings not known do.</summary>

@@ -37,7 +37,6 @@ internal static class GameFiles
             : null;
     }
 
-    /// <summary>Appends <paramref name="session"/> to its month's file in <paramref name="folder"/>.</summary>
     public static void Append(string folder, GameSession session) => AppendTo(Path.Combine(folder, NameOf(session.End)), session.Line());
 
     /// <summary>

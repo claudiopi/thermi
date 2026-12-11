@@ -300,7 +300,6 @@ public enum WindowText
     /// <summary>A game's line in it: when it started, how long it was played, its average FPS and its 1 % low, in the blanks.</summary>
     GameSummary,
 
-    /// <summary>The names of a game's other numbers, shown once it is chosen.</summary>
     GameLongestFrame,
     GameCpuTemperature,
     GameGpuTemperature,
