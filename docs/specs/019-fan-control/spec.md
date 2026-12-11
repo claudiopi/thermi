@@ -36,7 +36,7 @@ thermi shows every fan's speed, but the board and the GPUs decide it. This spec 
 - R8. A rise applies at once; a fall waits for its temperature to drop 2 °C past the point that raised it, and goes down by at most 5 points a second.
 - R9. A fan whose curve follows a temperature that reads missing, NaN or older than 5 s goes back, as does a held GPU fan, whatever its choice, when its own card's temperatures read nothing, and is held again once it reads fresh for 30 s; the page and a notice say why.
 - R10. Once a duty has held 5 s, and never in the 10 s after a resume, a held fan at 0 RPM or under half its calibrated speed for that duty goes to 100 %; if it still reads 0 after 5 s, it goes back, is marked stalled, and a notice says so. It is held again only after a new calibration.
-- R11. A held fan whose duty reads back more than 3 points from the one set, as when the board's software writes it, goes back and is marked as taken by another program, never fought over. A known fan program found running, on Windows as a process or a service and on Linux as a systemd unit, FanControl, Argus Monitor, SpeedFan, CoolerControl, `fancontrol`, fan2go or thinkfan, has every fan given back within a second.
+- R11. A held fan whose duty reads back more than 3 points from the one set, and from the one set the second before, which a card's driver may still read back, as when the board's software writes it, goes back and is marked as taken by another program, never fought over. A known fan program found running, on Windows as a process or a service and on Linux as a systemd unit, FanControl, Argus Monitor, SpeedFan, CoolerControl, `fancontrol`, fan2go or thinkfan, has every fan given back within a second.
 
 ### Giving the fans back
 

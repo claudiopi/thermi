@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Runtime.InteropServices;
 using Thermi.Core.Sensors;
 
@@ -83,6 +84,29 @@ public sealed partial class FanRules(TimeProvider time)
             return _fans.Values.Any(track => track.Watch is { } watch && Since(watch.Since, now) <= Watched);
         }
     }
+
+    /// <summary>
+    /// Why a fan went back, for the log; for a taken fan with the duty it read back and the duties thermi set at the last
+    /// step and the one before, so the log tells another program from a driver that answers late.
+    /// </summary>
+    public string Why(FanDecision decision) =>
+        decision.State == FanState.Taken && _fans.TryGetValue(decision.Control, out var track) && track.TakenRead is { } read
+            ? $"{Why(decision.State)}: {read}"
+            : Why(decision.State);
+
+    /// <summary>Why a fan in a state went back, for the log.</summary>
+    public static string Why(FanState state) => state switch
+    {
+        FanState.Auto => "set to Auto",
+        FanState.TemperatureLost => "a temperature it follows reads nothing",
+        FanState.CpuTemperatureLost => "the CPU's temperature reads nothing",
+        FanState.SpeedLost => "its speed reads nothing",
+        FanState.Stalled => "it stalled",
+        FanState.Taken => "another program writes it",
+        FanState.FanProgram => "a known fan program runs",
+        FanState.Held or FanState.HeldWithChip or FanState.Checking or FanState.NoWayBack => state.ToString(),
+        _ => state.ToString(),
+    };
 
     /// <summary>
     /// Each fan's next duty, given the snapshot read since the last step, or null when none came, and the names of the
@@ -197,9 +221,11 @@ public sealed partial class FanRules(TimeProvider time)
             return null;
         }
 
-        if (Find(fan.Control) is { } read && Math.Abs(read - set) > ReadBackTolerance)
+        // A driver that answers a tick late still reads back the duty set the step before.
+        if (Find(fan.Control) is { } read && Off(read, set) && Off(read, track.Before ?? set))
         {
             track.TakenFrom = fan.Choice;
+            track.TakenRead = string.Create(CultureInfo.InvariantCulture, $"read {read:0.#} %, set {set:0.#} %, {track.Before ?? set:0.#} % before");
             return FanState.Taken;
         }
 
@@ -224,6 +250,8 @@ public sealed partial class FanRules(TimeProvider time)
         return FanState.Checking;
     }
 
+    private static bool Off(double read, double set) => Math.Abs(read - set) > ReadBackTolerance;
+
     private double Still(FanSetup fan, Track track, double duty) =>
         duty < 100 && _still is not null && _still.TryGetValue(fan.Control, out var held) ? Math.Max(held, Least(fan, track)) : duty;
 
@@ -243,7 +271,7 @@ public sealed partial class FanRules(TimeProvider time)
             (track.SetAt, track.SetDuty) = (now, duty);
         }
 
-        track.Duty = duty;
+        (track.Before, track.Duty) = (track.Duty, duty);
         return new FanDecision(fan.Control, duty, state);
     }
 

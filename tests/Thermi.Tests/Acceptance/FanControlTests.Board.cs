@@ -228,6 +228,7 @@ public sealed partial class FanControlTests
     {
         private readonly Dictionary<string, (string Fan, Func<double, double> Rpm)> _headers = new(StringComparer.Ordinal);
         private readonly Dictionary<string, double> _duties = new(StringComparer.Ordinal);
+        private readonly Dictionary<string, double> _before = new(StringComparer.Ordinal);
         private readonly Dictionary<string, List<(DateTimeOffset At, double Duty)>> _sets = new(StringComparer.Ordinal);
         private readonly HashSet<string> _stopped = new(StringComparer.Ordinal);
         private readonly Dictionary<string, double> _rpm = new(StringComparer.Ordinal);
@@ -244,6 +245,9 @@ public sealed partial class FanControlTests
         public List<string> Running { get; } = [];
 
         public double ReadBackOffset { get; set; }
+
+        /// <summary>Whether a header's duty reads back the one set before the last, as a card's driver answering a tick late.</summary>
+        public bool ReadsLate { get; set; }
 
         public double StopsUnder { get; set; } = 22;
 
@@ -265,6 +269,7 @@ public sealed partial class FanControlTests
         {
             if (duty is { } set)
             {
+                _before[control] = _duties.GetValueOrDefault(control, set);
                 _duties[control] = set;
                 _sets.TryAdd(control, []);
                 _sets[control].Add((Time.GetUtcNow(), set));
@@ -288,7 +293,7 @@ public sealed partial class FanControlTests
             _readAt = now;
             foreach (var (control, duty) in _duties)
             {
-                read[control] = duty + ReadBackOffset;
+                read[control] = (ReadsLate ? _before.GetValueOrDefault(control, duty) : duty) + ReadBackOffset;
                 if (_headers.TryGetValue(control, out var header) && Answered(control, now) is { } answered)
                 {
                     var stopped = answered < StopsUnder || (_stopped.Contains(header.Fan) && answered < StartsFrom);

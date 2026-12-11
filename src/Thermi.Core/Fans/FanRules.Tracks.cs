@@ -64,6 +64,9 @@ public sealed partial class FanRules
     {
         public double? Duty { get; set; }
 
+        /// <summary>The duty set the tick before <see cref="Duty"/>, which a driver answering a tick late still reads back.</summary>
+        public double? Before { get; set; }
+
         public double SetDuty { get; set; }
 
         public long SetAt { get; set; }
@@ -79,6 +82,8 @@ public sealed partial class FanRules
         public CalibratedFan? StalledWith { get; set; }
 
         public FanChoice? TakenFrom { get; set; }
+
+        public string? TakenRead { get; set; }
 
         /// <summary>The duty the board ran it at as thermi first took it, or 10 points over the one its fan stopped at.</summary>
         public double? BoardDuty { get; set; }

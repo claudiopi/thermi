@@ -32,7 +32,7 @@ public sealed partial class FanControlTests
             "cpu-temperature-missing" => CpuTemperatureMissing(board, fans),
             "stalled-after-resume" => StalledAfterResume(board, fans),
             "slow-after-hold" => SlowAfterHold(board, fans),
-            "read-back-off" => ReadBackOff(board),
+            "read-back-off" => ReadBackOff(board, fans),
             "held-late" => HeldLate(board, fans),
             "fan-program" => FanProgram(fans),
             "still-after-give-back" => StillAfterGiveBack(board, fans),
@@ -42,6 +42,9 @@ public sealed partial class FanControlTests
         var steps = Run(board, fans, untrusted.Expected.Max(each => each.Second), untrusted.Timeline);
 
         Assert.All(untrusted.Expected, each => Assert.Equal(Rounded(each.Duty, each.State), Rounded(steps[each.Second][each.Fan])));
+
+        // The log says in words why each fan went back.
+        Assert.All(untrusted.Expected.Where(each => each.Duty is null), each => Assert.NotEqual(each.State.ToString(), FanRules.Why(each.State)));
 
         // The page lets a person set the held fan only while no fan program runs, it has a way back and it never stalled,
         // and offers to give control back to the board while it has none.
@@ -154,11 +157,32 @@ public sealed partial class FanControlTests
         };
     }
 
-    // The duty reads back 3 points off, the most a chip rounds it, then 10 points off from 8 s.
-    private static Untrusted ReadBackOff(Board board) => new([(7, 0, 50, FanState.Held), (8, 0, null, FanState.Taken), (20, 0, null, FanState.Taken)])
+    // A curve on the board's temperature asks 71.67 %, then 73.33 % and 70 % by turns, each within 3 points of where it
+    // settled but 3.33 from the last, as the duty reads back a tick late, as a card's driver may answer. From 15 s the fan
+    // is at 50 %, reading back 3 points off, the most a chip rounds it, then 10 points off from 25 s.
+    // The log of the give-back says what it read and what thermi set, telling a late driver from another program.
+    private static Untrusted ReadBackOff(Board board, List<FanSetup> fans)
     {
-        Timeline = new Timeline { Change = second => board.ReadBackOffset = second < 8 ? 3 : 10 },
-    };
+        FanRules? rules = null;
+        return new(
+            [(2, 0, 71.67, FanState.Held), (13, 0, 73.33, FanState.Held), (14, 0, 70, FanState.Held), (24, 0, 50, FanState.Held),
+                (25, 0, null, FanState.Taken), (37, 0, null, FanState.Taken)])
+        {
+            Timeline = new Timeline
+            {
+                Start = each => rules = each,
+                Change = second =>
+                {
+                    Assert.True(second != 30 || rules!.Why(new FanDecision(IntelControl, null, FanState.Taken)).EndsWith(
+                        ": read 60 %, set 50 %, 50 % before",
+                        StringComparison.Ordinal));
+                    board.Values[IntelBoardTemperature] = second <= 2 ? 53.75 : second % 2 == 0 ? 52.5 : 55;
+                    (board.ReadsLate, board.ReadBackOffset) = (second < 15, second < 25 ? 3 : 10);
+                    fans[0] = fans[0] with { Choice = second < 15 ? BoardCurve : Fixed50 };
+                },
+            },
+        };
+    }
 
     // The service holds the fan only from 7 s, as its way back took that long to mark, and at 15 s its chip's driver reloads,
     // reading the duty it was found with until the service writes it again; each write lands after the next snapshot was
