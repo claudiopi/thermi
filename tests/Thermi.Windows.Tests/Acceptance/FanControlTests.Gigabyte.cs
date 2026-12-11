@@ -67,6 +67,29 @@ public sealed partial class FanControlTests
         Assert.False(pc.Service.BoardNotBack);
     }
 
+    // "Calibrate fans" on a Gigabyte board, with an AMD card Overdrive 5 sets, whose cooler calibrates after the headers:
+    // from the first header's calibration to the last's, every header stays held with the chip, its controller off, so the
+    // board never runs a fan between two of them.
+    private static void HeldFromOneCalibrationToTheNext()
+    {
+        using var pc = Pc.Gigabyte(chip => new IsaBridgeGigabyteController(chip));
+        using var gpus = new GpusChild(pc.Time, "GpuAmd", new AdlxCard { Tunes = false });
+        (pc.Coolers, pc.Reading, pc.Unread) = (gpus.Host, gpus.Read, gpus.Unread);
+        pc.Run();
+        Assert.Equal(0, FanVerbs.Run(FanVerbs.Calibrate, pc.Elevated));
+        // Each second a header calibrates, whether the board runs a fan: its controller on, or a header back in its own mode.
+        var on = new List<bool>();
+        foreach (var calibrating in Calibrations(pc, gpus))
+        {
+            if (calibrating.Control.StartsWith("/lpc/", StringComparison.Ordinal))
+            {
+                on.Add(pc.Registers.ControllerOn || Enumerable.Range(0, 3).Any(header => pc.Duty(header) is null));
+            }
+        }
+
+        Assert.Equal((4, false), (pc.Store.Read()!.Fans.Count(fan => fan.Calibration is not null), on.SkipWhile(each => each).Contains(true)));
+    }
+
     // The way back fits the LibreHardwareMonitor thermi pins: its ITE chip and both kinds of its controller.
     private static void PinnedLibraryFits()
     {

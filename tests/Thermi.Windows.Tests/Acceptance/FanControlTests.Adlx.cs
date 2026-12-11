@@ -37,11 +37,7 @@ public sealed partial class FanControlTests
         pc.Run();
         Assert.Null(Viewed(pc).Floor);
         Assert.Equal(0, FanVerbs.Run(row == "later" ? FanVerbs.Calibrate : FanVerbs.On, pc.Elevated));
-        for (var second = 0; second < 900 && (second < 2 || pc.Service.Answer(new FanMessage(FanMessageKind.Read)).Calibrating is not null); second++)
-        {
-            Steps(pc, gpus, 1);
-        }
-
+        _ = Calibrations(pc, gpus).Count();
         Cooler(pc, 60);
         if (row == "first")
         {
@@ -216,6 +212,23 @@ public sealed partial class FanControlTests
         pc.Service.Answer(FanMessage.Parse(Encoding.UTF8.GetBytes(new FanMessage(FanMessageKind.Agree) { Control = GpuControl }.Write())).Message!);
 
     private static FanViewFan Viewed(Pc pc) => pc.Service.Answer(new FanMessage(FanMessageKind.Read)).Fans.Single(fan => fan.Id == GpuControl);
+
+    // A calibration's seconds, from the verb's to the last fan's end, each with the fan it calibrates then.
+    private static IEnumerable<FanCalibrating> Calibrations(Pc pc, GpusChild gpus)
+    {
+        for (var second = 0; second < 900; second++)
+        {
+            Steps(pc, gpus, 1);
+            if (pc.Service.Answer(new FanMessage(FanMessageKind.Read)).Calibrating is { } calibrating)
+            {
+                yield return calibrating;
+            }
+            else if (second >= 1)
+            {
+                yield break;
+            }
+        }
+    }
 
     // Each second once every child alive read every line the host wrote it.
     private static void Steps(Pc pc, GpusChild gpus, int seconds)

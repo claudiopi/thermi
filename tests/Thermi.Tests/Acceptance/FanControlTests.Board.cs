@@ -113,7 +113,7 @@ public sealed partial class FanControlTests
         Step(null, 0);
         Assert.Null(calibrations.Current);
         var snapshot = board.Read();
-        for (var second = 1; second <= 60; second++)
+        for (var second = 1; second <= 400; second++)
         {
             var step = Step(snapshot, second);
             if (step.Ended is not null)
@@ -212,8 +212,10 @@ public sealed partial class FanControlTests
     }
 
     /// <summary>
-    /// A recorded PC whose headers answer the duties set: each fan at the speed its header's duty gives, stopping under
-    /// <see cref="StopsUnder"/> and starting again from <see cref="StartsFrom"/>, as a fan's bearing holds it; each control
+    /// A recorded PC whose headers answer the duties set: each fan moving toward the speed its header's duty gives at
+    /// <see cref="Slew"/> RPM a second, as the Ryzen desktop's fans ramp, from the speed recorded, stopping under
+    /// <see cref="StopsUnder"/> and starting again from <see cref="StartsFrom"/>, as a fan's bearing holds it, and read
+    /// <see cref="Jitter"/> RPM over and under its speed on alternate seconds, as a fan that never holds; each control
     /// reading back the duty set, off by <see cref="ReadBackOffset"/>; a header given back reading as recorded; a sensor
     /// named as <see cref="Names"/> or its chip as <see cref="Chips"/> say; and <see cref="Values"/> over everything.
     /// </summary>
@@ -222,6 +224,8 @@ public sealed partial class FanControlTests
         private readonly Dictionary<string, (string Fan, Func<double, double> Rpm)> _headers = new(StringComparer.Ordinal);
         private readonly Dictionary<string, double> _duties = new(StringComparer.Ordinal);
         private readonly HashSet<string> _stopped = new(StringComparer.Ordinal);
+        private readonly Dictionary<string, double> _rpm = new(StringComparer.Ordinal);
+        private DateTimeOffset? _readAt;
 
         public FakeTimeProvider Time { get; } = new();
 
@@ -238,6 +242,13 @@ public sealed partial class FanControlTests
         public double StopsUnder { get; set; } = 22;
 
         public double StartsFrom { get; set; } = 25;
+
+        public double Slew { get; set; } = 90;
+
+        public double Jitter { get; set; }
+
+        /// <summary>The speed a header's fan settles at for a duty.</summary>
+        public double Rpm(string control, double duty) => _headers[control].Rpm(duty);
 
         public void Header(string control, string fan, Func<double, double> rpm) => _headers[control] = (fan, rpm);
 
@@ -256,6 +267,9 @@ public sealed partial class FanControlTests
         public Snapshot Read()
         {
             var read = new Dictionary<string, double?>(StringComparer.Ordinal);
+            var now = Time.GetUtcNow();
+            var seconds = _readAt is { } at ? (now - at).TotalSeconds : 0;
+            _readAt = now;
             foreach (var (control, duty) in _duties)
             {
                 read[control] = duty + ReadBackOffset;
@@ -263,7 +277,7 @@ public sealed partial class FanControlTests
                 {
                     var stopped = duty < StopsUnder || (_stopped.Contains(header.Fan) && duty < StartsFrom);
                     _ = stopped ? _stopped.Add(header.Fan) : _stopped.Remove(header.Fan);
-                    read[header.Fan] = stopped ? 0 : header.Rpm(duty);
+                    read[header.Fan] = Jittered(Ramped(header.Fan, stopped ? 0 : header.Rpm(duty), seconds), now);
                 }
             }
 
@@ -273,6 +287,16 @@ public sealed partial class FanControlTests
             }
 
             return new Snapshot([.. pc.Sensors.Select(sensor => Renamed(read.TryGetValue(sensor.Id, out var value) ? sensor with { Value = value } : sensor))]);
+        }
+
+        private double Jittered(double speed, DateTimeOffset now) => speed <= 0 ? speed : speed + (now.ToUnixTimeSeconds() % 2 == 0 ? Jitter : -Jitter);
+
+        private double Ramped(string fan, double target, double seconds)
+        {
+            var was = _rpm.TryGetValue(fan, out var rpm) ? rpm
+                : pc.Sensors.FirstOrDefault(sensor => sensor.Id == fan)?.Value is { } recorded && !double.IsNaN(recorded) ? recorded
+                : target;
+            return _rpm[fan] = was + Math.Clamp(target - was, -Slew * seconds, Slew * seconds);
         }
 
         private RawSensor Renamed(RawSensor sensor) => sensor with

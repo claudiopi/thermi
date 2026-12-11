@@ -10,11 +10,12 @@ public sealed partial class FanControlTests
     private const string Ryzen9950X = "AMD Ryzen 9 9950X";
 
     // The CPU fan stops at 20 % and starts again from 25 %, as the board's fans answer, unless a row says otherwise:
-    // one that never stops within the 5 s under 30 %, one that stops at 10 % and starts only at 30 %, and one that
-    // never starts again. Beside the header calibrating, another fan's ramp may rise or fall meanwhile, as a Gigabyte
-    // board's headers held with their chip follow theirs. The CPU is at 50 °C, 50 under its limit. Each row gives, for
-    // each case it names, what a calibration ended with: its outcome, the fan paired, the duties it stopped at and
-    // started from, the duty it leaves set and the pump's mark; or why it cannot start.
+    // one that never stops, whose speed never holds, so each duty waits its most and its time under 30 % ends it at 20 %;
+    // one that stops at 10 % and starts only at 30 %, and one that never starts again. Beside the header calibrating,
+    // another fan's ramp may rise or fall meanwhile, as a Gigabyte board's headers held with their chip follow theirs.
+    // The CPU is at 50 °C, 50 under its limit. Each row gives, for each case it names, what a calibration ended with:
+    // its outcome, the fan paired, the duties it stopped at and started from, the duty it leaves set and the pump's mark;
+    // or why it cannot start.
     [Theory]
     [InlineData("follows")]
     [InlineData("follows-never-stopping")]
@@ -34,7 +35,7 @@ public sealed partial class FanControlTests
                 (row, new Calibrated(CalibrationOutcome.Paired, IntelFan, 20, 25)),
                 ("follows-beside-a-rising-fan", new Calibrated(CalibrationOutcome.Paired, IntelFan, 20, 25)),
             ],
-            "follows-never-stopping" => [(row, new Calibrated(CalibrationOutcome.Paired, IntelFan, null, 5))],
+            "follows-never-stopping" => [(row, new Calibrated(CalibrationOutcome.Paired, IntelFan, null, 20))],
             "follows-starting-late" => [(row, new Calibrated(CalibrationOutcome.Paired, IntelFan, 10, 30))],
             "never-starts-again" => [(row, new Calibrated(CalibrationOutcome.Stalled, IntelFan, 20))],
             "pump" => [(row, new Calibrated(CalibrationOutcome.Paired, IntelFan) { Pump = true })],
@@ -90,9 +91,9 @@ public sealed partial class FanControlTests
             {"fans":[
               {"control":"IT/control/0","calibration":{"control":"IT/control/0","fan":"IT/fan/4"}},
               {"control":"IT/control/2","choice":{"mode":"quiet"},"own":true,"calibration":{"control":"IT/control/2","fan":"IT/fan/0","pump":true}},
-              {"control":"IT/control/4","calibration":{"control":"IT/control/4","fan":null,"version":1}},
-              {"control":"IT/control/5","calibration":{"control":"IT/control/5","fan":null,"version":1}},
-              {"control":"IT/control/1","calibration":{"control":"IT/control/1","fan":"IT/fan/1","version":1}}
+              {"control":"IT/control/4","calibration":{"control":"IT/control/4","fan":null,"version":2}},
+              {"control":"IT/control/5","calibration":{"control":"IT/control/5","fan":null,"version":2}},
+              {"control":"IT/control/1","calibration":{"control":"IT/control/1","fan":"IT/fan/1","version":2}}
             ]}
             """.Replace("IT/", it, StringComparison.Ordinal))!
             .Calibrated(new CalibratedFan($"{it}control/3", $"{it}fan/1") { Version = CalibratedFan.CurrentVersion }, CalibrationOutcome.Paired);
@@ -103,7 +104,7 @@ public sealed partial class FanControlTests
         Assert.Equal((FanMode.Quiet, true, FanCurves.PumpFloor), (pump.Choice.Mode, pump.MarkedPump, FanCurves.Floor(pump)));
     }
 
-    // A whole calibration, never more than 5 s under 30 %, nor a pump's under 50 %. The GPU's temperature reads no number as
+    // A whole calibration, never more than 30 s under 30 %, nor a pump's under 50 %. The GPU's temperature reads no number as
     // it starts, so its 99 °C later never stops it. What it found is asked for again on another chip or board, or once its
     // chip is gone.
     private static Calibrated Ended(string row)
@@ -133,6 +134,7 @@ public sealed partial class FanControlTests
             "never-starts-again" => (22, 101),
             _ => (board.StopsUnder, board.StartsFrom),
         };
+        board.Jitter = row == "follows-never-stopping" ? 20 : 0;
         var duties = new List<double?>();
         Put(board, GpuCore, double.NaN);
         FansPageView? page = null;
@@ -162,6 +164,8 @@ public sealed partial class FanControlTests
         Assert.InRange(duties.Count(duty => duty < FanCalibration.Low), 0, (int)FanCalibration.MostUnderLow.TotalSeconds);
         Assert.InRange(duties.Min() ?? 0, row == "pump" ? FanCurves.PumpFloor : 0, 100);
         var result = calibration.Result!;
+
+        ReadEachTen(board, control, result, row == "pump");
         var moved = board.Read();
         board.Chips["Nuvoton NCT6798D"] = "Nuvoton NCT6799D";
         Assert.Equal(
@@ -174,6 +178,15 @@ public sealed partial class FanControlTests
         return new Calibrated(calibration.Outcome, result.Fan, result.Stop, result.Start) { Duty = calibration.Duty, Pump = result.Pump };
     }
 
+    // What it read of its fan is the speed each duty settles at, every 10 % from 100 % down to the last it turned at, or to
+    // 50 % for a pump.
+    private static void ReadEachTen(Board board, string control, CalibratedFan result, bool pump)
+    {
+        Assert.All(result.Speeds, each => Assert.Equal(board.Rpm(control, each.Duty), each.Rpm, (board.Rpm(control, each.Duty) * 0.03) + board.Jitter));
+        var lowest = pump ? 50 : result.Stop is { } stop ? stop + 10 : result.Start ?? 100;
+        Assert.Equal(result.Fan is null ? 0 : (int)Math.Round((100 - lowest) / 10) + 1, result.Speeds.Count);
+    }
+
     private static Calibrated Interrupted(string name)
     {
         var board = Intel();
@@ -184,7 +197,7 @@ public sealed partial class FanControlTests
             "suspend" => (second, calibration) => second != 3 || Suspend(calibration),
             "readings-stop" => (second, _) => second < 3,
             "cpu-lost" => (second, _) => second < 3 || (Put(board, IntelCpu, null) && Put(board, IntelBoardCpu, null)),
-            "speed-lost" => (second, _) => second < 12 || Put(board, IntelFan, double.NaN),
+            "speed-lost" => (second, _) => second < 45 || Put(board, IntelFan, double.NaN),
             "fan-program" => (second, _) => second != 2 || Run(board, "FanControl.exe"),
             _ => (_, _) => true,
         };

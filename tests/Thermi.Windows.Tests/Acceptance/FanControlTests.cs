@@ -128,7 +128,8 @@ public sealed partial class FanControlTests
     // them, its controller on; and the same with the other kind of controller, which does not turn on for the next run's 5 s,
     // so every header runs at 100 % until "Give control back to the board" lands; the controller's first read failing, then a
     // warm restart that leaves it off, which the next boot's run turns on and reads back; and a saved mode under its floor,
-    // which is never written back, every header at 100 % instead.
+    // which is never written back, every header at 100 % instead. On a Gigabyte board, too, "Calibrate fans" holds every
+    // header from the first's calibration to the last's, the board running none between two.
     [Theory]
     [InlineData("nct6687d")]
     [InlineData("gigabyte")]
@@ -138,6 +139,11 @@ public sealed partial class FanControlTests
     public void GigabyteAndMsiBoardsGoBackToTheBoard(string row)
     {
         PinnedLibraryFits();
+        if (row == "gigabyte")
+        {
+            HeldFromOneCalibrationToTheNext();
+        }
+
         using var pc = row == "nct6687d" ? Pc.Intel("Nuvoton NCT6687D")
             : Pc.Gigabyte(row == "gigabyte" ? chip => new IsaBridgeGigabyteController(chip) : chip => new EcioPortGigabyteController(chip));
         var before = pc.Registers.State();
@@ -233,15 +239,15 @@ public sealed partial class FanControlTests
         }
     }
 
-    // Fan control turned off, a calibration turns it on again, as the page's one prompt does; its header runs at 50 % after
-    // its 5 s at 100 %; the PC goes to sleep, and wakes.
+    // Fan control turned off, a calibration turns it on again, as the page's one prompt does; its header runs at 90 % once its
+    // speeds held 3 s at 100 %; the PC goes to sleep, and wakes.
     private static void SleptCalibrating(Pc pc)
     {
         Assert.Equal(0, FanVerbs.Run(FanVerbs.Off, pc.Elevated));
         Assert.Equal(0, FanVerbs.Run(FanVerbs.Calibrate, pc.Elevated));
         Assert.Equal<object?>(1, pc.Values[FanSwitch.On]);
         pc.Seconds(7);
-        Assert.Equal(50, pc.Duty(0));
+        Assert.Equal(90, pc.Duty(0));
         pc.Service.Suspended();
         Assert.Equal(100, pc.Duty(0));
         pc.Registers.Wake();
@@ -249,42 +255,8 @@ public sealed partial class FanControlTests
         for (var second = 0; second < 8; second++)
         {
             pc.Seconds(1);
-            Assert.NotEqual(50, pc.Duty(0));
+            Assert.NotEqual(90, pc.Duty(0));
         }
-    }
-
-    // Each step waits the bus's 2 s and writes nothing, said once; once the bus is let go, the next step holds the fans.
-    private static void BusHeld(Pc pc)
-    {
-        using (new Squatter(pc.Bus))
-        {
-            pc.Seconds(2);
-            Assert.Equal<double?>([null, null], [pc.Duty(1), pc.Duty(2)]);
-            Assert.Single(pc.Log.Entries, entry => entry.Event == "BusHeld");
-        }
-
-        pc.Seconds(1);
-        Assert.Equal<double?>([60, 60], [pc.Duty(1), pc.Duty(2)]);
-    }
-
-    // The stop gives nothing back and the library's close restores nothing, both fans left at 60 %, marked; the next run opens
-    // nothing while the bus is held, and once it is let go finds the chip and runs both at 100 % before their choices.
-    private static void BusyAtStopAndStart(Pc pc)
-    {
-        pc.Seconds(3);
-        using (new Squatter(pc.Bus))
-        {
-            pc.End();
-            Assert.Equal<double?>([60, 60], [pc.Duty(1), pc.Duty(2)]);
-            pc.Registers.Order.Clear();
-            pc.Run();
-            pc.Seconds(1);
-            Assert.All(pc.Registers.Order, each => Assert.Equal("read", each));
-        }
-
-        pc.Seconds(1);
-        Assert.Equal(["board", "write 1", "write 2"], pc.Registers.Order.Where(each => each != "read").Take(3));
-        Assert.All([1, 2], header => Assert.NotNull(pc.Store.Read()!.Find(pc.Control(header))!.Held));
     }
 
     // The library misses the chip a crashed run held, which is said, and the board is opened again, which finds it.
@@ -361,36 +333,6 @@ public sealed partial class FanControlTests
             Assert.Equal("thermi fans' watch", pc.Registers.Writer);
             Assert.Contains(pc.Log.Entries, entry => entry.Event == "Stalled");
             stuck.Set();
-        }
-    }
-
-    // Another program that takes the board's bus and keeps it until the test lets it go.
-    private sealed class Squatter : IDisposable
-    {
-        private readonly ManualResetEventSlim _taken = new();
-        private readonly ManualResetEventSlim _letGo = new();
-        private readonly Thread _thread;
-
-        public Squatter(string name, TimeSpan? letGoAfter = null)
-        {
-            _thread = new Thread(() =>
-            {
-                using var mutex = new Mutex(false, name);
-                mutex.WaitOne();
-                _taken.Set();
-                _letGo.Wait(letGoAfter ?? TimeSpan.FromSeconds(60));
-                mutex.ReleaseMutex();
-            });
-            _thread.Start();
-            Assert.True(_taken.Wait(TimeSpan.FromSeconds(10)));
-        }
-
-        public void Dispose()
-        {
-            _letGo.Set();
-            Assert.True(_thread.Join(TimeSpan.FromSeconds(10)));
-            _taken.Dispose();
-            _letGo.Dispose();
         }
     }
 }

@@ -40,22 +40,24 @@ public enum CalibrationOutcome
 }
 
 /// <summary>
-/// Calibrates one control: it runs the control at 100 % and then 50 % and pairs it with the fan whose speed follows it,
-/// then, for a fan not marked a pump, lowers it a step a second until the fan stops, and raises it until it starts again,
-/// with at most 5 s in all under 30 %. It stops at 100 % on a rise of 5 °C, a suspend, the CPU's temperature or the fan's
-/// speed lost, or 2 s with no snapshot. Give it every new snapshot once a second with <see cref="Add"/>, call
-/// <see cref="Tick"/> often, and set the control to <see cref="Duty"/> after each.
+/// Calibrates one control: it runs the control at 100 % and down 10 % at a time to 50 %, reading every fan's speed at each
+/// once it holds, and pairs it with the fan whose speed followed it; then, for a fan not marked a pump, goes on down 10 % at
+/// a time until the fan stops or 10 %, and raises it 5 % at a time until it starts again, with at most 30 s in all under
+/// 30 %. Each duty holds until every speed it reads holds, as a fan takes seconds to reach a duty's speed. It stops at 100 %
+/// on a rise of 5 °C, a suspend, the CPU's temperature or the fan's speed lost, or 2 s with no snapshot. Give it every new
+/// snapshot once a second with <see cref="Add"/>, call <see cref="Tick"/> often, and set the control to <see cref="Duty"/>
+/// after each.
 /// </summary>
 public sealed class FanCalibration
 {
-    /// <summary>How long a fan runs at 100 % and at 50 % before its speed is read.</summary>
-    public static readonly TimeSpan Settle = TimeSpan.FromSeconds(5);
+    /// <summary>The least each duty holds before the speeds are read.</summary>
+    private static readonly TimeSpan LeastSettle = TimeSpan.FromSeconds(3);
 
-    /// <summary>How long each step down or up holds.</summary>
-    public static readonly TimeSpan Step = TimeSpan.FromSeconds(1);
+    /// <summary>The most each duty holds for the speeds to hold: a fan still moving past it is read as it is.</summary>
+    private static readonly TimeSpan MostSettle = TimeSpan.FromSeconds(20);
 
     /// <summary>The most a calibration runs a fan under <see cref="Low"/>, where it may stop.</summary>
-    public static readonly TimeSpan MostUnderLow = TimeSpan.FromSeconds(5);
+    public static readonly TimeSpan MostUnderLow = TimeSpan.FromSeconds(30);
 
     /// <summary>How long it goes with no snapshot before it stops: past 2 s, halfway to the third, so jitter never decides.</summary>
     public static readonly TimeSpan MaxGap = TimeSpan.FromSeconds(2.5);
@@ -63,6 +65,8 @@ public sealed class FanCalibration
     public const double Low = 30;
 
     public const double StepDuty = 5;
+
+    private const double TableStep = 10;
 
     /// <summary>How far under its part's limit every temperature is for a calibration to start.</summary>
     public const double Margin = 15;
@@ -77,6 +81,11 @@ public sealed class FanCalibration
     private const double LeastChange = 100;
     private const double LeastChangeShare = 0.15;
 
+    // A speed holds once it moved less than this between two snapshots, twice running: in RPM, and as a share of it.
+    private const double SteadyRpm = 25;
+    private const double SteadyShare = 0.02;
+    private const int SteadyReads = 2;
+
     private readonly string _control;
     private readonly bool _pump;
     private readonly TimeProvider _time;
@@ -86,11 +95,14 @@ public sealed class FanCalibration
 
     // A GPU's control's device, as /gpu-amd/0/, whose own fans alone it pairs with; null for a board's.
     private readonly string? _card;
-    private Phase _phase = Phase.Full;
+    private readonly Dictionary<double, Dictionary<string, double>> _read = [];
+    private Phase _phase = Phase.Table;
     private long _dutyAt;
     private long _readAt;
     private TimeSpan _underLow;
-    private Dictionary<string, double> _full = [];
+    private Dictionary<string, double>? _last;
+    private int _steady;
+    private double? _turning;
     private string? _fan;
     private List<FanSpeed> _speeds = [];
     private double? _stop;
@@ -148,21 +160,32 @@ public sealed class FanCalibration
         }
 
         var speeds = Speeds(snapshot);
+        if (Hazard(snapshot, speeds) is { } reason)
+        {
+            Stop(reason);
+            return;
+        }
+
+        var held = _time.GetElapsedTime(_dutyAt, now);
+        if (Duty < Low && UnderLow(now) >= MostUnderLow)
+        {
+            Spent(now);
+        }
+        else if ((Held(speeds) && held >= LeastSettle) || held >= MostSettle)
+        {
+            Next(speeds, now);
+        }
+    }
+
+    private CalibrationOutcome? Hazard(Snapshot snapshot, Dictionary<string, double> speeds)
+    {
         var cpus = CpuReadings(snapshot).Where(part => _cpus.ContainsKey(part.Id)).ToList();
-        var stop = cpus.Count == 0 ? CalibrationOutcome.NoCpuTemperature
+        return cpus.Count == 0 ? CalibrationOutcome.NoCpuTemperature
             : cpus.Exists(part => part.Value - _cpus[part.Id] >= MostRise)
                 || Gpus(snapshot).Any(part => _gpus.TryGetValue(part.Id, out var at) && part.Value - at >= MostRise)
                 ? CalibrationOutcome.Rose
             : _fan is not null && !speeds.ContainsKey(_fan) ? CalibrationOutcome.SpeedLost
-            : (CalibrationOutcome?)null;
-        if (stop is { } reason)
-        {
-            Stop(reason);
-        }
-        else if (_time.GetElapsedTime(_dutyAt, now) >= (Duty >= 100 || _phase == Phase.Half ? Settle : Step))
-        {
-            Next(speeds, now);
-        }
+            : null;
     }
 
     /// <summary>Stops at 100 % once no snapshot came for <see cref="MaxGap"/>, so a service that goes silent stops it too.</summary>
@@ -180,17 +203,32 @@ public sealed class FanCalibration
     /// <summary>A known fan program runs: the calibration stops with no duty to set.</summary>
     public void Leave() => (Outcome, Duty) = (CalibrationOutcome.FanProgram, null);
 
+    // Whether the speeds it watches, every fan's until it paired one and then that one's, held for the last snapshots:
+    // within 25 RPM a second, finer than the fan finder's 100 RPM over 3 s, as each duty's speed is kept for the page.
+    private bool Held(Dictionary<string, double> speeds)
+    {
+        var watched = _fan is null ? speeds : speeds.Where(each => each.Key == _fan);
+        var moved = _last is not { } last || watched.Any(each =>
+            !last.TryGetValue(each.Key, out var was) || Math.Abs(each.Value - was) > Math.Max(SteadyRpm, was * SteadyShare));
+        (_last, _steady) = (speeds, moved ? 0 : _steady + 1);
+        return _steady >= SteadyReads;
+    }
+
     private void Next(Dictionary<string, double> speeds, long now)
     {
+        var duty = Duty!.Value;
         double? speed = _fan is not null && speeds.TryGetValue(_fan, out var rpm) ? rpm : null;
-        if (_phase == Phase.Full)
+        if (_phase == Phase.Table)
         {
-            _full = speeds;
-            Set(Phase.Half, Half, now);
-        }
-        else if (_phase == Phase.Half)
-        {
-            Pair(speeds, now);
+            _read[duty] = speeds;
+            if (duty > Half)
+            {
+                Set(Phase.Table, duty - TableStep, now);
+            }
+            else
+            {
+                Pair(now);
+            }
         }
         else if (_phase == Phase.Down)
         {
@@ -202,10 +240,24 @@ public sealed class FanCalibration
         }
     }
 
-    // The fan whose speed changed most between 100 % and 50 %, and clearly: falling, it follows the control.
-    private void Pair(Dictionary<string, double> half, long now)
+    // The time under 30 % is spent: going down, it ends where the fan last turned; going up, it goes straight to 30 %.
+    private void Spent(long now)
     {
-        var most = _full.Where(full => half.ContainsKey(full.Key))
+        if (_phase == Phase.Down)
+        {
+            End(CalibrationOutcome.Paired, _turning);
+        }
+        else
+        {
+            Set(Phase.Up, Low, now);
+        }
+    }
+
+    // The fan whose speed changed most between 100 % and 50 %, and clearly: falling, it follows the control.
+    private void Pair(long now)
+    {
+        var (full, half) = (_read[100], _read[Half]);
+        var most = full.Where(full => half.ContainsKey(full.Key))
             .Select(full => new Change(full.Key, half[full.Key] - full.Value, full.Value))
             .MaxBy(change => Math.Abs(change.Rpm));
         if (most is null || Math.Abs(most.Rpm) < Math.Max(LeastChange, most.Full * LeastChangeShare))
@@ -220,17 +272,19 @@ public sealed class FanCalibration
             return;
         }
 
-        (_fan, _speeds) = (most.Fan, [new FanSpeed(Half, most.Full + most.Rpm), new FanSpeed(100, most.Full)]);
+        _fan = most.Fan;
+        _speeds = [.. _read.Where(read => read.Value.ContainsKey(most.Fan))
+            .Select(read => new FanSpeed(read.Key, read.Value[most.Fan])).OrderBy(each => each.Duty)];
         if (_pump)
         {
             End(CalibrationOutcome.Paired, null);
             return;
         }
 
-        Set(Phase.Down, Half - StepDuty, now);
+        _turning = Half;
+        Set(Phase.Down, Half - TableStep, now);
     }
 
-    // Steps down only while the time under 30 % leaves room for another step.
     private void Down(double? speed, long now)
     {
         var duty = Duty!.Value;
@@ -238,45 +292,45 @@ public sealed class FanCalibration
         {
             _stop = duty;
             Set(Phase.Up, duty + StepDuty, now);
+            return;
         }
-        else if (duty - StepDuty < Low && !Room(now))
+
+        _turning = duty;
+        _speeds.Insert(0, new FanSpeed(duty, speed ?? 0));
+        if (duty - TableStep < TableStep)
         {
             End(CalibrationOutcome.Paired, duty);
         }
         else
         {
-            Set(Phase.Down, duty - StepDuty, now);
+            Set(Phase.Down, duty - TableStep, now);
         }
     }
 
-    // Straight to 30 % once the time under it is spent; a fan still stopped after 5 s at 100 % has stalled.
+    // A fan still stopped at 100 % has stalled.
     private void Up(double? speed, long now)
     {
         var duty = Duty!.Value;
         if (speed > 0)
         {
             End(CalibrationOutcome.Paired, duty);
-            return;
         }
-
-        if (duty >= 100)
+        else if (duty >= 100)
         {
             End(CalibrationOutcome.Stalled, null);
-            return;
         }
-
-        var next = Math.Min(100, duty + StepDuty);
-        Set(Phase.Up, next < Low && !Room(now) ? Low : next, now);
+        else
+        {
+            Set(Phase.Up, Math.Min(100, duty + StepDuty), now);
+        }
     }
-
-    private bool Room(long now) => UnderLow(now) + Step <= MostUnderLow;
 
     private TimeSpan UnderLow(long now) => _underLow + (Duty < Low ? _time.GetElapsedTime(_dutyAt, now) : TimeSpan.Zero);
 
     private void Set(Phase phase, double duty, long now)
     {
         _underLow = UnderLow(now);
-        (_phase, Duty, _dutyAt) = (phase, duty, now);
+        (_phase, Duty, _dutyAt, _steady) = (phase, duty, now, 0);
     }
 
     private void End(CalibrationOutcome outcome, double? start)
@@ -333,8 +387,7 @@ public sealed class FanCalibration
 
     private enum Phase
     {
-        Full,
-        Half,
+        Table,
         Down,
         Up,
     }
