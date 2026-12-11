@@ -7,6 +7,7 @@ using Thermi.Cli.Commands;
 using Thermi.Core.Agents;
 using Thermi.Core.Editing;
 using Thermi.Core.Look;
+using Thermi.Core.Sensors;
 using Thermi.Core.Settings;
 using Thermi.Core.Translations;
 using Thermi.Tests.Agents;
@@ -20,6 +21,8 @@ namespace Thermi.Tests.Acceptance;
 public sealed class AgentSwitchTests : IDisposable
 {
     private const string Rename = """{"kind":"item","item":"cpu.load","field":"name","value":"Load"}""";
+
+    private static readonly Texts Spanish = Texts.Of("es");
 
     private readonly AgentRig _rig = new();
 
@@ -93,8 +96,9 @@ public sealed class AgentSwitchTests : IDisposable
         return null;
     }
 
-    // The settings window's section on a log thermi-cli wrote: six edits, one refused, and an undo; thermi-cli by its name
-    // where its folder is on the PATH, else by its full path, which a client takes quoted for its space.
+    // The settings window's section on a log thermi-cli wrote: six edits, one refused, and an undo, each said in the window's
+    // language as its Undo button says it; thermi-cli by its name where its folder is on the PATH, else by its full path,
+    // which a client takes quoted for its space.
     [Theory]
     [InlineData(true, true)]
     [InlineData(false, false)]
@@ -114,7 +118,7 @@ public sealed class AgentSwitchTests : IDisposable
         var view = AgentActivity.View(
             command,
             AgentActivity.Changes(AgentsLog.Lines(log)),
-            new ValueFormat(Texts.English, CultureInfo.InvariantCulture),
+            new ValueFormat(Spanish, CultureInfo.InvariantCulture),
             TimeZoneInfo.Utc);
 
         var named = onPath ? "thermi-cli" : Path.Combine(folder, "thermi-cli.exe");
@@ -122,11 +126,15 @@ public sealed class AgentSwitchTests : IDisposable
         Assert.Equal(named, (string?)JsonNode.Parse(view.File)!["mcpServers"]!["thermi"]!["command"]);
         Assert.Equal("mcp", (string?)JsonNode.Parse(view.File)!["mcpServers"]!["thermi"]!["args"]![0]);
         Assert.Equal(
-            acted ? [Texts.English.Of(AgentDid.Undo), .. Enumerable.Repeat(Texts.English.Of(AgentDid.Edit), 4)] : [],
+            acted ? [Spanish.Of(AgentDid.Undo), .. Enumerable.Repeat(Spanish.Of(AgentDid.Edit), 4)] : [],
             view.Changes.Select(change => change.Did));
-        Assert.Equal(acted ? edits[2..].Reverse() : [], view.Changes.Skip(1).Select(change => change.What));
+        Assert.Equal(acted ? [Renamed(6), .. Enumerable.Range(3, 4).Reverse().Select(Renamed)] : [], view.Changes.Select(change => change.What));
         Assert.All(view.Changes, change => Assert.NotEmpty(change.When));
     }
+
+    // The rename to "Load <n>", from the name the one before it gave.
+    private static string Renamed(int edit) =>
+        Spanish.Format(CultureInfo.InvariantCulture, UndoText.Change, Spanish.Of(ChangedField.ItemName), $"Load {edit - 1}", $"Load {edit}");
 
     private Task RefusedOverMcpAsync(Refusal refusal) => McpSession.RunAsync(_rig, async session =>
     {
@@ -139,6 +147,66 @@ public sealed class AgentSwitchTests : IDisposable
 
         Assert.False((await session.CallAsync("config")).Error);
     });
+
+    // An edit of each kind of value, a choice, a reading's number, a count, a switch and the name of an item that had none, by
+    // its metric or its sensor, says in the window's language what it changed, as the Undo button names that step, and a
+    // switch says where it went, but for hiding an overlay, which is the button's act.
+    [Theory]
+    [InlineData("""{"kind":"thermi","field":"history","value":"off"}""", false)]
+    [InlineData("""{"kind":"threshold","item":"cpu.temperature","warning":80}""", false)]
+    [InlineData("""{"kind":"item","item":"cpu.temperature","field":"smooth","value":3}""", false)]
+    [InlineData("""{"kind":"item","item":"cpu.temperature","field":"notify","value":true}""", true)]
+    [InlineData("""{"kind":"overlay","overlay":0,"field":"hidden","value":true}""", false)]
+    [InlineData(Rename, false)]
+    [InlineData("""{"kind":"item","item":"fan","field":"name","value":"Fan"}""", false)]
+    public async Task AnAgentsEditSaysWhatItChangedInTheWindowsLanguage(string edit, bool turnedOn)
+    {
+        var log = Path.Combine(Path.GetDirectoryName(_rig.Folder.File)!, "thermi-agents.log");
+        var known = TestRecordings.Read(TestRecordings.Admin);
+        var settings = new ThermiConfig();
+        var fan = new ItemConfig { Id = "fan", Sensor = known.Sensors.First(sensor => sensor.Type == nameof(SensorKind.Fan)).Id };
+        _rig.Folder.Write(ThermiConfigJson.Write(settings with { Overlays = [settings.Overlays[0] with { Items = [.. settings.Overlays[0].Items, fan] }] }));
+        StepName? step;
+        using (var logs = ThermiLog.Create(log, _rig.Folder.Clock, trace: false))
+        {
+            _rig.Log = logs.CreateLogger("Thermi.Cli");
+            using var commands = new AgentCommands(_rig.Environment, _rig.Folder.Clock);
+            var run = commands.RunAsync(new AgentRequest(AgentVerb.Edit) { Text = edit }, TestContext.Current.CancellationToken);
+            await _rig.Folder.StepWhileAsync(run);
+            Assert.Equal(AgentExit.Done, (await run).Exit);
+            step = commands.History.UndoName;
+        }
+
+        _rig.Log = null;
+        var format = new ValueFormat(Spanish, CultureInfo.InvariantCulture) { Known = known };
+        var view = AgentActivity.View("", AgentActivity.Changes(AgentsLog.Lines(log)), format, TimeZoneInfo.Utc);
+
+        Assert.NotNull(step);
+        var said = turnedOn
+            ? Spanish.Format(CultureInfo.InvariantCulture, UndoText.Change, Spanish.Of(step.Field), Spanish.Of(UndoText.Off), Spanish.Of(UndoText.On))
+            : StepTexts.Of(step, format);
+        Assert.Equal(said, Assert.Single(view.Changes).What);
+    }
+
+    // A line the window cannot word says what it logged: a change of another kind, as a look's name, or one the file's reader
+    // edited past reading; an edit an earlier thermi-cli logged without its step says no more than its kind.
+    [Theory]
+    [InlineData("Dark", "Dark")]
+    [InlineData("""{"step":{"field":"Size",""", """{"step":{"field":"Size",""")]
+    [InlineData("""{"kind":"thermi","field":"history","value":"off"}""", "")]
+    public void ALineTheWindowCannotWordSaysWhatItLogged(string logged, string said)
+    {
+        var log = Path.Combine(Path.GetDirectoryName(_rig.Folder.File)!, "thermi-agents.log");
+        using (var logs = ThermiLog.Create(log, _rig.Folder.Clock, trace: false))
+        {
+            var cli = logs.CreateLogger("Thermi.Cli");
+            AgentRun.Changed(cli, AgentDid.Edit, logged);
+        }
+
+        var format = new ValueFormat(Spanish, CultureInfo.InvariantCulture);
+        var view = AgentActivity.View("", AgentActivity.Changes(AgentsLog.Lines(log)), format, TimeZoneInfo.Utc);
+        Assert.Equal(said, Assert.Single(view.Changes).What);
+    }
 
     // Each command as its own process would write it to the agents' log, then a session's undo of the last.
     private async Task ActAsync(string log, string[] edits)

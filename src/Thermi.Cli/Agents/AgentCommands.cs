@@ -1,5 +1,3 @@
-using System.Text.Encodings.Web;
-using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging;
 using Thermi.App.Ping;
@@ -41,9 +39,6 @@ internal sealed partial class AgentCommands(IAgentEnvironment environment, TimeP
     // An MCP client may call tools at once; the changes go one at a time, so each is its own step and History stays whole.
     private readonly SemaphoreSlim _changing = new(1, 1);
 
-    // An edit as the log keeps it: its text as the agent wrote it, any letter included.
-    private static readonly JsonSerializerOptions OneLine = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
-
     private readonly ProcessCommands _processes = new(environment, time);
 
     private readonly FanCommands _fans = new(environment, time);
@@ -65,10 +60,11 @@ internal sealed partial class AgentCommands(IAgentEnvironment environment, TimeP
         return reply;
     }
 
-    // What a command changed, for the log, or null for one that only read or said; a look file's text is not repeated.
+    // What a command changed, for the log, or null for one that only read or said, or logs as it writes, as an edit does;
+    // a look file's text is not repeated.
     private static (AgentDid, string)? Change(AgentRequest request) => request switch
     {
-        { Verb: AgentVerb.Edit } => (AgentDid.Edit, Compact(request.Text ?? "")),
+        { Verb: AgentVerb.Edit } => null,
         { Verb: AgentVerb.Look, Look: LookAction.Export } => null,
         { Verb: AgentVerb.Look, Look: LookAction.Import } => (AgentDid.Look, $"import on overlay {request.Overlay ?? 0}"),
         { Verb: AgentVerb.Look } => (AgentDid.Look, Spaced($"{request.Look}".ToLowerInvariant(), request.Text, request.To, $"{request.Overlay}")),
@@ -76,9 +72,6 @@ internal sealed partial class AgentCommands(IAgentEnvironment environment, TimeP
         { Verb: AgentVerb.StartWithWindows, Switch: { } on } => (AgentDid.StartWithWindows, on ? "on" : "off"),
         _ => null,
     };
-
-    // An edit an agent wrote over several lines is one line of the log, which the window reads back line by line.
-    private static string Compact(string json) => JsonNode.Parse(json)?.ToJsonString(OneLine) ?? json;
 
     private static string Spaced(params string?[] parts) => string.Join(' ', parts.Where(part => part is { Length: > 0 }));
 
