@@ -33,7 +33,10 @@ public enum FanState
     /// <summary>Given back: it read 0 RPM at 100 %, and is held again only after a new calibration.</summary>
     Stalled,
 
-    /// <summary>Given back: its duty read back more than 3 points from the one set, as another program writes it, which thermi never fights.</summary>
+    /// <summary>
+    /// Given back: its duty read back more than 3 points from the one set, and from the one set the step before, as another
+    /// program writes it, which thermi never fights.
+    /// </summary>
     Taken,
 
     /// <summary>Given back, as every fan is, while a known fan program runs.</summary>

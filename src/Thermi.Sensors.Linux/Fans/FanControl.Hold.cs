@@ -98,7 +98,7 @@ internal sealed partial class FanControl
 
         if (decision.Duty is not { } duty)
         {
-            GiveBack(header, Why(decision.State));
+            GiveBack(header, _rules.Why(decision));
         }
         else if (_full.Contains(header.Control) || _held.ContainsKey(header.Control))
         {
@@ -254,17 +254,4 @@ internal sealed partial class FanControl
         _unsavedSaid = true;
         return false;
     }
-
-    private static string Why(FanState state) => state switch
-    {
-        FanState.Auto => "set to Auto",
-        FanState.TemperatureLost => "a temperature it follows reads nothing",
-        FanState.CpuTemperatureLost => "the CPU's temperature reads nothing",
-        FanState.SpeedLost => "its speed reads nothing",
-        FanState.Stalled => "it stalled",
-        FanState.Taken => "another program writes it",
-        FanState.FanProgram => "a known fan program runs",
-        FanState.Held or FanState.HeldWithChip or FanState.Checking or FanState.NoWayBack => state.ToString(),
-        _ => state.ToString(),
-    };
 }

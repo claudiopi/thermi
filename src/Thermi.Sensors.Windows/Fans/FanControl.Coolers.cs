@@ -105,7 +105,7 @@ internal sealed partial class FanControl
         if (decision.Duty is not { } duty)
         {
             var signedOut = _on && SignedOut && _coolerOffers.Any(cooler => cooler is { AsksYes: true } && cooler.Control == decision.Control);
-            CoolerBack(decision.Control, signedOut ? NobodySignedIn : Why(decision.State));
+            CoolerBack(decision.Control, signedOut ? NobodySignedIn : _rules.Why(decision));
         }
         else if (_coolers.ContainsKey(decision.Control) || HoldCooler(decision))
         {
@@ -178,7 +178,7 @@ internal sealed partial class FanControl
     {
         foreach (var control in coolers.Taken.Where(control => _file.Find(control)?.Agreed == true).ToList())
         {
-            CoolerBack(control, Why(FanState.Taken));
+            CoolerBack(control, FanRules.Why(FanState.Taken));
             _takenCards.Add(control);
             _file = _file.Agreed(control, yes: false);
             Save();
