@@ -238,8 +238,11 @@ public sealed partial class FanControlTests
     }
 
     // On the Gigabyte board, a fixed 50 % holds the chip: the second header, whose curve is out of its ranges, as a fans.json
-    // edited by hand may hold, as on Auto at its floor, and the third, whose fan reads 0 RPM, stalls and runs at 100 %. The
-    // CPU's temperature reads nothing from 20 s to 24 s: every header runs at 100 %, until it has read for 30 s, and then
+    // edited by hand may hold, as on Auto at its floor, and the third, whose fan reads 0 RPM, stalls and runs at 100 %. Two
+    // not yet calibrated, whose fans stop under 22 %, run as the board ran them, never under 20 %: the fourth, which the board
+    // had at 15 %, at 20 %, where it stops, so after its check at 100 % it runs 10 points higher, and the fifth, whose duty
+    // reads nothing, at 50 %.
+    // The CPU's temperature reads nothing from 20 s to 24 s: every header runs at 100 %, until it has read for 30 s, and then
     // falls 5 points a second.
     private static Untrusted GigabyteCpuLost(Board board, List<FanSetup> fans)
     {
@@ -254,12 +257,20 @@ public sealed partial class FanControlTests
 
         fans.AddRange([Auto(1) with { Choice = BoardCurve with { Points = [] } }, Auto(2)]);
         board.Values["/lpc/it8689e/0/fan/2"] = 0;
+        foreach (var header in new[] { 3, 4 })
+        {
+            board.Header($"/lpc/it8689e/0/control/{header}", $"/lpc/it8689e/0/fan/{header}", duty => board.Rpm(RyzenControl, duty));
+            fans.Add(new FanSetup($"/lpc/it8689e/0/control/{header}", FanChoice.Auto) { Together = Gigabyte });
+        }
+
+        board.Set("/lpc/it8689e/0/control/3", 15);
         return new(
             [
                 (9, 0, 50, FanState.Held), (9, 1, 35, FanState.HeldWithChip), (6, 2, 100, FanState.Checking), (11, 2, 100, FanState.Stalled),
                 (20, 0, 100, FanState.CpuTemperatureLost), (20, 1, 100, FanState.CpuTemperatureLost), (20, 2, 100, FanState.Stalled),
                 (54, 0, 100, FanState.CpuTemperatureLost), (55, 0, 95, FanState.Held), (55, 1, 95, FanState.HeldWithChip),
-                (56, 1, 90, FanState.HeldWithChip),
+                (56, 1, 90, FanState.HeldWithChip), (5, 3, 20, FanState.HeldWithChip), (6, 3, 100, FanState.Checking),
+                (11, 3, 95, FanState.HeldWithChip), (70, 3, 30, FanState.HeldWithChip), (70, 4, 50, FanState.HeldWithChip),
             ])
         {
             Timeline = new Timeline { Change = second => board.Values[RyzenCpu] = second is >= 20 and < 25 ? null : 50 },

@@ -213,7 +213,8 @@ public sealed partial class FanControlTests
 
     /// <summary>
     /// A recorded PC whose headers answer the duties set: each fan moving toward the speed its header's duty gives at
-    /// <see cref="Slew"/> RPM a second, as the Ryzen desktop's fans ramp, from the speed recorded, stopping under
+    /// <see cref="Slew"/> RPM a second, as the Ryzen desktop's fans ramp, from the speed recorded, once <see cref="Lag"/>
+    /// passed since the duty was set, as a board's tachometer shows a change seconds later, stopping under
     /// <see cref="StopsUnder"/> and starting again from <see cref="StartsFrom"/>, as a fan's bearing holds it, and read
     /// <see cref="Jitter"/> RPM over and under its speed on alternate seconds, as a fan that never holds; each control
     /// reading back the duty set, off by <see cref="ReadBackOffset"/>; a header given back reading as recorded; a sensor
@@ -223,6 +224,7 @@ public sealed partial class FanControlTests
     {
         private readonly Dictionary<string, (string Fan, Func<double, double> Rpm)> _headers = new(StringComparer.Ordinal);
         private readonly Dictionary<string, double> _duties = new(StringComparer.Ordinal);
+        private readonly Dictionary<string, List<(DateTimeOffset At, double Duty)>> _sets = new(StringComparer.Ordinal);
         private readonly HashSet<string> _stopped = new(StringComparer.Ordinal);
         private readonly Dictionary<string, double> _rpm = new(StringComparer.Ordinal);
         private DateTimeOffset? _readAt;
@@ -247,6 +249,9 @@ public sealed partial class FanControlTests
 
         public double Jitter { get; set; }
 
+        /// <summary>How long a fan takes to start answering a duty set.</summary>
+        public TimeSpan Lag { get; set; }
+
         /// <summary>The speed a header's fan settles at for a duty.</summary>
         public double Rpm(string control, double duty) => _headers[control].Rpm(duty);
 
@@ -257,10 +262,17 @@ public sealed partial class FanControlTests
             if (duty is { } set)
             {
                 _duties[control] = set;
+                _sets.TryAdd(control, []);
+                _sets[control].Add((Time.GetUtcNow(), set));
             }
             else
             {
                 _duties.Remove(control);
+                _sets.Remove(control);
+                if (_headers.TryGetValue(control, out var header))
+                {
+                    _rpm.Remove(header.Fan);
+                }
             }
         }
 
@@ -273,11 +285,11 @@ public sealed partial class FanControlTests
             foreach (var (control, duty) in _duties)
             {
                 read[control] = duty + ReadBackOffset;
-                if (_headers.TryGetValue(control, out var header))
+                if (_headers.TryGetValue(control, out var header) && Answered(control, now) is { } answered)
                 {
-                    var stopped = duty < StopsUnder || (_stopped.Contains(header.Fan) && duty < StartsFrom);
+                    var stopped = answered < StopsUnder || (_stopped.Contains(header.Fan) && answered < StartsFrom);
                     _ = stopped ? _stopped.Add(header.Fan) : _stopped.Remove(header.Fan);
-                    read[header.Fan] = Jittered(Ramped(header.Fan, stopped ? 0 : header.Rpm(duty), seconds), now);
+                    read[header.Fan] = Jittered(Ramped(header.Fan, stopped ? 0 : header.Rpm(answered), seconds), now);
                 }
             }
 
@@ -287,6 +299,20 @@ public sealed partial class FanControlTests
             }
 
             return new Snapshot([.. pc.Sensors.Select(sensor => Renamed(read.TryGetValue(sensor.Id, out var value) ? sensor with { Value = value } : sensor))]);
+        }
+
+        // The last duty set before the lag, which the fan answers now; none while the first is still within it.
+        private double? Answered(string control, DateTimeOffset now)
+        {
+            var sets = _sets[control];
+            var last = sets.FindLastIndex(set => set.At + Lag <= now);
+            if (last < 0)
+            {
+                return null;
+            }
+
+            sets.RemoveRange(0, last);
+            return sets[0].Duty;
         }
 
         private double Jittered(double speed, DateTimeOffset now) => speed <= 0 ? speed : speed + (now.ToUnixTimeSeconds() % 2 == 0 ? Jitter : -Jitter);

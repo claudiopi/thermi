@@ -9,6 +9,9 @@ public sealed partial class FanControlTests
 {
     private const string Ryzen9950X = "AMD Ryzen 9 9950X";
 
+    // A Gigabyte board's IT8689E read its CPU fan under 25 RPM faster for 3 s after its duty rose from 10 % to 55 %.
+    private static readonly TimeSpan TachometerLag = TimeSpan.FromSeconds(3.5);
+
     // The CPU fan stops at 20 % and starts again from 25 %, as the board's fans answer, unless a row says otherwise:
     // one that never stops, whose speed never holds, so each duty waits its most and its time under 30 % ends it at 20 %;
     // one that stops at 10 % and starts only at 30 %, and one that never starts again. Beside the header calibrating,
@@ -110,6 +113,7 @@ public sealed partial class FanControlTests
     private static Calibrated Ended(string row)
     {
         var board = Intel();
+        board.Lag = TachometerLag;
         var control = row switch
         {
             "no-fan" or "no-fan-beside-a-falling-fan" => EmptyControl,
@@ -118,7 +122,8 @@ public sealed partial class FanControlTests
         };
         // The fan beside it follows the board's temperature from 40 % at 30 °C to 100 % at 70 °C, and as the calibration
         // reads its fan's speed at 100 % and then at 50 %, its curve falls from 60 °C to 40, or the GPU reads 85 °C, whose
-        // safety ramp raises it.
+        // safety ramp raises it. The rising one ran at its curve before; the falling one is set as the calibration starts, as
+        // a fan calibrated just before goes back to its choice, and its fan answers seconds later.
         var (beside, from, gpu) = row switch
         {
             "no-fan-beside-a-falling-fan" => (IntelControl, 60, double.NaN),
@@ -126,6 +131,11 @@ public sealed partial class FanControlTests
             _ => (null, 40, 99.0),
         };
         Put(board, IntelBoardTemperature, from);
+        if (beside == OtherControl)
+        {
+            Warm(board, beside, 55);
+        }
+
         var ruled = new List<FanDecision>();
         (board.StopsUnder, board.StartsFrom) = row switch
         {
@@ -147,7 +157,7 @@ public sealed partial class FanControlTests
                 var answer = new FanView(On: true) { Calibrating = calibrations.Progress, Fans = [new FanViewFan(control, "Fan #2")] };
                 page ??= FansPage.Of(answer, null, board.Read());
                 Put(board, IntelBoardTemperature, second < 6 ? from : 40);
-                return Put(board, GpuCore, second < (beside is null ? 3 : 6) ? double.NaN : gpu);
+                return Put(board, GpuCore, second < 2 ? double.NaN : gpu);
             },
             duties,
             beside is null ? [] : [Beside(board, beside)],
@@ -176,6 +186,16 @@ public sealed partial class FanControlTests
                 result.Outdated(new([]), TestBoard),
             });
         return new Calibrated(calibration.Outcome, result.Fan, result.Stop, result.Start) { Duty = calibration.Duty, Pump = result.Pump };
+    }
+
+    private static void Warm(Board board, string control, double duty)
+    {
+        board.Set(control, duty);
+        for (var second = 0; second < 30; second++)
+        {
+            board.Time.Advance(Second);
+            board.Read();
+        }
     }
 
     // What it read of its fan is the speed each duty settles at, every 10 % from 100 % down to the last it turned at, or to

@@ -80,6 +80,9 @@ public sealed partial class FanRules
 
         public FanChoice? TakenFrom { get; set; }
 
+        /// <summary>The duty the board ran it at as thermi first took it, or 10 points over the one its fan stopped at.</summary>
+        public double? BoardDuty { get; set; }
+
         public Watch? Watch { get; set; }
 
         /// <summary>Caught by a watch: its way back is 100 % from then on.</summary>
