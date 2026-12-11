@@ -222,6 +222,7 @@ export function FansPage({ version, open = null }: FansPageProps) {
   const choose = (fan: string, choice: FanChoice): void => answered(bridge()?.setFan(fan, choice));
   const asked = (row: FanRow): boolean => open !== null && (row.id === open || row.fan === open);
   const folded = view.fans.filter((row) => row.folded);
+  const listed = view.fans.filter((row) => !row.folded);
   return (
     <div className="fans-page">
       <h2 className="fans-title">{t('FanText.FansTab')}</h2>
@@ -255,25 +256,24 @@ export function FansPage({ version, open = null }: FansPageProps) {
             </CardRow>
           </Card>
           <Notice view={view} said={said} busy={busy} onCalibrate={() => void ask('calibrate')} />
-          {view.on && (
+          {/* Listed while off too, each with its speed, so the person sees what turning it on lets them choose for. */}
+          {listed.length > 0 && (
             <Card>
-              {view.fans
-                .filter((row) => !row.folded)
-                .map((row) => (
-                  <FanLine
-                    key={row.id}
-                    row={row}
-                    view={view}
-                    onChoice={choose}
-                    onPump={() => answered(bridge()?.markPump(row.id))}
-                    onAgree={() => answered(bridge()?.agreeFan(row.id))}
-                    onCalibrate={() => void ask('calibrate')}
-                    opened={asked(row)}
-                  />
-                ))}
+              {listed.map((row) => (
+                <FanLine
+                  key={row.id}
+                  row={row}
+                  view={view}
+                  onChoice={choose}
+                  onPump={() => answered(bridge()?.markPump(row.id))}
+                  onAgree={() => answered(bridge()?.agreeFan(row.id))}
+                  onCalibrate={() => void ask('calibrate')}
+                  opened={asked(row)}
+                />
+              ))}
             </Card>
           )}
-          {view.on && <Folded rows={folded} shown={folded.some(asked)} />}
+          <Folded rows={folded} shown={folded.some(asked)} />
         </CardStack>
       )}
     </div>

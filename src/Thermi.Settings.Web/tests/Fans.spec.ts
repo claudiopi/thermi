@@ -18,12 +18,15 @@ const choiceOf = (main: Locator, name: string): Locator => main.getByRole('radio
 // Rows: each is a state of the service's of its own, with its reason and one action, or a way to set a curve.
 const shows: { name: string; fans: FansScene; then: (main: Locator, page: Page) => Promise<void> }[] = [
   {
-    name: 'the switch off',
+    name: 'the switch off, with the fans listed',
     fans: 'off',
     then: async (main) => {
       const control = main.getByRole('switch', { name: text('FanText.Switch') });
       await expect(main.getByRole('switch').first()).toHaveAccessibleName(text('FanText.Switch'));
       await expect(control).not.toBeChecked();
+      // Its fans are listed under it, each with its speed, though none is chosen for until it is on.
+      await expect(main.getByText(fan1, { exact: true }).first()).toBeVisible();
+      await expect(main.getByText(text('FanText.Rpm')).first()).toBeVisible();
       await expect(main.getByRole('radiogroup')).toHaveCount(0);
     },
   },
