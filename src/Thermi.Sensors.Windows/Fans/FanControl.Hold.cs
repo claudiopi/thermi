@@ -207,7 +207,7 @@ internal sealed partial class FanControl
     // False where the bus was held, for the next step to try again.
     private bool SetAgain()
     {
-        if (_board is null)
+        if (_board is null || (_held.Count == 0 && _crashed.Count == 0))
         {
             return true;
         }
@@ -267,7 +267,7 @@ internal sealed partial class FanControl
 
         if (!_busSaid)
         {
-            parts.Log.BusHeld(string.Join(", ", _held.Keys.Concat(_crashed)), what);
+            parts.Log.BusHeld(_held.Count + _crashed.Count == 0 ? "the board's fans" : string.Join(", ", _held.Keys.Concat(_crashed)), what);
             _busSaid = true;
         }
 

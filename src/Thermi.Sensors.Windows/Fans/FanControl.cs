@@ -40,6 +40,9 @@ internal sealed partial class FanControl(FanParts parts) : IDisposable
     private bool _failed;
     private bool _busSaid;
     private bool _wantBoard;
+
+    // A client asked while nothing else needed the board: it opens for its fans to be listed, and only for that.
+    private bool _asked;
     private bool _unsaved;
     private long _steppedAt = parts.Time.GetTimestamp();
     private long? _resumedAt;
@@ -126,7 +129,7 @@ internal sealed partial class FanControl(FanParts parts) : IDisposable
                 SwitchChanged();
             }
 
-            if (!_stopped && !_failed && (_board is not null || (_wantBoard && OpenBoard())))
+            if (!_stopped && !_failed && (_board is not null || ((_wantBoard || _asked) && OpenBoard())))
             {
                 var snapshot = Interlocked.Exchange(ref _latest, null);
                 _shown = snapshot ?? _shown;

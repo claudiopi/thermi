@@ -10,7 +10,10 @@ namespace Thermi.Sensors.Windows.Fans;
 /// </summary>
 internal sealed partial class FanControl
 {
-    /// <summary>Takes a message and answers every fan as it stands after it.</summary>
+    /// <summary>
+    /// Takes a message and answers every fan as it stands after it. While control is off, a client's first message opens the
+    /// board at the next step, writing nothing, so the page lists its fans under the switch that turns them on.
+    /// </summary>
     public FanView Answer(FanMessage message)
     {
         if (message.Kind == FanMessageKind.GiveBack)
@@ -20,6 +23,7 @@ internal sealed partial class FanControl
 
         lock (_gate)
         {
+            _asked = true;
             Take(message);
             return View();
         }
