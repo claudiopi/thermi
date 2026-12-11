@@ -52,9 +52,6 @@ public sealed record FansPageView(bool On)
 
     public string? Program { get; init; }
 
-    /// <summary>"All fans": Auto or a preset, which every fan with none of its own runs.</summary>
-    public FanMode All { get; init; }
-
     /// <summary>Fan control is on, and a fan offered waits for its calibration before thermi sets it.</summary>
     public bool Uncalibrated { get; init; }
 
@@ -87,7 +84,7 @@ public sealed record FanTemperature(string Id, string Name)
 
 /// <summary>
 /// A fan as the page shows it: its speed, what it runs and why, and its curve as the service holds it, every point at least
-/// its floor and the safety ramp and never falling as it warms, with the least it may run drawn under it.
+/// its floor and the safety ramp and never falling as it warms.
 /// </summary>
 public sealed record FanRow(string Id, string Name)
 {
@@ -106,13 +103,7 @@ public sealed record FanRow(string Id, string Name)
     /// <summary>Its duty now, in percent, or null where it reads nothing.</summary>
     public double? Duty { get; init; }
 
-    /// <summary>Whether its choice is its own; otherwise it runs "All fans".</summary>
-    public bool Own { get; init; }
-
     public FanMode Mode { get; init; }
-
-    /// <summary>A fixed speed's duty, for <see cref="FanMode.Fixed"/>.</summary>
-    public double? Fixed { get; init; }
 
     /// <summary>The curve it runs, as held; null on Auto and at a fixed speed.</summary>
     public IReadOnlyList<CurvePoint>? Curve { get; init; }
@@ -120,17 +111,11 @@ public sealed record FanRow(string Id, string Name)
     /// <summary>What a drag starts from: its curve, or Balanced's where it has none, as held.</summary>
     public IReadOnlyList<CurvePoint> Shape { get; init; } = [];
 
-    /// <summary>The least it may run at each temperature: its floor, rising on the safety ramp to 100 % at its part's limit.</summary>
-    public IReadOnlyList<CurvePoint> Least { get; init; } = [];
-
     /// <summary>The temperatures its curve follows, the hottest of them, by their sensors' ids.</summary>
     public IReadOnlyList<string> Sources { get; init; } = [];
 
     /// <summary>What its curve follows now, in °C, or null where that reads nothing.</summary>
     public double? Temperature { get; init; }
-
-    /// <summary>The part whose temperature, the hottest of <see cref="Sources"/>, its curve follows now, or null where none reads.</summary>
-    public Part? Follows { get; init; }
 
     public double Floor { get; init; }
 
@@ -145,4 +130,19 @@ public sealed record FanRow(string Id, string Name)
 
     /// <summary>What the person's yes changes in AMD Software before thermi first sets this card's fan; null where nothing is asked.</summary>
     public FanAsk? Ask { get; init; }
+
+    /// <summary>A card's cooler, which its card runs on Auto, rather than a board's header.</summary>
+    public bool Card { get; init; }
+
+    /// <summary>The board's chip or the card it is of, by its id's start, whose other fans may share its curve.</summary>
+    public string Device { get; init; } = "";
+
+    /// <summary>Its speed in RPM at each duty from 0 to 100 %, from its calibration; null before one, or where it found no fan.</summary>
+    public IReadOnlyList<double>? Rpm { get; init; }
+
+    /// <summary>A board's header its calibration found no fan on, or that reads none before one, which the page folds.</summary>
+    public bool Folded { get; init; }
+
+    /// <summary>The fan of its board or card, by its control's id, whose curve this one was given and still runs.</summary>
+    public string? Same { get; init; }
 }

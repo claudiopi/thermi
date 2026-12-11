@@ -155,7 +155,10 @@ export async function layoutFaults(page: Page): Promise<string[]> {
     // rows stays in view as they scroll.
     const main = document.querySelector('main');
     if (main !== null && main.clientWidth >= 864) {
-      const inMain = controls.filter((control) => main.contains(control)).map(seen);
+      // A choice's radios draw only as their group, their own inputs unseen.
+      const inMain = [...controls, ...shown.filter((element) => element.matches('[role="radiogroup"]'))]
+        .filter((control) => main.contains(control))
+        .map(seen);
       const pane = main.getBoundingClientRect();
       const [start, reach] = [Math.min(...inMain.map((box) => box.left)), Math.max(...inMain.map((box) => box.right))];
       if (pane.right - reach - (start - pane.left) > 120) {

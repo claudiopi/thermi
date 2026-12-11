@@ -12,27 +12,22 @@ async function openFans(page: Page, fans: FansScene): Promise<Locator> {
   return page.getByRole('main');
 }
 
-async function openRow(main: Locator, name: string): Promise<Locator> {
-  await main.getByRole('button', { name: text('FanText.Open', name) }).click();
-  return main.getByRole('group', { name: text('FanText.Curve', name) });
-}
-
-// A point's speed as the page says it and the least it may be, both C#'s answer.
-async function heldAt(point: Locator): Promise<[string | null, string | null]> {
-  return [await point.getAttribute('aria-valuenow'), await point.getAttribute('aria-valuemin')];
-}
+// A fan's choice, among Auto, the presets and Custom, by its name.
+const choiceOf = (main: Locator, name: string): Locator => main.getByRole('radiogroup', { name: text('FanText.FanSpeed', name) });
 
 // Rows: each is a state of the service's of its own, with its reason and one action, or a way to set a curve.
 const shows: { name: string; fans: FansScene; then: (main: Locator, page: Page) => Promise<void> }[] = [
   {
-    name: 'the switch off',
+    name: 'the switch off, with the fans listed',
     fans: 'off',
     then: async (main) => {
       const control = main.getByRole('switch', { name: text('FanText.Switch') });
       await expect(main.getByRole('switch').first()).toHaveAccessibleName(text('FanText.Switch'));
       await expect(control).not.toBeChecked();
-      await expect(main.getByRole('radiogroup', { name: text('FanText.All') })).toHaveCount(0);
-      await expect(main.getByRole('combobox')).toHaveCount(0);
+      // Its fans are listed under it, each with its speed, though none is chosen for until it is on.
+      await expect(main.getByText(fan1, { exact: true }).first()).toBeVisible();
+      await expect(main.getByText(text('FanText.Rpm')).first()).toBeVisible();
+      await expect(main.getByRole('radiogroup')).toHaveCount(0);
     },
   },
   {
@@ -41,7 +36,7 @@ const shows: { name: string; fans: FansScene; then: (main: Locator, page: Page) 
     then: async (main) => {
       await expect(main.getByRole('switch', { name: text('FanText.Switch') })).toBeChecked();
       await expect(main.getByRole('status').filter({ hasText: 'FanControl' })).toBeVisible();
-      await expect(main.getByRole('combobox')).toHaveCount(0);
+      await expect(choiceOf(main, fan1).getByRole('radio').first()).toBeDisabled();
     },
   },
   {
@@ -52,7 +47,7 @@ const shows: { name: string; fans: FansScene; then: (main: Locator, page: Page) 
       const alert = main.getByRole('alert');
       await alert.getByRole('button', { name: text('FanText.GiveBack') }).click();
       await expect(alert).toHaveCount(0);
-      await expect(main.getByRole('combobox', { name: text('FanText.FanSpeed', fan1) })).toBeEnabled();
+      await expect(choiceOf(main, fan1).getByRole('radio').first()).toBeEnabled();
     },
   },
   {
@@ -61,53 +56,93 @@ const shows: { name: string; fans: FansScene; then: (main: Locator, page: Page) 
     then: async (main) => {
       await expect(main.getByRole('status').filter({ hasText: text('FanText.BlockedMac') })).toBeVisible();
       await expect(main.getByRole('switch')).toHaveCount(0);
-      await expect(main.getByRole('combobox')).toHaveCount(0);
+      await expect(main.getByRole('radiogroup')).toHaveCount(0);
       await expect(main.getByText(fan1, { exact: true }).first()).toBeVisible();
     },
   },
   {
-    name: "a Balanced fan, opened from its value's menu, whose curve is dragged under its floor",
+    name: "a Balanced fan, from its value's menu, whose curve is adjusted, dragged under its floor, added to, pushed and cut",
     fans: 'balanced',
     then: async (main, page) => {
-      // "Fan speed…" on the overlay's value of its speed opens its row.
+      // "Fan speed…" on the overlay's value of its speed opens the page again, which reads the fans again, with its row in
+      // view, which says what Balanced does.
+      const read = (await fakeOf(page)).fansRead;
       await page.evaluate(() => window.thermiFake?.pick({ overlay: 0, item: '/lpc/it8689e/0/fan/0', how: 'fans' }));
+      await expect.poll(async () => (await fakeOf(page)).fansRead).toBe(read + 1);
+      await expect(main.getByText(text('FanText.NoFanCount', 1))).toBeVisible();
+      await main.getByRole('button', { name: text('FanText.Adjust') }).first().click();
+      await expect(choiceOf(main, fan1).getByRole('radio', { name: text('FanText.Custom') })).toBeChecked();
       const curve = main.getByRole('group', { name: text('FanText.Curve', fan1) });
       const point = curve.getByRole('slider').first();
+      await expect(point).toHaveAttribute('aria-valuetext', new RegExp(text('FanText.Rpm')));
       const box = await point.boundingBox();
       expect(box).not.toBeNull();
       await page.mouse.move(box!.x + box!.width / 2, box!.y + box!.height / 2);
       await page.mouse.down();
       await page.mouse.move(box!.x + box!.width / 2, box!.y + 400, { steps: 4 });
       await page.mouse.up();
-      await expect(main.getByRole('combobox', { name: text('FanText.FanSpeed', fan1) })).toHaveValue(text('FanText.CustomCurve'));
-      const [now, least] = await heldAt(point);
-      expect(now).toBe(least);
-      expect((await fakeOf(page)).fansSet).toBe(1);
+      // C# holds it at its floor, the least the slider says it may be.
+      await expect(point).toHaveAttribute('aria-valuenow', (await point.getAttribute('aria-valuemin')) ?? '');
+      expect((await fakeOf(page)).fansSet).toBe(2);
+
+      // A double click on the chart between two points adds one there, and Delete takes it away again.
+      const points = curve.getByRole('slider');
+      const count = await points.count();
+      const [low, high] = [await points.nth(0).boundingBox(), await points.nth(1).boundingBox()];
+      await page.mouse.dblclick((low!.x + high!.x) / 2 + low!.width / 2, (low!.y + high!.y) / 2 - 30);
+      await expect(points).toHaveCount(count + 1);
+      await points.nth(1).focus();
+      await points.nth(1).press('Delete');
+      await expect(points).toHaveCount(count);
+
+      // A point typed up to 100 % takes every point after it up with it, so the curve never falls as it warms.
+      await main.getByRole('button', { name: text('FanText.TypeNumbers') }).click();
+      const first = main.getByRole('spinbutton', { name: text('FanText.PointSpeed', 1) });
+      await first.fill('100');
+      await first.press('Enter');
+      await expect(points.last()).toHaveAttribute('aria-valuenow', '100');
+      expect((await fakeOf(page)).fansSet).toBe(5);
     },
   },
   {
-    name: "the curve's points moved with the keyboard, and a temperature typed past the next point's",
+    name: "a custom curve moved by keys, typed past the next point's, and shared with the board's other fan",
     fans: 'balanced',
     then: async (main, page) => {
-      const curve = await openRow(main, fan1);
+      await choiceOf(main, fan1).getByRole('radio', { name: text('FanText.Custom') }).click();
+      const curve = main.getByRole('group', { name: text('FanText.Curve', fan1) });
       const point = curve.getByRole('slider').nth(1);
       const before = Number(await point.getAttribute('aria-valuenow'));
       await point.focus();
       await point.press('Shift+ArrowUp');
       await expect(point).toHaveAttribute('aria-valuenow', String(before + 5));
-      await expect(main.getByRole('combobox', { name: text('FanText.FanSpeed', fan1) })).toHaveValue(text('FanText.CustomCurve'));
-      await main.getByRole('button', { name: text('FanText.Advanced'), expanded: false }).click();
-      const speed = curve.getByRole('spinbutton', { name: text('FanText.PointSpeed', 2) });
+      await main.getByRole('button', { name: text('FanText.TypeNumbers') }).click();
+      const speed = main.getByRole('spinbutton', { name: text('FanText.PointSpeed', 2) });
       await expect(speed).toHaveAttribute('aria-valuenow', String(before + 5));
       expect(await axeViolations(page)).toEqual([]);
 
       // A temperature typed past the next point's stays a degree under it, as a drag does.
-      const next = Number(await curve.getByRole('spinbutton', { name: text('FanText.PointTemperature', 2) }).getAttribute('aria-valuenow'));
-      const first = curve.getByRole('spinbutton', { name: text('FanText.PointTemperature', 1) });
+      const next = Number(await main.getByRole('spinbutton', { name: text('FanText.PointTemperature', 2) }).getAttribute('aria-valuenow'));
+      const first = main.getByRole('spinbutton', { name: text('FanText.PointTemperature', 1) });
       await first.fill(String(next + 10));
       await first.press('Enter');
       await expect(first).toHaveAttribute('aria-valuenow', String(next - 1));
-      expect((await fakeOf(page)).fansSet).toBe(2);
+
+      // The board's other fan takes the same curve, and follows each change to it, which its row names.
+      await main.getByRole('checkbox').click();
+      const shared = main.getByText(text('FanText.SameCurve', fan1, ''));
+      await expect(shared).toBeVisible();
+      await point.press('ArrowUp');
+      await expect(point).toHaveAttribute('aria-valuenow', String(before + 6));
+      await expect(shared).toBeVisible();
+      expect((await fakeOf(page)).fansSet).toBe(5);
+
+      // A preset on the first fan, asked first as its curve goes, leaves the other fan the curve as its own, with its chart.
+      await choiceOf(main, fan1).getByRole('radio', { name: text('FanText.Quiet') }).click();
+      await page.getByRole('alertdialog').getByRole('button', { name: text('FanText.Drop') }).click();
+      await expect(shared).toHaveCount(0);
+      await expect(main.getByRole('slider')).not.toHaveCount(0);
+      await main.getByRole('button', { name: text('FanText.TypeNumbers') }).click();
+      expect((await fakeOf(page)).fansSet).toBe(6);
 
       // A change C# refuses, as a speed past 100 % would be, says so still once the fans are read again, which C#
       // answers unrefused.
@@ -141,31 +176,22 @@ const shows: { name: string; fans: FansScene; then: (main: Locator, page: Page) 
     name: "an AMD card's first curve, which asks the person, saying what AMD Software's tuning loses, before it goes",
     fans: 'amd',
     then: async (main, page) => {
-      const card = main.getByRole('combobox', { name: text('FanText.FanSpeed', 'GPU Fan') });
-      const pick = async (): Promise<void> => {
-        await card.click();
-        await page.getByRole('option', { name: text('FanText.Quiet') }).click();
-      };
-      await pick();
+      const card = choiceOf(main, 'GPU Fan');
+      await expect(main.getByText(text('FanText.CardRuns'))).toBeVisible();
+      await card.getByRole('radio', { name: text('FanText.Quiet') }).click();
       const ask = page.getByRole('alertdialog', { name: text('FanText.AskTitle', 'GPU Fan') });
       await expect(ask).toContainText(text('FanText.AskFactory'));
       await ask.getByRole('button', { name: text('FanText.Keep') }).click();
       await expect(ask).toHaveCount(0);
       expect((await fakeOf(page)).fansSet).toBe(0);
 
-      await main.getByRole('radio', { name: text('FanText.Balanced') }).click();
-      await ask.getByRole('button', { name: text('FanText.Keep') }).click();
-      await expect(main.getByText(text('FanText.AskLine'))).toBeVisible();
-      expect((await fakeOf(page)).fansSet).toBe(1);
-
-      await pick();
+      await card.getByRole('radio', { name: text('FanText.Quiet') }).click();
       await ask.getByRole('button', { name: text('FanText.AskYes') }).click();
-      await expect(card).toHaveValue(text('FanText.Quiet'));
-      await card.click();
-      await page.getByRole('option', { name: text('FanText.Max') }).click();
-      await expect(card).toHaveValue(text('FanText.Max'));
+      await expect(card.getByRole('radio', { name: text('FanText.Quiet') })).toBeChecked();
+      await card.getByRole('radio', { name: text('FanText.Max') }).click();
+      await expect(card.getByRole('radio', { name: text('FanText.Max') })).toBeChecked();
       await expect(ask).toHaveCount(0);
-      expect((await fakeOf(page)).fansSet).toBe(3);
+      expect((await fakeOf(page)).fansSet).toBe(2);
     },
   },
 ];
@@ -195,5 +221,5 @@ test('TurningFanControlOnAsksTheOs', async ({ page }) => {
 
   await control.click();
   await expect(control).not.toBeChecked();
-  await expect(main.getByRole('combobox')).toHaveCount(0);
+  await expect(main.getByRole('radiogroup')).toHaveCount(0);
 });

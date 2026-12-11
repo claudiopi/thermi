@@ -49,27 +49,37 @@ public sealed record FanChoice
     /// <summary>The ids of the temperatures a <see cref="FanMode.Curve"/> follows, the hottest of them.</summary>
     public IReadOnlyList<string>? Sources { get; init; }
 
+    /// <summary>
+    /// The control of the fan of its board or card a <see cref="FanMode.Curve"/> was given by, which it shares while their
+    /// curves are the same: a change to that fan's goes to it too. Null for a curve of its own, however like another's.
+    /// </summary>
+    public string? Shares { get; init; }
+
     /// <summary>What a later version added here, written back as it came.</summary>
     [JsonExtensionData, JsonInclude]
     public UnknownFields? Unknown { get; internal set; }
 
-    /// <summary>Whether a fixed duty is a percentage, and a curve has 1 to 8 points rising in temperature and 1 to 8 sources.</summary>
+    /// <summary>
+    /// Whether a fixed duty is a percentage, a curve has 1 to 8 points rising in temperature and 1 to 8 sources, and only a
+    /// curve shares.
+    /// </summary>
     [JsonIgnore]
     public bool Valid => Mode switch
     {
-        FanMode.Fixed => Duty is >= 0 and <= 100,
+        FanMode.Fixed => Duty is >= 0 and <= 100 && Shares is null,
         FanMode.Curve => Points is { Count: > 0 and <= MaxPoints } points
             && points.All(point => point is { Duty: >= 0 and <= 100, Temperature: >= LowestTemperature and <= HighestTemperature })
             && points.Zip(points.Skip(1)).All(pair => pair.Second.Temperature > pair.First.Temperature)
             && Sources is { Count: > 0 and <= MaxSources } sources
-            && sources.All(source => source is { Length: > 0 and <= MaxSourceLength }),
-        FanMode.Auto or FanMode.Quiet or FanMode.Balanced or FanMode.Max => true,
+            && sources.All(source => source is { Length: > 0 and <= MaxSourceLength })
+            && Shares is null or { Length: > 0 and <= MaxSourceLength },
+        FanMode.Auto or FanMode.Quiet or FanMode.Balanced or FanMode.Max => Shares is null,
         _ => false,
     };
 
     // By value, so a choice read again from fans.json is the same choice.
     public bool Equals(FanChoice? other) =>
-        other is not null && (Mode, Duty, Unknown).Equals((other.Mode, other.Duty, other.Unknown))
+        other is not null && (Mode, Duty, Shares, Unknown).Equals((other.Mode, other.Duty, other.Shares, other.Unknown))
         && (Points ?? []).SequenceEqual(other.Points ?? []) && (Sources ?? []).SequenceEqual(other.Sources ?? [], StringComparer.Ordinal);
 
     public override int GetHashCode() => HashCode.Combine(Mode, Duty, Points?.Count, Sources?.Count);

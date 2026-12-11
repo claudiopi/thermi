@@ -71,7 +71,8 @@ export interface FakeState {
   processes: ProcessView | null;
   /** The sensor service's fans, a scene of the oracle's fake service by its name; none where it reports no fan. */
   fans?: FansScene;
-  /** How many changes of the fans the page sent. */
+  /** How many times the page read the fans, and how many changes of them it sent. */
+  fansRead: number;
   fansSet: number;
   /** The OS's own monitor the busiest page offers, null where none is found; and how often the page opened it. */
   systemMonitor: SystemMonitor | null;

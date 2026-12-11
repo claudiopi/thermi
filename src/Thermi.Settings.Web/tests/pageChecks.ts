@@ -83,11 +83,6 @@ export function startingWith(name: string): RegExp {
   return new RegExp(`^${escaped(name)}`);
 }
 
-/** A name that ends with the given one, for a row named by what C# names, as a fan, in a language of its own. */
-export function endingWith(name: string): RegExp {
-  return new RegExp(`${escaped(name)}$`);
-}
-
 function escaped(name: string): string {
   return name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }

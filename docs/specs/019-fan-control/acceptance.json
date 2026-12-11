@@ -60,7 +60,7 @@
     {
       "id": "A9",
       "covers": ["R2", "R17"],
-      "description": "Given the settings window's page with the bridge's fans as the real one answers them, when it shows a table of (the switch off, a known fan program running, a Gigabyte board after a crash with a header it lost, a Mac, a Balanced fan opened from its value's menu whose curve is dragged under the floor or moved by keys and its points' list), then the switch comes first, each state shows its reason and its one action, the Gigabyte board offering to give control back and the lost header asking for a restart, a Mac listing its fans with nothing to set, the fan's drop-down reads Custom curve, the curve holds at the floor drawn on it, and each change is sent once.",
+      "description": "Given the settings window's page with the bridge's fans as the real one answers them, when it shows a table of (the switch off with the fans listed, a known fan program running, a Gigabyte board after a crash with a header it lost, a Mac, a Balanced fan made a custom curve and shared with the board's other fan), then the switch comes first, each state shows its reason and its one action, the Gigabyte board offering to give control back and the lost header asking for a restart, a Mac listing its fans with nothing to set, the fan's choice reads Custom, the curve, dragged, moved by keys, typed, added to or cut, holds at the floor drawn on it and never falls as it warms, each duty says its speed once calibrated, the header with no fan is folded, the other fan's row names the curve it shares and follows each change to it, and each change is sent once.",
       "check": "TheFansPageSetsACurveWithinItsFloor",
       "passes": true
     },

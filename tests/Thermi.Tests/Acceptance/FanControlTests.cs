@@ -13,6 +13,15 @@ public sealed partial class FanControlTests
 {
     private static readonly FanChoice CpuCurve = new() { Mode = FanMode.Curve, Points = [new(30, 40), new(60, 80)], Sources = [IntelCpu] };
 
+    // More of the Intel board's headers, each with a fan of its own, beside Board's OtherControl.
+    private const string OtherFan = "/lpc/nct6798d/0/fan/2";
+    private const string SharingControl = "/lpc/nct6798d/0/control/4";
+    private const string SharingFan = "/lpc/nct6798d/0/fan/4";
+    private const string DriftedControl = "/lpc/nct6798d/0/control/5";
+    private const string DriftedFan = "/lpc/nct6798d/0/fan/5";
+    private const string ChainedControl = "/lpc/nct6798d/0/control/6";
+    private const string ChainedFan = "/lpc/nct6798d/0/fan/6";
+
     private static readonly FanChoice BoardCurve = CpuCurve with { Sources = [IntelBoardTemperature] };
 
     private static readonly FanChoice Fixed50 = new() { Mode = FanMode.Fixed, Duty = 50 };
@@ -112,11 +121,12 @@ public sealed partial class FanControlTests
         var sources = held.Fans[0].Choice.Sources ?? [gigabyte ? RyzenCpu : IntelCpu];
         var hottest = sources.MaxBy(id => Value(shown, id));
         Assert.Equal(sources, page.Fans[0].Sources);
-        Assert.Equal((true, Value(shown, hottest!), PartOf(hottest!)), (page.Fans[0].Settable, page.Fans[0].Temperature, page.Fans[0].Follows));
+        Assert.Equal((true, Value(shown, hottest!)), (page.Fans[0].Settable, page.Fans[0].Temperature));
         Named(held.Fans, steps[^1], shown, page, gigabyte);
+        Rows(held.Fans, page, shown);
         Assert.All(
             Page(held.Fans, steps[^1], null).Fans,
-            fan => Assert.Equal((PartLimits.Default - FanCurves.RampTo, null), (fan.Least[^1].Temperature, fan.Temperature)));
+            fan => Assert.Null(fan.Temperature));
     }
 
     // Each fan is named as the catalog names its speed, in the person's language: the name they gave it, else what the
@@ -130,13 +140,43 @@ public sealed partial class FanControlTests
         Assert.Equal(named.Fans[0].Name, named.Calibrating?.Name);
     }
 
-    // The part a curve's temperature is of, as the page names what the fan follows.
-    private static Part PartOf(string sensor) => sensor switch
+    // Each duty of a calibrated fan says its speed from the calibration, to the nearest 10 RPM; a card's cooler, calibrated or
+    // not, is its card's, and follows its core. A board's header its calibration found no fan on, or that reads none before
+    // one, folds, as a card's cooler never does. A fan shares the curve of the board's fan it was given it by, naming it, and
+    // what is sent for that fan goes to it, while their curves are the same and the giver shares none itself; a fan with an
+    // equal curve of its own, or a card's, shares none.
+    private static void Rows(List<FanSetup> fans, FansPageView page, Snapshot shown)
     {
-        GpuCore => Part.GpuCore,
-        IntelCpu or RyzenCpu => Part.Cpu,
-        _ => Part.Board,
-    };
+        var calibration = fans[0].Calibration!;
+        Assert.Equal(Math.Round(calibration.SpeedAt(60)!.Value / 10) * 10, page.Fans[0].Rpm?[60]);
+        Assert.All(
+            page.Fans.Where(fan => fan.Id == GpuControl),
+            cooler => Assert.Equal((true, null, GpuCore), (cooler.Card, cooler.Rpm, cooler.Sources[0])));
+
+        static FanViewFan Own(string control, CalibratedFan? calibrated, Snapshot? read, string? shares = null, FanChoice? curve = null)
+        {
+            var entry = new FanEntry(control) { Choice = (curve ?? CpuCurve) with { Shares = shares }, Own = true, Calibration = calibrated };
+            return FanViewFan.Of(control, control, entry, new FanOffer(null), read, FanState.Held);
+        }
+
+        var view = new FanView(On: true)
+        {
+            Fans =
+            [
+                Own(IntelControl, calibration, shown), Own(OtherControl, calibration with { Control = OtherControl, Fan = OtherFan }, shown),
+                Own(SharingControl, calibration with { Control = SharingControl, Fan = SharingFan }, shown, IntelControl),
+                Own(DriftedControl, calibration with { Control = DriftedControl, Fan = DriftedFan }, shown, IntelControl, BoardCurve),
+                Own(ChainedControl, calibration with { Control = ChainedControl, Fan = ChainedFan }, shown, SharingControl),
+                Own(EmptyControl, new CalibratedFan(EmptyControl), shown),
+                FanViewFan.Of(WrongWayControl, WrongWayControl, null, new FanOffer(null), null, FanState.Auto), Own(GpuControl, null, shown, IntelControl),
+            ],
+        };
+        var rows = FansPage.Of(view, null, shown).Fans;
+        Assert.Equal([false, false, false, false, false, true, true, false], rows.Select(row => row.Folded));
+        Assert.Equal([null, null, IntelControl, null, null, null, null, null], rows.Select(row => row.Same));
+        Assert.Equal([true, true, true, true, true, true, true, false], rows.Select(row => row.Device == rows[0].Device));
+        Assert.Equal([[SharingControl], []], new[] { FansPage.Sharing(view, IntelControl), FansPage.Sharing(view, OtherControl) });
+    }
 
     // The settings window's Fans page for the fans held, each offered, as a service answers them at a second's decisions:
     // fans.json marks a fan's stall as it stalls, and a known fan program is named while it runs.
