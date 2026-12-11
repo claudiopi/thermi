@@ -107,6 +107,10 @@ public static partial class PartLimits
         where value is not null
         select (part.Id, value.Value);
 
+    /// <summary>The CPU's temperatures and each GPU's that read, each with its limit.</summary>
+    public static IEnumerable<(string Id, double Value, double Limit)> Readings(Snapshot snapshot) =>
+        CpuReadings(snapshot).Select(part => (part.Id, part.Value, CpuLimit(snapshot))).Concat(GpuReadings(snapshot));
+
     /// <summary>Each GPU's temperatures that read, each with its limit.</summary>
     public static IEnumerable<(string Id, double Value, double Limit)> GpuReadings(Snapshot snapshot) =>
         from part in Gpus(snapshot)
@@ -167,4 +171,38 @@ public static partial class PartLimits
     // A Ryzen's model number, as the 9950 of "AMD Ryzen 9 9950X", whose first digit is its family, and whether it is an X3D.
     [GeneratedRegex(@"\b(?<family>\d)\d{3}(?<stacked>X3D)?", RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
     private static partial Regex Model();
+}
+
+/// <summary>
+/// The CPU's and the GPUs' temperatures a calibration reads, each snapshot's kept for <paramref name="keep"/>, which it judges
+/// by their averages, never by one reading: a Ryzen 9950X at rest swings between 66 and 82 °C within a minute.
+/// </summary>
+public sealed class PartAverages(TimeProvider time, TimeSpan keep)
+{
+    private readonly List<(long At, IReadOnlyList<(string Id, double Value, double Limit)> Parts)> _reads = [];
+
+    /// <summary>How long ago the oldest reading it keeps came.</summary>
+    public TimeSpan Kept => _reads.Count == 0 ? TimeSpan.Zero : time.GetElapsedTime(_reads[0].At);
+
+    public void Add(Snapshot snapshot)
+    {
+        var now = time.GetTimestamp();
+        _reads.Add((now, [.. PartLimits.Readings(snapshot)]));
+        _reads.RemoveAll(read => time.GetElapsedTime(read.At, now) > keep);
+    }
+
+    public void Clear() => _reads.Clear();
+
+    /// <summary>
+    /// Each part's average, with its limit, over the readings that came from <paramref name="newest"/> ago to before
+    /// <paramref name="oldest"/> ago.
+    /// </summary>
+    public Dictionary<string, (double Value, double Limit)> Average(TimeSpan newest, TimeSpan oldest)
+    {
+        var now = time.GetTimestamp();
+        return _reads.Where(read => time.GetElapsedTime(read.At, now) is var age && age >= newest && age < oldest)
+            .SelectMany(read => read.Parts)
+            .GroupBy(part => part.Id, StringComparer.Ordinal)
+            .ToDictionary(group => group.Key, group => (group.Average(part => part.Value), group.First().Limit), StringComparer.Ordinal);
+    }
 }
