@@ -1,6 +1,6 @@
 # 020-game-sessions: Tasks
 
-**Status**: approved by a person on 2026-12-11. Progress: 4 of 7 tasks. Current block: B5.
+**Status**: approved by a person on 2026-12-11. Progress: 5 of 7 tasks. Current block: B6.
 
 Each step's layer: A1 to A4 and A6 in `Thermi.Tests`, on Core's rules and `Thermi.App`'s files with a fake clock and folders of the tests' own, the frames from the Zwift recordings spec 005 made; A5 in `Thermi.Tests` on the overlay's feed with a desktop of the test's own; A7 in the page's Playwright tests, its fake answering from the oracle.
 
