@@ -128,7 +128,7 @@ internal sealed partial class FanControl(FanParts parts) : IDisposable
             }
             else if (_switchAsked && !_stopped)
             {
-                SwitchChanged();
+                SwitchAsked(running);
             }
 
             var programs = Programs(running);

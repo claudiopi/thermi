@@ -27,6 +27,13 @@ public static class FanCurves
     public static double Floor(CalibratedFan? calibration) =>
         Math.Min(100, Math.Max(calibration?.Pump == true ? PumpFloor : LowestFloor, calibration?.Start is { } start ? start + AboveStart : 0));
 
+    /// <summary>A fan's floor, a pump's where a person marked it so before its calibration was asked for again.</summary>
+    public static double Floor(FanEntry fan)
+    {
+        ArgumentNullException.ThrowIfNull(fan);
+        return Floor(fan.Calibration ?? (fan.Pump ? new CalibratedFan(fan.Control) { Pump = true } : null));
+    }
+
     /// <summary>The ramp of a part's temperature: the floor at its limit less 15 °C, rising in a line to 100 % at its limit.</summary>
     public static double Ramp(double floor, double temperature, double limit) =>
         Math.Clamp(floor + ((temperature - (limit - RampFrom)) / (RampFrom - RampTo) * (100 - floor)), floor, 100);

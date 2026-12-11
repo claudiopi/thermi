@@ -99,7 +99,8 @@ public sealed partial class FanControlTests
         Assert.Equal(
             [null, null, null, "none", "none", null],
             new[] { 0, 2, 3, 4, 5, 1 }.Select(header => trusted.Find($"{it}control/{header}")!.Calibration is { } kept ? kept.Fan ?? "none" : null));
-        Assert.Equal((FanMode.Quiet, true), (trusted.Find($"{it}control/2")!.Choice.Mode, trusted.Find($"{it}control/2")!.MarkedPump));
+        var pump = trusted.Find($"{it}control/2")!;
+        Assert.Equal((FanMode.Quiet, true, FanCurves.PumpFloor), (pump.Choice.Mode, pump.MarkedPump, FanCurves.Floor(pump)));
     }
 
     // A whole calibration, never more than 5 s under 30 %, nor a pump's under 50 %. The GPU's temperature reads no number as
