@@ -27,7 +27,10 @@ public sealed record FansFile
     [JsonExtensionData, JsonInclude]
     public UnknownFields? Unknown { get; internal set; }
 
-    /// <summary>The file read from its text, or null for one broken or too long, which the service never takes for no fans held.</summary>
+    /// <summary>
+    /// The file read from its text, or null for one broken or too long, which the service never takes for no fans held; with
+    /// each calibration it cannot trust dropped, so its fan is calibrated again.
+    /// </summary>
     public static FansFile? Read(string text)
     {
         if (text.Length > MaxLength)
@@ -37,12 +40,31 @@ public sealed record FansFile
 
         try
         {
-            return JsonSerializer.Deserialize(text, FansJson.Default.FansFile);
+            return JsonSerializer.Deserialize(text, FansJson.Default.FansFile)?.Trusted();
         }
         catch (JsonException)
         {
             return null;
         }
+    }
+
+    // An earlier version's calibration may have paired a fan another fan drove, and two that paired one fan would show two
+    // rows of one name and speed, one of them wrong.
+    private FansFile Trusted()
+    {
+        var shared = Fans.Where(fan => fan.Calibration is { Offered: true })
+            .GroupBy(fan => fan.Calibration!.Fan)
+            .Where(pair => pair.Count() > 1)
+            .SelectMany(pair => pair.Select(fan => fan.Control))
+            .ToHashSet();
+        return this with
+        {
+            Fans =
+            [
+                .. Fans.Select(fan => fan.Calibration is { } calibration
+                    && (calibration.Version < CalibratedFan.CurrentVersion || shared.Contains(fan.Control)) ? fan with { Calibration = null } : fan),
+            ],
+        };
     }
 
     public string Write() => JsonSerializer.Serialize(this, FansJson.Default.FansFile);

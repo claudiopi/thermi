@@ -9,7 +9,7 @@ public sealed class FansFileTests
 {
     private const string Control = "/lpc/nct6798d/0/control/1";
 
-    private static readonly CalibratedFan Calibration = new(Control, "/lpc/nct6798d/0/fan/1") { Start = 25 };
+    private static readonly CalibratedFan Calibration = new(Control, "/lpc/nct6798d/0/fan/1") { Start = 25, Version = CalibratedFan.CurrentVersion };
 
     [Fact]
     public void KeepsItsMarksUntilTheirOwnWayOff()
@@ -55,9 +55,25 @@ public sealed class FansFileTests
 
         // What a later version wrote is kept; a broken or oversized file is no file.
         var later = JsonNode.Parse(FansFile.Read(
-            """{"version":2,"fans":[{"control":"c","later":{"a":1},"calibration":{"control":"c","fan":null,"later":2}}],"later":true}""")!.Write())!;
+            """{"version":2,"fans":[{"control":"c","later":{"a":1},"calibration":{"control":"c","fan":null,"version":1,"later":2}}],"later":true}""")!.Write())!;
         Assert.Equal((true, 1, 2), ((bool)later["later"]!, (int)later["fans"]![0]!["later"]!["a"]!, (int)later["fans"]![0]!["calibration"]!["later"]!));
         Assert.Null(FansFile.Read("""{"fans":"""));
+
+        // A calibration from before one held every other fan still and stopped for a fan program is asked again, as are two
+        // that paired the same fan, which would show two rows of one name and speed; their choices stay.
+        var it = "/lpc/it8689e/0/";
+        var trusted = FansFile.Read(new FansFile()
+            .Calibrated(new CalibratedFan($"{it}control/0", $"{it}fan/4"), CalibrationOutcome.Paired)
+            .Calibrated(Calibration with { Control = $"{it}control/2", Fan = $"{it}fan/0" }, CalibrationOutcome.Paired)
+            .Calibrated(Calibration with { Control = $"{it}control/3", Fan = $"{it}fan/0" }, CalibrationOutcome.Paired)
+            .Calibrated(Calibration with { Control = $"{it}control/4", Fan = null }, CalibrationOutcome.NoFanFollows)
+            .Calibrated(Calibration with { Control = $"{it}control/1", Fan = $"{it}fan/1" }, CalibrationOutcome.Paired)
+            .Chose($"{it}control/2", new FanChoice { Mode = FanMode.Quiet })
+            .Write())!;
+        Assert.Equal(
+            [null, null, null, "none", $"{it}fan/1"],
+            new[] { 0, 2, 3, 4, 1 }.Select(header => trusted.Find($"{it}control/{header}")!.Calibration is { } kept ? kept.Fan ?? "none" : null));
+        Assert.Equal(FanMode.Quiet, trusted.Find($"{it}control/2")!.Choice.Mode);
         Assert.Null(FansFile.Read(new string(' ', FansFile.MaxLength + 1)));
 
         // Beside fans.json, the switch an administrator writes is on only at 1, and a calibration's number reads 0 until one

@@ -15,6 +15,14 @@ public sealed record FanSpeed(double Duty, double Rpm);
 /// </summary>
 public sealed record CalibratedFan(string Control, string? Fan = null)
 {
+    /// <summary>
+    /// The calibrations' version: one made since a calibration holds every other fan still and stops for a fan program. An
+    /// earlier one reads 0, and is asked again, as its fan may be another's.
+    /// </summary>
+    public const int CurrentVersion = 1;
+
+    public int Version { get; init; }
+
     /// <summary>A pump's mark, which a person sets on the calibration they have, so only a new calibration takes it off.</summary>
     public bool Pump { get; init; }
 
@@ -36,8 +44,8 @@ public sealed record CalibratedFan(string Control, string? Fan = null)
 
     // By value, so a calibration read again from fans.json is the same calibration, and only a new one is another.
     public bool Equals(CalibratedFan? other) =>
-        other is not null && (Control, Fan, Pump, Stop, Start, Chip, Board, Unknown).Equals((other.Control, other.Fan, other.Pump, other.Stop,
-            other.Start, other.Chip, other.Board, other.Unknown)) && Speeds.SequenceEqual(other.Speeds);
+        other is not null && (Control, Fan, Version, Pump, Stop, Start, Chip, Board, Unknown).Equals((other.Control, other.Fan, other.Version,
+            other.Pump, other.Stop, other.Start, other.Chip, other.Board, other.Unknown)) && Speeds.SequenceEqual(other.Speeds);
 
     public override int GetHashCode() => HashCode.Combine(Control, Fan, Pump, Stop, Start, Speeds.Count);
 

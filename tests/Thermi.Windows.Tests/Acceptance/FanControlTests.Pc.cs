@@ -119,6 +119,7 @@ public sealed partial class FanControlTests
         {
             var calibration = new CalibratedFan(Control(header), fan ? $"{_prefix}fan/{header}" : null)
             {
+                Version = CalibratedFan.CurrentVersion,
                 Start = fan ? 25 : null,
                 Stop = fan ? 20 : null,
                 Speeds = fan ? [new(25, Rpm(25)), new(100, Rpm(100))] : [],
