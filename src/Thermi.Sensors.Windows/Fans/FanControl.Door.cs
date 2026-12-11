@@ -57,6 +57,7 @@ internal sealed partial class FanControl
             All = _file.All,
             Fans = [.. (_board?.Headers ?? []).Select(Viewed), .. (parts.Coolers?.Coolers ?? []).Select(ViewedCooler)],
             Program = program,
+            Opening = _board is null && !_stopped && !_failed,
             Calibrating = _calibrations.Progress,
             Lost = _lost ? [.. _crashed.Where(control => _board!.Headers.All(header => header.Control != control))] : [],
         };

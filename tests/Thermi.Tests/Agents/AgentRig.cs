@@ -141,6 +141,9 @@ internal sealed class AgentRig : IDisposable
     /// <summary>Every fan as the service's fans door answers it, after any message; no door answers when null.</summary>
     public FanView? Fans { get; set; }
 
+    /// <summary>How many messages the fans door answers first as the board still opens, with no fan.</summary>
+    public int Opening { get; set; }
+
     /// <summary>Each message the fans door took, in order.</summary>
     public List<FanMessage> FanMessages { get; } = [];
 
@@ -196,6 +199,17 @@ internal sealed class AgentRig : IDisposable
     }
 
     public void Dispose() => Folder.Dispose();
+
+    private FanView? Answered()
+    {
+        if (Opening <= 0 || Fans is null)
+        {
+            return Fans;
+        }
+
+        Opening--;
+        return Fans with { Fans = [], Opening = true };
+    }
 
     /// <summary>The start at sign-in as the OS would hold it, here a switch of the rig's own.</summary>
     internal sealed class StartAtSignIn : IStartAtSignIn
@@ -260,7 +274,7 @@ internal sealed class AgentRig : IDisposable
         public int ProcessId => rig.ProcessId;
 
         public Task<FanDoorAnswer?> FansAsync(FanMessage message, CancellationToken stop) =>
-            RigDoor.AskAsync(rig.Fans, rig.DoorReadsOnly, rig.FanMessages, rig.Folder.Clock, message, stop);
+            RigDoor.AskAsync(rig.Answered(), rig.DoorReadsOnly, rig.FanMessages, rig.Folder.Clock, message, stop);
 
         public IReadOnlySet<int> AltGrKeys() => new HashSet<int>();
 

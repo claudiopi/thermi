@@ -19,6 +19,10 @@ internal sealed partial class FanCommands(IAgentEnvironment environment, TimePro
 {
     private static readonly FanMessage Read = new(FanMessageKind.Read);
 
+    // The service opens the board at its next step, a second apart; an agent that asks once is answered with it.
+    private static readonly TimeSpan OpeningWait = TimeSpan.FromSeconds(2);
+    private static readonly TimeSpan OpeningPoll = TimeSpan.FromMilliseconds(250);
+
     public async Task<AgentReply> FansAsync(CancellationToken stop)
     {
         if (environment.Os == HostOs.MacOS)
@@ -30,6 +34,12 @@ internal sealed partial class FanCommands(IAgentEnvironment environment, TimePro
         }
 
         var answer = await environment.FansAsync(Read, stop);
+        for (var waited = TimeSpan.Zero; answer?.View is { Opening: true } && waited < OpeningWait; waited += OpeningPoll)
+        {
+            await Task.Delay(OpeningPoll, time, stop);
+            answer = await environment.FansAsync(Read, stop);
+        }
+
         return answer?.View is { } view ? new AgentReply(AgentExit.Done, AgentJson.Write(FansAnswer.Of(view))) : Unanswered(answer);
     }
 
