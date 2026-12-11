@@ -1,26 +1,6 @@
 {
   "entries": [
     {
-      "commit": "c0e0463",
-      "date": "2026-12-02T07:31:42.3148974Z",
-      "dotnet": 1988,
-      "web": 280,
-      "tests": 2268,
-      "coreLines": 96.1,
-      "coreBranches": 90.81,
-      "bugsCaught": null,
-      "doctor": 100,
-      "ciSeconds": 1095.0,
-      "msiX64": 46.86056041717529,
-      "debX64": 39.29115676879883,
-      "rpmX64": 40.4152946472168,
-      "aurX64": 38.24172782897949,
-      "codeProduct": 60370.0,
-      "codeTests": 38565.0,
-      "code": 98935.0,
-      "passed": false
-    },
-    {
       "commit": "2e2097d",
       "date": "2026-12-02T07:35:51.1104507Z",
       "dotnet": 1988,
@@ -4153,6 +4133,27 @@
       "codeTests": 57306.0,
       "code": 146942.0,
       "passed": true
+    },
+    {
+      "commit": "85045fe",
+      "date": "2026-12-11T02:12:44.6778837Z",
+      "dotnet": 2676,
+      "web": 304,
+      "tests": 2980,
+      "coreLines": 95.82,
+      "coreBranches": 90.04,
+      "coverage": 80.92427958307786,
+      "bugsCaught": 80.09194910723832,
+      "doctor": 100,
+      "ciSeconds": 3540.0,
+      "msiX64": 47.93877696990967,
+      "debX64": 39.66883850097656,
+      "rpmX64": 40.77235984802246,
+      "aurX64": 38.59728240966797,
+      "codeProduct": 89638.0,
+      "codeTests": 57310.0,
+      "code": 146948.0,
+      "passed": false
     }
   ]
 }
