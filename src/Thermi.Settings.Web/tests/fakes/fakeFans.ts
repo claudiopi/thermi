@@ -21,7 +21,10 @@ export function installFakeFans(): void {
     return answer.result as T;
   };
 
-  bridge.fans = async () => oracle('fans');
+  bridge.fans = async () => {
+    fake.state.fansRead += 1;
+    return oracle('fans');
+  };
   bridge.setFan = async (fan, choice) => {
     fake.state.fansSet += 1;
     return oracle('setFan', fan, choice);

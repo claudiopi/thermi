@@ -77,6 +77,7 @@ export function fakeState(change: Partial<FakeState> = {}): FakeState {
     processes: null,
     systemMonitor: null,
     monitorOpened: 0,
+    fansRead: 0,
     fansSet: 0,
     startWithWindows: false,
     autoUpdates: { on: true, lock: null, noticeOnly: false, channel: { beta: false, lock: null } },

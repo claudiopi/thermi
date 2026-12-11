@@ -25,6 +25,7 @@ Each step's layer: A1 to A4 in `Thermi.Tests`, on Core's `Fans` over the fans of
 ## B4. The page and the agents
 
 - [x] T9. The settings window's "Fans" page, a mockup shown to its owner first: the switch, one "All fans" choice, one row per fan with its live speed and its drop-down, "Same as all" or a preset, its curve dragged in place into a custom one, the advanced options folded, a pump's mark, the give-back to the board on the fan's opened row, outside them, turning control on and off and calibrating behind the prompt, the give-back to a Gigabyte board, every reason it cannot, a header the board lost, its tab's "New" badge, "Fan speed…" in the menus, and its texts in English and Spanish (R1, R2, R4, R5, R17, R26).
+- [x] T19. The "Fans" page again, from the prototype its owner approved: a choice of five on each row and no choice of all, the calibration as one line and one button, the empty headers folded, a preset's curve adjusted into a custom one, the chart in real pixels with its axes, grid, floor band and the temperature now, each duty's RPM from the calibration, points dragged, added, removed and typed, a curve shared, where the person ticks it, with the other fans of its board or card, and the pump's mark and calibration in each row's menu (R17). Its cases are A9's and A10's, reworked.
 - [x] T10. `thermi-cli fans` and `fans full`, their MCP tools, schemas and refusals, and `thermi-agents.log` (R19, R20).
 
 ## B5. The GPUs

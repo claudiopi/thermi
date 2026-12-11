@@ -15,7 +15,6 @@ import {
   setFake,
   settled,
   startingWith,
-  endingWith,
   test,
   text,
   texts,
@@ -51,7 +50,7 @@ const pages: View[] = [
   { name: 'Settings', open: (page) => page.keyboard.press('Control+Comma') },
 ];
 
-// The Fans page with a fan's row and its advanced options open, and with a calibration under way; axe judges them in
+// The Fans page with a fan's custom curve and its numbers open, and with a calibration under way; axe judges them in
 // Fans.spec.ts, whose cases open them.
 const fansPage = (fans: 'balanced' | 'calibrating'): View => ({
   name: `the Fans page, ${fans}`,
@@ -62,9 +61,8 @@ const fansPage = (fans: 'balanced' | 'calibrating'): View => ({
     // C#'s first answer, or the page is measured while it still shows it is loading.
     await main.getByRole('switch').first().waitFor();
     if (fans === 'balanced') {
-      // C#'s pseudo-language names the fan otherwise than the page's, so its first row is found by the rest of its name.
-      await main.getByRole('button', { name: endingWith(say('FanText.Open').split('{0}').at(-1) ?? '') }).first().click();
-      await main.getByRole('button', { name: say('FanText.Advanced'), expanded: false }).click();
+      await main.getByRole('radio', { name: say('FanText.Custom') }).first().click();
+      await main.getByRole('button', { name: say('FanText.TypeNumbers') }).click();
     }
   },
 });

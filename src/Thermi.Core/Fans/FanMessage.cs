@@ -21,7 +21,7 @@ public enum FanMessageKind
     /// <summary>A Gigabyte board's "Give control back to the board": tries again to give its controller and every header back.</summary>
     GiveBack,
 
-    /// <summary>The choice of every fan with none of its own, "All fans" on the page: Auto or a preset.</summary>
+    /// <summary>The choice of every fan with none of its own: Auto or a preset.</summary>
     All,
 
     /// <summary>A fan back to the choice of all, its own dropped.</summary>

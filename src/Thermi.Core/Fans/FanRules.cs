@@ -294,11 +294,15 @@ public sealed partial class FanRules(TimeProvider time)
 
     // The part a preset follows: a cooler's own card's core, else the CPU's.
     private (double Value, double Limit) Followed(FanSetup fan) =>
-        Card(fan).FirstOrDefault(part => part.Part == Part.GpuCore) is { } core ? (Value(core.Id)!.Value, core.Limit) : (_parts.Cpu!.Value, _parts.CpuLimit);
+        CoreOf(fan.Control, _parts.Gpus) is { } core ? (Value(core.Id)!.Value, core.Limit) : (_parts.Cpu!.Value, _parts.CpuLimit);
 
     // The temperatures a fan follows, beyond the CPU's that every held fan needs: its curve's, and a cooler's own card's.
     private List<string> Sources(FanSetup fan) =>
         [.. fan.Choice.Mode == FanMode.Curve && fan.Asks ? fan.Choice.Sources! : [], .. Card(fan).Select(part => part.Id)];
+
+    /// <summary>The core of the card a control cools, among the GPUs' temperatures; null for a board's header.</summary>
+    internal static PartSensor? CoreOf(string control, IEnumerable<PartSensor> gpus) =>
+        gpus.FirstOrDefault(part => part.Part == Part.GpuCore && control.StartsWith(DeviceOf(part.Id), StringComparison.Ordinal));
 
     private IEnumerable<PartSensor> Card(FanSetup fan) =>
         _parts.Gpus.Where(part => fan.Control.StartsWith(DeviceOf(part.Id), StringComparison.Ordinal));
@@ -320,7 +324,11 @@ public sealed partial class FanRules(TimeProvider time)
 
     private TimeSpan Since(long from, long to) => time.GetElapsedTime(from, to);
 
-    private static string DeviceOf(string id) => id[..(id.LastIndexOf('/', id.LastIndexOf('/') - 1) + 1)];
+    /// <summary>The device a sensor's or a control's id is of, as a card's or a board's chip's; an id of no device's, itself.</summary>
+    internal static string DeviceOf(string id) => id.LastIndexOf('/') is > 0 and var last ? id[..(id.LastIndexOf('/', last - 1) + 1)] : id;
+
+    /// <summary>Whether a sensor's or a control's id is a GPU's, as a card's cooler.</summary>
+    internal static bool OnCard(string id) => id.StartsWith("/gpu-", StringComparison.Ordinal);
 
     private static string Bare(string name) => name.Replace(" ", "", StringComparison.Ordinal);
 }

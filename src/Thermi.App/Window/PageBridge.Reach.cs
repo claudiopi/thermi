@@ -35,7 +35,7 @@ internal partial class PageBridge
 
     public Task<FansPageView> Fans() => _fans.ViewAsync();
 
-    public Task<FansPageView> SetFan(string? fan, FanChoice? choice) => _fans.SetAsync(fan, choice);
+    public Task<FansPageView> SetFan(string fan, FanChoice choice) => _fans.SetAsync(fan, choice);
 
     public Task<FansPageView> MarkPump(string fan) => _fans.PumpAsync(fan);
 

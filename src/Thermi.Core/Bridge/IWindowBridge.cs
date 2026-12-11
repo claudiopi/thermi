@@ -140,10 +140,10 @@ public interface IWindowBridge
     Task<Fans.Page.FansPageView> Fans();
 
     /// <summary>
-    /// Sets a fan's choice; with no <paramref name="fan"/>, "All fans"; with no <paramref name="choice"/>, the fan back to "Same as all":
-    /// the page as the service answers after it, which holds the choice within the fan's limits.
+    /// Sets a fan's choice, and a curve's to each fan sharing it: the page as the service answers after it, which holds the
+    /// choice within the fan's limits.
     /// </summary>
-    Task<Fans.Page.FansPageView> SetFan(string? fan, Fans.FanChoice? choice);
+    Task<Fans.Page.FansPageView> SetFan(string fan, Fans.FanChoice choice);
 
     /// <summary>Marks a fan a pump, which only a calibration unmarks.</summary>
     Task<Fans.Page.FansPageView> MarkPump(string fan);

@@ -108,7 +108,7 @@ public sealed class FanCalibration
         _gpus = Gpus(snapshot).ToDictionary(part => part.Id, part => part.Value, StringComparer.Ordinal);
         var sensor = SensorMap.Find(snapshot, control);
         _chip = sensor?.Hardware;
-        _card = control.StartsWith("/gpu-", StringComparison.Ordinal) ? control[..(control.LastIndexOf("/control/", StringComparison.Ordinal) + 1)] : null;
+        _card = FanRules.OnCard(control) ? FanRules.DeviceOf(control) : null;
         _dutyAt = _readAt = time.GetTimestamp();
     }
 

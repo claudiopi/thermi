@@ -85,6 +85,12 @@ public sealed record FanViewFan(string Id, string Name)
     /// <summary>The stall's mark, which only a new calibration takes off.</summary>
     public bool Stalled { get; init; }
 
+    /// <summary>Its speed in RPM at each duty its calibration read, or null where the calibration found no fan or read none.</summary>
+    public IReadOnlyList<FanSpeed>? Speeds { get; init; }
+
+    /// <summary>A header its calibration found no fan on.</summary>
+    public bool NoFan { get; init; }
+
     /// <summary>Why thermi does not set it, or null where it may.</summary>
     public FanRefusal? Refusal { get; init; }
 
@@ -114,6 +120,8 @@ public sealed record FanViewFan(string Id, string Name)
             State = state,
             Pump = entry.Calibration?.Pump == true,
             Stalled = entry.Stalled,
+            Speeds = entry.Calibration is { Fan: not null, Speeds.Count: > 0 } paired ? paired.Speeds : null,
+            NoFan = entry.Calibration is { Fan: null },
             Refusal = (offer ?? new FanOffer(FanRefusal.NotOnAllowList)).Refusal,
         };
     }

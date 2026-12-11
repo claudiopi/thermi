@@ -12,12 +12,17 @@ namespace Thermi.Windows.Tests.Window.Oracle;
 /// </summary>
 internal sealed class OracleFans : IFans
 {
-    // The recorded board's first two headers, the second a pump by its calibration.
-    private static readonly (string Control, string Name, string Fan, bool Pump)[] Headers =
+    // The recorded board's first two headers, the second a pump by its calibration, and a header its calibration found no
+    // fan on.
+    private static readonly (string Control, string Name, string? Fan, bool Pump)[] Headers =
     [
         ("/lpc/it8689e/0/control/0", "Fan #1", "/lpc/it8689e/0/fan/0", false),
         ("/lpc/it8689e/0/control/1", "Fan #2", "/lpc/it8689e/0/fan/1", true),
+        ("/lpc/it8689e/0/control/3", "Fan #4", null, false),
     ];
+
+    // What each paired fan's calibration read, from its lowest speed to its fastest.
+    private static readonly FanSpeed[] Speeds = [new(18, 420), new(50, 1010), new(100, 1830)];
 
     // An AMD card ADLX tunes, under AMD Software's automatic tuning, in the "amd" scene: its first curve asks the person.
     private const string Card = "/gpu-amd/0/control/0";
@@ -59,7 +64,7 @@ internal sealed class OracleFans : IFans
 
         if (scene == "balanced")
         {
-            _file = _file.ChoseAll(new FanChoice { Mode = FanMode.Balanced }, [.. Headers.Select(header => header.Control)]);
+            _file = _file.ChoseAll(new FanChoice { Mode = FanMode.Balanced }, Offered());
         }
     }
 
@@ -109,7 +114,7 @@ internal sealed class OracleFans : IFans
         return Task.FromResult(FanSwitchAnswer.Done);
     }
 
-    private bool Calibrated(string control) => _file.Find(control)?.Calibration is not null;
+    private bool Calibrated(string control) => _file.Find(control)?.Calibration is { Fan: not null };
 
     private string[] Offered() =>
         [.. Headers.Where(header => Calibrated(header.Control)).Select(header => header.Control), .. _card ? [Card] : Array.Empty<string>()];
@@ -118,7 +123,9 @@ internal sealed class OracleFans : IFans
     {
         foreach (var (control, _, fan, pump) in Headers)
         {
-            _file = _file.Calibrated(new CalibratedFan(control, fan) { Pump = pump, Stop = 12, Start = 18 }, CalibrationOutcome.Paired);
+            _file = fan is null
+                ? _file.Calibrated(new CalibratedFan(control), CalibrationOutcome.NoFanFollows)
+                : _file.Calibrated(new CalibratedFan(control, fan) { Pump = pump, Stop = 12, Start = 18, Speeds = Speeds }, CalibrationOutcome.Paired);
         }
     }
 
@@ -149,6 +156,6 @@ internal sealed class OracleFans : IFans
         _crashed ? FanState.NoWayBack
         : !_on ? FanState.Auto
         : _program is not null ? FanState.FanProgram
-        : _file.Find(control) is { Calibration: not null, Choice.Mode: not FanMode.Auto } ? FanState.Held
+        : _file.Find(control) is { Calibration.Fan: not null, Choice.Mode: not FanMode.Auto } ? FanState.Held
         : FanState.Auto;
 }
