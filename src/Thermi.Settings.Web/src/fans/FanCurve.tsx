@@ -63,9 +63,6 @@ function Grid({ row, scale: { x, y }, floor }: { row: FanRow; scale: Scale; floo
         </g>
       ))}
       <rect className="fan-band" x={x(coolest)} y={y(floor)} width={x(hottest) - x(coolest)} height={y(0) - y(floor)} />
-      <text className="fan-band-text" x={x(hottest) - 6} y={y(0) - 6} textAnchor="end">
-        {t('FanText.Band', floor)}
-      </text>
     </>
   );
 }
@@ -239,6 +236,8 @@ export function FanCurve({ row, most, onCurve }: FanCurveProps) {
         {now !== null && nowDuty !== null && <Now scale={scale} temperature={Math.min(hottest, Math.max(coolest, now))} duty={nowDuty} />}
         <Points row={row} scale={scale} points={points} moving={drag.moving} onKey={key} onDown={drag.start} onRemove={removed} />
       </svg>
+      {/* Under the chart, where neither the curve nor the marker of now crosses it. */}
+      <p className="fan-hint">{t('FanText.Band', floor)}</p>
     </div>
   );
 }

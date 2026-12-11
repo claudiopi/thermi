@@ -237,7 +237,7 @@ public enum FanText
     /// <summary>Hides them again.</summary>
     HideNumbers,
 
-    /// <summary>The floor's band on the chart, {0} the floor.</summary>
+    /// <summary>What the floor's band on the chart means, said under it, {0} the floor.</summary>
     Band,
 
     /// <summary>The marker of the temperature now: {0} the temperature, {1} its duty.</summary>
