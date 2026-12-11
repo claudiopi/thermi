@@ -124,8 +124,10 @@ internal sealed class OracleFans : IFans
         foreach (var (control, _, fan, pump) in Headers)
         {
             _file = fan is null
-                ? _file.Calibrated(new CalibratedFan(control), CalibrationOutcome.NoFanFollows)
-                : _file.Calibrated(new CalibratedFan(control, fan) { Pump = pump, Stop = 12, Start = 18, Speeds = Speeds }, CalibrationOutcome.Paired);
+                ? _file.Calibrated(new CalibratedFan(control) { Version = CalibratedFan.CurrentVersion }, CalibrationOutcome.NoFanFollows)
+                : _file.Calibrated(
+                    new CalibratedFan(control, fan) { Version = CalibratedFan.CurrentVersion, Pump = pump, Stop = 12, Start = 18, Speeds = Speeds },
+                    CalibrationOutcome.Paired);
         }
     }
 
