@@ -121,8 +121,12 @@ internal static class PainterShapes
     public static void Graph(CGContext cr, IReadOnlyList<GraphPoint?> points, OverlayLook look, double x, double y, double scale)
     {
         var (track, runs) = MeterShapes.Graph(points, x, y, look, scale);
-        Fill(cr, look.Pills.MeterOff);
-        cr.FillRect(Rect(track));
+        if (track is { } drawn)
+        {
+            Fill(cr, look.Pills.MeterOff);
+            cr.FillRect(Rect(drawn));
+        }
+
         foreach (var run in runs)
         {
             var color = look.MeterColor(run.Level);
