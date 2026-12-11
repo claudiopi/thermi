@@ -52,6 +52,8 @@ public sealed class FrontGame
         ArgumentNullException.ThrowIfNull(choice);
         if (rates is null)
         {
+            // No game is played while its frames go unread, so a session ends as its game does, never kept at 0 FPS.
+            Played = null;
             return _game;
         }
 

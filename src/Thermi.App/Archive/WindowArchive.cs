@@ -88,7 +88,7 @@ internal sealed partial class WindowArchive(
     /// </summary>
     public async Task<GamesView?> Games(string id, ValueFormat format)
     {
-        if (charts.Spanned(id) is not var (item, _) || !GameViews.Lists(item))
+        if (charts.Spanned(id) is not var (item, _) || !OverlayLayout.ReadsFrames(item))
         {
             return null;
         }

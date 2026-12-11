@@ -2,26 +2,17 @@ using Thermi.Core.Archive;
 using Thermi.Core.Games;
 using Thermi.Core.Look;
 using Thermi.Core.Sensors;
-using Thermi.Core.Settings;
 using Thermi.Core.Translations;
 
 namespace Thermi.App.Archive;
 
-/// <summary>Which items list the games, and the list as the window says it.</summary>
+/// <summary>The games an item lists, as the window says them.</summary>
 internal static class GameViews
 {
     /// <summary>The most sessions the list shows.</summary>
     public const int Listed = 20;
 
     private static readonly ChartSpan[] Spans = [ChartSpan.Hour, ChartSpan.Day, ChartSpan.Week, ChartSpan.Month, ChartSpan.Year];
-
-    /// <summary>Whether <paramref name="item"/> reads the frames, by its metric or the game's sensor it names: an FPS, frame time or low.</summary>
-    public static bool Lists(ItemConfig item)
-    {
-        ArgumentNullException.ThrowIfNull(item);
-        var read = item.Sensor ?? item.Metric ?? item.Auto;
-        return read is not null && (Metrics.Find(read)?.Kind ?? SensorMap.KindOfId(read)) is SensorKind.FrameRate or SensorKind.FrameTime;
-    }
 
     /// <summary>
     /// The newest <see cref="Listed"/> of <paramref name="kept"/>, said in <paramref name="format"/>'s language, numbers and

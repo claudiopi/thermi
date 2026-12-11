@@ -32,14 +32,14 @@
     {
       "id": "A5",
       "covers": ["R1", "R2"],
-      "description": "Given the overlay's feed and recorder on a folder of the test's own, fed recorded snapshots with frame slots and a desktop of the test's own whose app fills its monitor in a Steam library, when the app plays two minutes and its process ends, then its month's file holds one session under its folder's name and program, and nothing is appended while no game plays.",
+      "description": "Given the overlay's feed and recorder on a folder of the test's own, fed recorded snapshots with frame slots and a stand-in for the desktop whose app fills its monitor in a Steam library, when the app plays two minutes, then the service stops reading frames and its process ends, then its month's file holds one session under its folder's name and program, of the seconds its frames were read, and nothing is appended while no game plays.",
       "check": "TheOverlayKeepsTheGameItPlayed",
       "passes": true
     },
     {
       "id": "A6",
       "covers": ["R8", "R9", "R11"],
-      "description": "Given a test environment's history folder holding sessions, when `games` answers for a table of: a part of a game's name, a span, the history off with sessions kept, a Mac that reads no frames, and bad arguments, then it answers the matching sessions of the span newest first with all they keep, says the history off and the frames unread where they are, and ends with 2 for the bad arguments; the MCP tool answers the same, and each answer validates against its schema.",
+      "description": "Given a test environment's history folder holding sessions, when `games` answers for a table of: a part of a program's name with the history off and sessions kept, a span, a Mac that reads no frames, and bad arguments, then it answers the matching sessions of the span newest first with all they keep, says the history off and the frames unread where they are, and ends with 2 for the bad arguments; the MCP tool answers the same, and each answer validates against its schema.",
       "check": "GamesAnswersTheSessions",
       "passes": true
     },

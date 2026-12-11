@@ -60,13 +60,16 @@ public sealed partial class GameSessionTests
         Assert.Equal(ride == "a service that sends no lows" ? null : low, session.OnePercentLow);
         Assert.Equal(Math.Round(seconds.Max(second => Of(second, Metrics.FrameTime)), 1), session.LongestFrame);
         Assert.Equal(Math.Round(seconds.Max(second => Of(second, Metrics.CpuTemperature)), 1), session.CpuTemperature);
+        Assert.Equal(Math.Round(seconds.Max(second => Of(second, Metrics.GpuTemperature)), 1), session.GpuTemperature);
+        Assert.Equal(Math.Round(seconds.Average(second => Of(second, Metrics.CpuPower)), 1), session.CpuPower);
         var power = Math.Round(seconds.Average(second => Of(second, Metrics.GpuPower)), 1);
         Assert.Equal(ride == "a GPU that reads no power" ? null : power, session.GpuPower);
         Assert.Equal(ride == "a load at 0 FPS", seconds.Exists(second => Of(second, Metrics.Fps) == 0));
     }
 
-    // The overlay's feed picks the game from the frame slots and a desktop of the test's own, a game in a Steam library that
-    // fills its monitor, and the recorder keeps its session once its process ends; while no game plays it appends nothing.
+    // The overlay's feed picks the game from the frame slots and the apps a stand-in for the desktop tells, a game in a Steam
+    // library that fills its monitor, and the recorder keeps its session once its process ends, as the service stopped
+    // reading frames; while no game plays it appends nothing, and while frames go unread no second is played.
     [Fact]
     public async Task TheOverlayKeepsTheGameItPlayed()
     {
@@ -78,7 +81,7 @@ public sealed partial class GameSessionTests
         await using (var recorder = new ArchiveRecorder(store, _clock, NullLogger.Instance, raised: false) { Played = () => feed.Played, Runs = _ => running })
         {
             var desktop = TestRecordings.Read(TestRecordings.Admin);
-            void Second(FrameRate[] rates)
+            void Second(FrameRate[]? rates)
             {
                 _clock.Advance(TimeSpan.FromSeconds(1));
                 inner.Latest = desktop with { Sensors = [.. desktop.Sensors, .. FrameSlots.Of(rates)] };
@@ -96,8 +99,13 @@ public sealed partial class GameSessionTests
                 Second([new FrameRate(Game, 1, 144, 8.3, 120)]);
             }
 
+            for (var second = 0; second < 10; second++)
+            {
+                Second(null);
+            }
+
             running = false;
-            Second([]);
+            Second(null);
         }
 
         var session = Assert.Single(GameFiles.Read(_folder, Start, _clock.GetUtcNow(), null));

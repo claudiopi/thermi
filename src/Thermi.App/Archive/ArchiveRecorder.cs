@@ -141,7 +141,9 @@ internal sealed partial class ArchiveRecorder : IAsyncDisposable
                 }
             }
 
-            Guarded(() => Append(new Work(minute, session)));
+            // Apart, so a minute the disk refuses keeps the session that ends with thermi, the way most sessions end.
+            Guarded(() => Append(new Work(minute, null)));
+            Guarded(() => Append(new Work(null, session)));
         }
     }
 
