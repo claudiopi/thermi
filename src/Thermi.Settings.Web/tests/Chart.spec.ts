@@ -156,7 +156,8 @@ test('AnFpsItemIsAddedAndItsLinesSetLow', async ({ page }) => {
   const warned = (await added())?.threshold?.warning ?? 0;
   await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
   await page.mouse.down();
-  await page.mouse.move(from.x + from.width / 2, above.y - 40, { steps: 8 });
+  // One move, so the lines it sets, which every read of the games names, are the same from run to run.
+  await page.mouse.move(from.x + from.width / 2, above.y - 40);
   await page.mouse.up();
   expect((await added())?.threshold?.critical ?? 0).toBeGreaterThan(warned);
   const lines = (await added())?.threshold;
