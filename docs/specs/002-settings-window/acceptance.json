@@ -1251,10 +1251,11 @@
     {
       "id": "A332",
       "covers": [
+        "R29",
         "R54",
         "R55"
       ],
-      "description": "Given files whose items are laid out in one bar, in pills and each layout, with pills started, dragged off and merged, when the window lists the first overlay, then its pills are the runs the overlay labels, and a join or split keeps apart the pills that showed apart.",
+      "description": "Given files whose items are laid out in one bar, in pills and each layout, with pills started, dragged off and merged, a row of a label of its own dropped within a pill or between two, and a pill relabeled as the one beside it, when the window lists the first overlay, then its pills are the runs the overlay labels, a join or split keeps apart the pills that showed apart, a row dropped within a pill or a pill relabeled as its neighbor joins it, and a row dropped between two pills keeps its own.",
       "check": "TheWindowListsThePillsTheOverlayLabels",
       "passes": true
     },

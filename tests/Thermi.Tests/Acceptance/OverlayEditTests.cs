@@ -16,7 +16,7 @@ namespace Thermi.Tests.Acceptance;
 /// <summary>
 /// Overlays are made, moved, merged and hidden by edits in Core, each one undo step, from the window or the desktop.
 /// </summary>
-public sealed class OverlayEditTests
+public sealed partial class OverlayEditTests
 {
     private static ThermiConfig One => new();
 
@@ -45,10 +45,6 @@ public sealed class OverlayEditTests
 
     private static ThermiConfig Restyled(Func<StyleConfig, StyleConfig> change) =>
         WithOverlay(One, 0, overlay => overlay with { Style = change(overlay.Style) });
-
-    // The GPU's pill between two of the CPU's dragged off, which leaves the second CPU pill a start of its own.
-    private static ThermiConfig Split =>
-        Done(OverlayEdits.DragOff(Done(ItemEdits.Move(One, Metrics.GpuLoad.Id, 2)), Metrics.GpuLoad.Id, new Position(400, 300)));
 
     // Where the edit starts, the edit, the overlays after it as their place, their items' count, h when hidden, v when
     // vertical and their size when not 100 %, or the refusal; then the name an overlay without a typed one shows, as its
@@ -157,6 +153,8 @@ public sealed class OverlayEditTests
             "rename" => OverlayEdits.Rename(config, At(1), words[2]),
             "move" => OverlayEdits.MoveItem(config, words[1], words[2] == "new" ? null : At(2)),
             "drag" => OverlayEdits.DragOff(config, words[1], new Position(At(2), At(3))),
+            "drop" => ItemEdits.DropItem(config, words[1], At(2), words[3], apart: false),
+            "label" => ItemEdits.RenamePill(config, words[1], words[2]),
             "resize" => OverlayEdits.Resize(
                 config,
                 At(1),
@@ -286,47 +284,6 @@ public sealed class OverlayEditTests
         Assert.Equal(expected, string.Join(" | ", shown));
         Assert.Equal(moved, history.CanUndo);
         Assert.Equal(File(before), moved ? File(history.Undo(after)!.Config) : File(after));
-    }
-
-    // The window lists the pills the overlay labels, in every layout, and a join or a split leaves every pill a start of
-    // its own: a file joined by hand with its single bar over GPU, CPU and RAM; the GPU pill between two of the CPU's
-    // dragged off; an overlay of the RAM merged after the RAM's pill; an item lifted off its pill, before it or within it,
-    // or off the second of two CPU pills, which stays apart; and the CPU fan's pill set apart, or an item lifted off the
-    // other CPU pill, dropped within a pill of their label, which they join, but not within one of another. Where it
-    // starts, the edit, then the first overlay's pills after it as each one's label and its items' count.
-    [Theory] // Rows: each layout of the joined file and each join or split its steps state, two of them fixes' bugs
-    [InlineData("joined", "", "GPU:2 CPU:4 RAM:1")]
-    [InlineData("joined pills", "", "GPU:2 CPU:3 CPU:1 RAM:1")]
-    [InlineData("joined each", "", "GPU:1 GPU:1 CPU:1 CPU:1 CPU:1 CPU:1 RAM:1")]
-    [InlineData("between", "drag gpu.load 400 300", "CPU:2 CPU:2 RAM:1")]
-    [InlineData("ram", "merge 1 0", "CPU:4 GPU:1 RAM:1 RAM:1")]
-    [InlineData("one", "desk 0 hold500+value:cpu.load 400 300 0 cpu.temperature", "CPU:1 CPU:3 GPU:1 RAM:1")]
-    [InlineData("split", "desk 0 hold500+value:cpu.load 400 300", "CPU:2 CPU:1 RAM:1")]
-    [InlineData("split", "desk 0 hold500+value:cpu.load 400 300 0 - in", "CPU:2 CPU:2 RAM:1")]
-    [InlineData("apart", "desk 0 hold500+fan.cpu 400 300 0 cpu.load in:cpu.temperature", "CPU:4 GPU:1 RAM:1")]
-    [InlineData("apart", "desk 0 hold500+fan.cpu 400 300 0 gpu.load in:gpu.load", "CPU:3 CPU:1 GPU:1 RAM:1")]
-    [InlineData("split", "desk 0 hold500+value:cpu.load 400 300 0 fan.cpu in:cpu.temperature", "CPU:3 CPU:1 RAM:1")]
-    public void TheWindowListsThePillsTheOverlayLabels(string start, string edit, string expected)
-    {
-        var joined = ThermiConfigJson.Read(TestFiles.Config("joined.json")).Config;
-        var before = start.Split(' ') switch
-        {
-            ["joined", var layout] =>
-                WithOverlay(joined, 0, overlay => overlay with { Style = overlay.Style with { Layout = Enum.Parse<PillLayout>(layout, true) } }),
-            ["joined"] => joined,
-            ["between"] => Done(ItemEdits.Move(One, Metrics.GpuLoad.Id, 2)),
-            ["one"] => One,
-            ["apart"] => FanApart,
-            ["split"] => Split,
-            _ => WithOverlay(Two, 1, overlay => overlay with { Items = [new ItemConfig { Id = "ram2", Metric = Metrics.RamUsed.Id }] }),
-        };
-
-        var after = edit.Length == 0 ? before : Done(Edit(before, edit.Split(' ')));
-        var runs = OverlayLayout.Runs(after.Overlays[0], Texts.English);
-        var drawn = OverlayLayout.Build(after.Overlays[0], TrayTextTests.Quiet, CultureInfo.InvariantCulture, Texts.English, windowOpen: true);
-
-        Assert.Equal(expected, string.Join(' ', runs.Select(run => $"{run.Label}:{run.Last - run.First + 1}")));
-        Assert.Equal(runs.Select(run => run.Label), drawn.Select(item => item.Label).OfType<string>());
     }
 
     [Theory] // Rows: what the page's own test leaves: the other number format with a unit, rounding, the low end, no finite number, a half

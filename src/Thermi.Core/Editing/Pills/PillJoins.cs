@@ -1,11 +1,12 @@
 using Thermi.Core.Look;
 using Thermi.Core.Settings;
+using Thermi.Core.Translations;
 
 namespace Thermi.Core.Editing.Pills;
 
 /// <summary>
-/// Where items moved into an overlay join its pills: before a pill, or within one of their label, every pill they do not
-/// join showing as it did and every item the label it showed.
+/// Where items moved into an overlay or within it join its pills, every pill they do not join showing as it did, and how a
+/// pill's new label joins it to those beside it.
 /// </summary>
 internal static class PillJoins
 {
@@ -49,6 +50,90 @@ internal static class PillJoins
 
         return overlay with { Items = Kept([.. items.Take(to), .. moved.Select(item => item with { Own = false }), .. items.Skip(to)], starts) };
     }
+
+    /// <summary>
+    /// The overlay's items with the one at <paramref name="index"/>, dropped in the list before another, joining the pill it
+    /// lands within, as one of its label; on the first item of a pill set apart from a run of its label, starting that pill
+    /// in that item's stead, else the drop would leave it at the end of the run before, where it may already be; and between
+    /// two other pills, keeping its own.
+    /// </summary>
+    public static List<ItemConfig> Dropped(OverlayConfig overlay, int index, HashSet<string> starts, Texts? texts)
+    {
+        var items = Kept([.. overlay.Items], starts);
+        var runs = overlay.Style.Layout == PillLayout.Each ? [] : OverlayLayout.Runs([.. items.Where((_, at) => at != index)], PillLayout.Pills, texts);
+        return runs.FirstOrDefault(run => run.First < index && index <= run.Last) is { Last: > 0 } within
+            ? Joining(items, index, within.Label, texts)
+            : Starting(items, index, texts);
+    }
+
+    private static List<ItemConfig> Joining(List<ItemConfig> items, int index, string? pill, Texts? texts)
+    {
+        var shown = OverlayLayout.LabelOf(items[index], texts);
+        var label = shown is null || shown == pill ? items[index].Label : pill;
+        return [.. items.Select((item, at) => at == index ? item with { Label = label, Own = false } : item)];
+    }
+
+    private static List<ItemConfig> Starting(List<ItemConfig> items, int index, Texts? texts)
+    {
+        var labels = OverlayLayout.RunLabels(items, texts);
+        if (!items[index + 1].Own || labels[index] != labels[index + 1])
+        {
+            return items;
+        }
+
+        var apart = index > 0 && labels[index - 1] == labels[index];
+        return [.. items.Select((item, at) => at == index ? item with { Own = apart } : at == index + 1 ? item with { Own = false } : item)];
+    }
+
+    /// <summary>
+    /// The items that start a pill before the item <paramref name="id"/> is lifted to be dropped: not it, but the item after
+    /// it in its stead when it started one, so a pill it started stays apart.
+    /// </summary>
+    public static HashSet<string> Lifted(ThermiConfig config, string id)
+    {
+        var starts = Starts([.. config.Overlays]);
+        if (starts.Remove(id) && ConfigEdits.Find(config, id) is var (overlay, index) && index + 1 < config.Overlays[overlay].Items.Count)
+        {
+            starts.Add(config.Overlays[overlay].Items[index + 1].Id);
+        }
+
+        return starts;
+    }
+
+    /// <summary>
+    /// The items with the pill from <paramref name="pill"/>'s first to its last named <paramref name="label"/>, the items
+    /// after it that showed its label keeping it; named as a pill beside it, it joins that pill, as a run of one label is one
+    /// pill, but named as it was, it stays apart; a layout that ignores which items start a pill keeps them for Pills.
+    /// </summary>
+    public static List<ItemConfig> Renamed(OverlayConfig overlay, (int First, int Last) pill, string label, Texts? texts)
+    {
+        var items = overlay.Items;
+        var labels = OverlayLayout.RunLabels(items, texts);
+        var (first, last) = pill;
+        var followers = Followers(items, last);
+        var renamed = overlay.Style.Layout == PillLayout.Pills && label != labels[first];
+        var joinsBefore = renamed && Shows(labels, first - 1, label);
+        var joinsAfter = renamed && Shows(labels, last + 1, label);
+        return [.. items.Select((item, at) =>
+        {
+            var named = at >= first && at <= last ? item with { Label = label } : at > last && at < followers ? item with { Label = labels[at] } : item;
+            return (at == first && joinsBefore) || (at == last + 1 && joinsAfter) ? named with { Own = false } : named;
+        })];
+    }
+
+    // Past the items after the pill's last that showed its label for want of one of their own.
+    private static int Followers(IReadOnlyList<ItemConfig> items, int last)
+    {
+        var followers = last + 1;
+        while (followers < items.Count && OverlayLayout.LabelOf(items[followers]) is null)
+        {
+            followers++;
+        }
+
+        return followers;
+    }
+
+    private static bool Shows(IReadOnlyList<string?> labels, int at, string label) => at >= 0 && at < labels.Count && labels[at] == label;
 
     /// <summary>The items that start a pill, as pills lay them out whatever the layout, which keeps them for when it comes back.</summary>
     public static HashSet<string> Starts(params OverlayConfig[] overlays) =>

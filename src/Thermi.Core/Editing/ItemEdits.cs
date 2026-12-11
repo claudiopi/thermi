@@ -1,3 +1,4 @@
+using Thermi.Core.Editing.Pills;
 using Thermi.Core.Look;
 using Thermi.Core.Sensors;
 using Thermi.Core.Settings;
@@ -102,15 +103,17 @@ public static class ItemEdits
     /// <summary>
     /// An item's row dropped on an overlay's, its own or another, or put in a new overlay when <paramref name="overlay"/> is
     /// null: before the item <paramref name="before"/>, or past the overlay's last when none is named, and with
-    /// <paramref name="apart"/> starting a pill of its own there. An overlay it leaves empty goes.
+    /// <paramref name="apart"/> starting a pill of its own there; else within a pill it joins it, taking the label it shows
+    /// in <paramref name="texts"/>' language. An overlay it leaves empty goes.
     /// </summary>
-    public static EditResult DropItem(ThermiConfig config, string id, int? overlay, string? before, bool apart)
+    public static EditResult DropItem(ThermiConfig config, string id, int? overlay, string? before, bool apart, Texts? texts = null)
     {
         if (before == id)
         {
             return new EditResult(config);
         }
 
+        var starts = PillJoins.Lifted(config, id);
         var moved = OverlayEdits.MoveItem(config, id, overlay);
         if (moved.Refused is not null || ConfigEdits.Find(moved.Config, id) is not var (into, _))
         {
@@ -127,23 +130,8 @@ public static class ItemEdits
         var placed = Move(moved.Config, id, index);
         return placed.Refused is not null || (!apart && before is null) ? placed
             : apart ? SetOwn(placed.Config, id, own: true)
-            : Starting(placed.Config, into, index);
-    }
-
-    // Dropped on the first item of a pill set apart from a run of its label, the item joins that pill, so it starts it in
-    // that item's stead: else the drop would leave it at the end of the run before, where it may already be.
-    private static EditResult Starting(ThermiConfig config, int overlay, int index)
-    {
-        var items = config.Overlays[overlay].Items;
-        var labels = OverlayLayout.RunLabels(items);
-        if (!items[index + 1].Own || labels[index] != labels[index + 1])
-        {
-            return new EditResult(config);
-        }
-
-        var apart = index > 0 && labels[index - 1] == labels[index];
-        List<ItemConfig> joined = [.. items.Select((item, at) => at == index ? item with { Own = apart } : at == index + 1 ? item with { Own = false } : item)];
-        return ConfigEdits.Apply(config, current => ConfigEdits.WithItems(current, overlay, joined));
+            : ConfigEdits.Apply(placed.Config, current =>
+                ConfigEdits.WithItems(current, into, PillJoins.Dropped(current.Overlays[into], index, starts, texts)));
     }
 
     /// <summary>
@@ -326,7 +314,7 @@ public static class ItemEdits
     /// Gives every item of the item's pill the label, and no other item: the run of its label with pills or a single bar,
     /// the item alone with each. An item after them that showed their label without one of its own keeps showing it.
     /// </summary>
-    public static EditResult RenamePill(ThermiConfig config, string id, string label)
+    public static EditResult RenamePill(ThermiConfig config, string id, string label, Texts? texts = null)
     {
         if (ConfigEdits.Find(config, id) is not var (overlay, index))
         {
@@ -339,19 +327,8 @@ public static class ItemEdits
             return ConfigEdits.Refuse(config, Refusal.LabelEmpty);
         }
 
-        var items = config.Overlays[overlay].Items;
-        var labels = OverlayLayout.RunLabels(items);
-        var (first, last) = PillOf(config.Overlays[overlay], index);
-        var followers = last + 1;
-        while (followers < items.Count && OverlayLayout.LabelOf(items[followers]) is null)
-        {
-            followers++;
-        }
-
-        return ConfigEdits.Apply(config, current => ConfigEdits.WithItems(current, overlay, [.. items.Select((item, at) =>
-            at >= first && at <= last ? item with { Label = trimmed }
-            : at > last && at < followers ? item with { Label = labels[at] }
-            : item)]));
+        var renamed = PillJoins.Renamed(config.Overlays[overlay], PillOf(config.Overlays[overlay], index), trimmed, texts);
+        return ConfigEdits.Apply(config, current => ConfigEdits.WithItems(current, overlay, renamed));
     }
 
     /// <summary>The first and last item of the pill the item at <paramref name="index"/> is in, those a rename of its label changes.</summary>
