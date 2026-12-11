@@ -50,6 +50,66 @@ internal static class PillJoins
         return overlay with { Items = Kept([.. items.Take(to), .. moved.Select(item => item with { Own = false }), .. items.Skip(to)], starts) };
     }
 
+    /// <summary>
+    /// The overlay's items with the one at <paramref name="index"/>, dropped in the list before another, joining the pill it
+    /// lands within, as one of its label; on the first item of a pill set apart from a run of its label, starting that pill
+    /// in that item's stead, else the drop would leave it at the end of the run before, where it may already be; and between
+    /// two other pills, keeping its own.
+    /// </summary>
+    public static List<ItemConfig> Dropped(OverlayConfig overlay, int index)
+    {
+        var items = overlay.Items;
+        var runs = OverlayLayout.Runs([.. items.Where((_, at) => at != index)], overlay.Style.Layout);
+        if (runs.FirstOrDefault(run => run.First < index && index <= run.Last) is { Last: > 0 } within)
+        {
+            var label = OverlayLayout.LabelOf(items[index]) == within.Label ? items[index].Label : within.Label;
+            return [.. items.Select((item, at) => at == index ? item with { Label = label, Own = false } : item)];
+        }
+
+        var labels = OverlayLayout.RunLabels(items);
+        if (!items[index + 1].Own || labels[index] != labels[index + 1])
+        {
+            return [.. items];
+        }
+
+        var apart = index > 0 && labels[index - 1] == labels[index];
+        return [.. items.Select((item, at) => at == index ? item with { Own = apart } : at == index + 1 ? item with { Own = false } : item)];
+    }
+
+    /// <summary>
+    /// The items with the pill from <paramref name="pill"/>'s first to its last named <paramref name="label"/>, the items
+    /// after it that showed its label keeping it; named as a pill beside it, it joins that pill, as a run of one label is one
+    /// pill, but named as it was, it stays apart.
+    /// </summary>
+    public static List<ItemConfig> Renamed(IReadOnlyList<ItemConfig> items, (int First, int Last) pill, string label)
+    {
+        var labels = OverlayLayout.RunLabels(items);
+        var (first, last) = pill;
+        var followers = Followers(items, last);
+        var renamed = label != labels[first];
+        var joinsBefore = renamed && Shows(labels, first - 1, label);
+        var joinsAfter = renamed && Shows(labels, last + 1, label);
+        return [.. items.Select((item, at) =>
+        {
+            var named = at >= first && at <= last ? item with { Label = label } : at > last && at < followers ? item with { Label = labels[at] } : item;
+            return (at == first && joinsBefore) || (at == last + 1 && joinsAfter) ? named with { Own = false } : named;
+        })];
+    }
+
+    // Past the items after the pill's last that showed its label for want of one of their own.
+    private static int Followers(IReadOnlyList<ItemConfig> items, int last)
+    {
+        var followers = last + 1;
+        while (followers < items.Count && OverlayLayout.LabelOf(items[followers]) is null)
+        {
+            followers++;
+        }
+
+        return followers;
+    }
+
+    private static bool Shows(IReadOnlyList<string?> labels, int at, string label) => at >= 0 && at < labels.Count && labels[at] == label;
+
     /// <summary>The items that start a pill, as pills lay them out whatever the layout, which keeps them for when it comes back.</summary>
     public static HashSet<string> Starts(params OverlayConfig[] overlays) =>
         [.. overlays.SelectMany(overlay => OverlayLayout.Runs(overlay.Items, PillLayout.Pills).Select(run => overlay.Items[run.First].Id))];
