@@ -217,6 +217,7 @@ internal sealed class BridgeEnums : JsonConverterFactory
 [JsonSerializable(typeof(WindowView))]
 [JsonSerializable(typeof(ChartView))]
 [JsonSerializable(typeof(SpanAsk))]
+[JsonSerializable(typeof(Games.GamesView))]
 [JsonSerializable(typeof(OverlayPicture))]
 [JsonSerializable(typeof(LookSamples))]
 [JsonSerializable(typeof(IReadOnlyList<PresetView>))]

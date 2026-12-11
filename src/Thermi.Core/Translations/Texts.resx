@@ -3336,6 +3336,33 @@
   <data name="WindowText.HistoryExportFailed" xml:space="preserve">
     <value>The CSV file couldn&apos;t be written: another program may have it open, or its folder refused it. Close it, or pick another file.</value>
   </data>
+  <data name="WindowText.GamesPlayed" xml:space="preserve">
+    <value>Games played</value>
+  </data>
+  <data name="WindowText.GamesOff" xml:space="preserve">
+    <value>The history is off, so no game is kept. Turn it on in Settings.</value>
+  </data>
+  <data name="WindowText.GamesNone" xml:space="preserve">
+    <value>No game played yet. Each one shows here once it closes.</value>
+  </data>
+  <data name="WindowText.GameSummary" xml:space="preserve">
+    <value>{0} · played {1} · {2} FPS average · 1% low {3}</value>
+  </data>
+  <data name="WindowText.GameLongestFrame" xml:space="preserve">
+    <value>Longest frame</value>
+  </data>
+  <data name="WindowText.GameCpuTemperature" xml:space="preserve">
+    <value>Highest CPU temperature</value>
+  </data>
+  <data name="WindowText.GameGpuTemperature" xml:space="preserve">
+    <value>Highest GPU temperature</value>
+  </data>
+  <data name="WindowText.GameCpuPower" xml:space="preserve">
+    <value>Average CPU power</value>
+  </data>
+  <data name="WindowText.GameGpuPower" xml:space="preserve">
+    <value>Average GPU power</value>
+  </data>
   <data name="ChartText.SpanSummary" xml:space="preserve">
     <value>From {0} to {1}: lowest {2}, average {3}, highest {4}.</value>
   </data>

@@ -48,7 +48,7 @@
       "covers": ["R7"],
       "description": "Given the settings window's page with an FPS item, when its options show for a table of: sessions kept, a session chosen, and none with the history off, then the list shows the last sessions newest first, choosing one draws the chart over its span as a zoom with its other numbers beside it, and with none the list says the history is off.",
       "check": "TheFpsItemListsItsGames",
-      "passes": false
+      "passes": true
     }
   ]
 }

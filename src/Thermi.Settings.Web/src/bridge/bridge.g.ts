@@ -254,6 +254,25 @@ export interface Found {
   aliasMarks: Mark[];
 }
 
+export interface GameFact {
+  name: string;
+  value: string;
+}
+
+export interface GameRow {
+  game: string;
+  summary: string;
+  facts: GameFact[];
+  from: number;
+  to: number;
+  span: ChartSpan;
+}
+
+export interface GamesView {
+  sessions: GameRow[];
+  empty: string | null;
+}
+
 export type GraphStyle = 'auto' | 'none' | 'bars' | 'line';
 
 export type HistoryMode = 'on' | 'off';
@@ -704,6 +723,7 @@ export interface Bridge {
   chart(id: string): Promise<ChartView | null>;
   spanChart(id: string, ask: SpanAsk): Promise<ChartView | null>;
   exportSpan(id: string, ask: SpanAsk): Promise<string | null>;
+  games(id: string): Promise<GamesView | null>;
   historySize(): Promise<string>;
   clearHistory(): Promise<boolean>;
   exitThermi(): Promise<void>;
