@@ -15,6 +15,7 @@ import {
   setFake,
   settled,
   startingWith,
+  endingWith,
   test,
   text,
   texts,
@@ -61,7 +62,8 @@ const fansPage = (fans: 'balanced' | 'calibrating'): View => ({
     // C#'s first answer, or the page is measured while it still shows it is loading.
     await main.getByRole('switch').first().waitFor();
     if (fans === 'balanced') {
-      await main.getByRole('button', { name: say('FanText.Open').replace('{0}', say('LikelyName.CpuFan')) }).click();
+      // C#'s pseudo-language names the fan otherwise than the page's, so its first row is found by the rest of its name.
+      await main.getByRole('button', { name: endingWith(say('FanText.Open').split('{0}').at(-1) ?? '') }).first().click();
       await main.getByRole('button', { name: say('FanText.Advanced'), expanded: false }).click();
     }
   },

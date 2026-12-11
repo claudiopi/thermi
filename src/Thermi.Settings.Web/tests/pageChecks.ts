@@ -80,7 +80,16 @@ export function text(key: string, ...blanks: (string | number)[]): string {
 
 /** A name that starts with the given one, for rows whose name goes on with their place or count. */
 export function startingWith(name: string): RegExp {
-  return new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`);
+  return new RegExp(`^${escaped(name)}`);
+}
+
+/** A name that ends with the given one, for a row named by what C# names, as a fan, in a language of its own. */
+export function endingWith(name: string): RegExp {
+  return new RegExp(`${escaped(name)}$`);
+}
+
+function escaped(name: string): string {
+  return name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
 /** The pseudo-language: every text 40 % longer and in brackets, so a cut one shows. */
