@@ -289,7 +289,7 @@ internal static class AgentCommandLine
         };
         var name = new Argument<string?>("name") { Arity = ArgumentArity.ZeroOrOne, Description = "A part of the game's or program's name, as cyber." };
         var gamesLast = new Option<string?>("--last") { Description = "The span up to now, or to --to, as 12h or 7d; the last 30 days when none." };
-        var games = new Command("games", "Reads the summary of each game session kept beside the history: its game, time, FPS, 1 % low, longest frame and the PC's heat and power.")
+        var games = new Command("games", "Reads each game session kept beside the history: its game, time, FPS, 1 % low, longest frame, heat and power.")
         {
             name, gamesLast, from, to,
         };

@@ -1,24 +1,24 @@
 # 020-game-sessions: Tasks
 
-**Status**: draft, waiting for a person's approval. Progress: 0 of 7 tasks. Current block: B1.
+**Status**: approved by a person on 2026-12-11. Progress: 4 of 7 tasks. Current block: B5.
 
 Each step's layer: A1 to A4 and A6 in `Thermi.Tests`, on Core's rules and `Thermi.App`'s files with a fake clock and folders of the tests' own, the frames from the Zwift recordings spec 005 made; A5 in `Thermi.Tests` on the overlay's feed with a desktop of the test's own; A7 in the page's Playwright tests, its fake answering from the oracle.
 
 ## B1. Red first
 
-- [ ] T1. The acceptance tests, skipped until their code lands (R1–R11).
+- [x] T1. The acceptance tests, skipped until their code lands (R1–R11).
 
 ## B2. The rules, in Core
 
-- [ ] T2. `GameBook` and `GameSession`: a session's start, end and gaps, its sums of frames and of the metrics, its JSON line read back; the game's folder within its library (R1–R4, R10).
+- [x] T2. `GameBook` and `GameSession`: a session's start, end and gaps, its sums of frames and of the metrics, its JSON line read back; the game's folder within its library (R1–R4, R10).
 
 ## B3. The files and the overlay, in App
 
-- [ ] T3. The months' files beside the hours', appended under the history's lock, dropped and cleared with them; `GameFeed` telling the game and its name; `ArchiveRecorder` feeding the book and writing at a session's end and as `thermi` ends (R1, R5, R10).
+- [x] T3. The months' files beside the hours', appended as the minutes are, dropped and cleared with them; `GameFeed` telling the game and its name; `ArchiveRecorder` feeding the book and writing at a session's end and as `thermi` ends (R1, R5, R10).
 
 ## B4. The agents
 
-- [ ] T4. `thermi-cli games`, its MCP tool, its schema and `docs/agents` (R8, R9, R11).
+- [x] T4. `thermi-cli games`, its MCP tool, its schema and `docs/agents` (R8, R9, R11).
 
 ## B5. The window
 

@@ -26,6 +26,7 @@ It depends on nothing, Windows included: its target framework is `net10.0`, and 
 | `Frames` | Presents counted into frame rates, frame times and their 1 % and 0.1 % lows, and the game in front. |
 | `Ping` | The ping's sensor, why it reads nothing, and the host it pings, only while an item reads it. |
 | `Pipe` | The sensor pipe's and socket's lines: the catalog once, then the values; the broadcast that writes them to every client of each OS's service, and the one read it shares with the fans; the user and the process at a socket's other end; the feed a host reads them through; and a connection of the fans' door, Windows' pipe and Linux's socket alike. |
+| `Games` | A game session summed as it is played, from the first to the last second it was the game, its line in the games' files, and what `games` answers of them. |
 | `Archive` | The history kept on disk: each minute's summary, the hours rolled up from them, the file format, a span read back as periods, which series an item's chart reads, and the CSV. |
 | `Bridge` | The interface the settings page calls, and its wire. |
 | `Agents` | The answers of `thermi-cli`, the agents' contract; what the person lets agents do; and the window's AI agents section, how to connect one and what they changed. |

@@ -31,7 +31,8 @@ internal static class GameFiles
     {
         var name = Path.GetFileName(file);
         return name.Length >= Prefix.Length + MonthFormat.Length && name.StartsWith(Prefix, StringComparison.Ordinal)
-            && DateOnly.TryParseExact(name.AsSpan(Prefix.Length, MonthFormat.Length), MonthFormat, CultureInfo.InvariantCulture, DateTimeStyles.None, out var month)
+            && DateOnly.TryParseExact(
+                name.AsSpan(Prefix.Length, MonthFormat.Length), MonthFormat, CultureInfo.InvariantCulture, DateTimeStyles.None, out var month)
             ? month
             : null;
     }

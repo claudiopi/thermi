@@ -78,7 +78,8 @@ public static class HistoryReads
             _ => null,
         };
         var end = to ?? now;
-        var start = from ?? (end.UtcTicks - DateTimeOffset.UnixEpoch.UtcTicks > (last ?? otherwise ?? Span).Ticks ? end - (last ?? otherwise ?? Span) : DateTimeOffset.UnixEpoch);
+        var span = last ?? otherwise ?? Span;
+        var start = from ?? (end.UtcTicks - DateTimeOffset.UnixEpoch.UtcTicks > span.Ticks ? end - span : DateTimeOffset.UnixEpoch);
         error ??= start < DateTimeOffset.UnixEpoch ? "The history starts in 1970: --from is before it."
             : start >= end ? "The span ends before it starts: --from is not before --to."
             : null;
