@@ -88,35 +88,36 @@ public sealed partial class RepoRulesTests
         return badCalls.Concat(badNames);
     }
 
-    [GeneratedRegex(@"```mermaid\r?\n(?<body>.*?)```", RegexOptions.Singleline | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
+    [GeneratedRegex(@"```mermaid\r?\n(?<body>.*?)```", RegexOptions.Singleline | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: Linear)]
     private static partial Regex MermaidBlock();
 
-    [GeneratedRegex(@"(?<!`)`(?<span>[^`\r\n]+)`(?!`)", RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
+    [GeneratedRegex(@"(?<!`)`(?<span>[^`\r\n]+)`(?!`)", RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: Linear)]
     private static partial Regex CodeSpan();
 
-    [GeneratedRegex(@"^[\w.-]+(/[\w.-]+)*$", RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
+    [GeneratedRegex(@"^[\w.-]+(/[\w.-]+)*$", RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: Linear)]
     private static partial Regex FileLike();
 
     // A name in PascalCase with a small letter, maybe dotted, maybe called: `SensorMap`, `SensorMap.Read`, `Edit()`.
-    [GeneratedRegex(@"^[A-Z][A-Za-z0-9]*[a-z][A-Za-z0-9]*(\.[A-Z][A-Za-z0-9]*)*(\(\))?$", RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
+    [GeneratedRegex(@"^[A-Z][A-Za-z0-9]*[a-z][A-Za-z0-9]*(\.[A-Z][A-Za-z0-9]*)*(\(\))?$", RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: Linear)]
     private static partial Regex Name();
 
-    [GeneratedRegex(@"\b[A-Z][a-z0-9]+[A-Z][A-Za-z0-9]*(\.[A-Z][A-Za-z0-9]*)*\b", RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
+    [GeneratedRegex(@"\b[A-Z][a-z0-9]+[A-Z][A-Za-z0-9]*(\.[A-Z][A-Za-z0-9]*)*\b", RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: Linear)]
     private static partial Regex NameInText();
 
-    [GeneratedRegex(@"(?<name>[A-Z][\w.]*)\(", RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
+    [GeneratedRegex(@"(?<name>[A-Z][\w.]*)\(", RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: Linear)]
     private static partial Regex Call();
 
-    [GeneratedRegex(@"^participant\s+(?<id>\w+)(\s+as\s+(?<label>.+))?$", RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
+    [GeneratedRegex(@"^participant\s+(?<id>\w+)(\s+as\s+(?<label>.+))?$", RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: Linear)]
     private static partial Regex Participant();
 
-    [GeneratedRegex(@"^(?<from>\w+)\s*(-|--)(>>|>|x|\))[+-]?\s*(?<to>\w+)\s*:(?<text>.*)$", RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
+    [GeneratedRegex(@"^(?<from>\w+)\s*(-|--)(>>|>|x|\))[+-]?\s*(?<to>\w+)\s*:(?<text>.*)$", RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: Linear)]
     private static partial Regex Message();
 
     /// <summary>What the code declares and says: its types and their files, every word it uses, and its files' names.</summary>
     private sealed partial class CodeNames
     {
-        public required Dictionary<string, List<string>> Types { get; init; }
+        /// <summary>Each type's name, with the members its bodies declare.</summary>
+        public required Dictionary<string, HashSet<string>> Types { get; init; }
 
         public required HashSet<string> Words { get; init; }
 
@@ -127,7 +128,7 @@ public sealed partial class RepoRulesTests
         public static CodeNames Scan()
         {
             var files = RepoFiles(SearchedCode).ToList();
-            var types = new Dictionary<string, List<string>>(StringComparer.Ordinal);
+            var types = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
             var words = new HashSet<string>(StringComparer.Ordinal);
             var namespaces = new HashSet<string>(StringComparer.Ordinal);
             foreach (var file in files)
@@ -138,8 +139,8 @@ public sealed partial class RepoRulesTests
                 foreach (Match declared in Declared().Matches(text))
                 {
                     var type = declared.Groups["type"].Value;
-                    types.TryAdd(type, []);
-                    types[type].Add(BodyOf(text, declared.Index));
+                    types.TryAdd(type, new HashSet<string>(StringComparer.Ordinal));
+                    types[type].UnionWith(Member().Matches(BodyOf(text, declared.Index)).Select(member => member.Groups["member"].Value));
                 }
             }
 
@@ -168,9 +169,7 @@ public sealed partial class RepoRulesTests
                 return !Types.ContainsKey(parts[0]) && Array.TrueForAll(parts, Words.Contains);
             }
 
-            var member = Regex.Escape(parts[^1]);
-            var declares = $@"(?<=[\w>\]?)]\s+){member}\s*[(<{{=;,)]|^\s*{member}\s*[,=]?\s*$";
-            return declaring.Exists(body => Regex.IsMatch(body, declares, RegexOptions.Multiline, TimeSpan.FromSeconds(1)));
+            return declaring.Contains(parts[^1]);
         }
 
         // A type's own text: its declaration to the brace that closes its body, or to the semicolon of one without a body.
@@ -195,15 +194,21 @@ public sealed partial class RepoRulesTests
             return text[start..];
         }
 
-        [GeneratedRegex(@"\b[A-Za-z_][A-Za-z0-9_]*\b", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
+        [GeneratedRegex(@"\b[A-Za-z_][A-Za-z0-9_]*\b", RegexOptions.None, matchTimeoutMilliseconds: Linear)]
         private static partial Regex Word();
 
-        [GeneratedRegex(@"^namespace (?<name>[\w.]+);", RegexOptions.Multiline | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
+        [GeneratedRegex(@"^namespace (?<name>[\w.]+);", RegexOptions.Multiline | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: Linear)]
         private static partial Regex Namespace();
 
         [GeneratedRegex(@"\b(class|record|struct|interface|enum|function|type|const)\s+(?<type>[A-Z]\w*)", RegexOptions.ExplicitCapture,
-            matchTimeoutMilliseconds: 1000)]
+            matchTimeoutMilliseconds: Linear)]
         private static partial Regex Declared();
+
+        // A member a body declares: a method's, property's, field's or record parameter's name after its type, or an enum value
+        // on a line of its own.
+        [GeneratedRegex(@"(?<=[\w>\]?)]\s+)(?<member>\w+)\s*[(<{=;,)]|^\s*(?<member>\w+)\s*[,=]?\s*$", RegexOptions.Multiline | RegexOptions.ExplicitCapture,
+            matchTimeoutMilliseconds: Linear)]
+        private static partial Regex Member();
     }
 
     private static IEnumerable<string> DirectoriesUnder(string folder) =>

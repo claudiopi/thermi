@@ -141,30 +141,30 @@ public sealed partial class RepoRulesTests
     [GeneratedRegex(
         @"\b(test(\.(skip|fixme|fail|describe))?|describe)\(\s*(?<quote>['""`])(?<name>[A-Z]\w+)\k<quote>\s*,",
         RegexOptions.ExplicitCapture,
-        matchTimeoutMilliseconds: 1000)]
+        matchTimeoutMilliseconds: Linear)]
     private static partial Regex PlaywrightTest();
 
-    [GeneratedRegex(@"\btables? of [^()]*?\((?<cases>[^()]*)\)", RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
+    [GeneratedRegex(@"\btables? of [^()]*?\((?<cases>[^()]*)\)", RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: Linear)]
     private static partial Regex StepTable();
 
     // A draft names the tests it will need; they exist once it is approved, before any code.
-    [GeneratedRegex(@"^[A-Z]\w+$", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
+    [GeneratedRegex(@"^[A-Z]\w+$", RegexOptions.None, matchTimeoutMilliseconds: Linear)]
     private static partial Regex TestName();
 
     // A requirement line of a spec, like "- R3. Each meter turns yellow ...".
-    [GeneratedRegex(@"^- (?<id>R\d+)\. ", RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
+    [GeneratedRegex(@"^- (?<id>R\d+)\. ", RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: Linear)]
     private static partial Regex Requirement();
 
     // The line under a requirement, like "  Release check: Costs at rest.".
-    [GeneratedRegex(@"^  (?<kind>Release check|Hardware report): (?<name>.+)\.$", RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
+    [GeneratedRegex(@"^  (?<kind>Release check|Hardware report): (?<name>.+)\.$", RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: Linear)]
     private static partial Regex PersonCheck();
 
     // A check of docs/RELEASES.md, the first cell of its table's row, like "| **Costs at rest** | ...".
-    [GeneratedRegex(@"^\| \*\*(?<name>[^*]+)\*\* \|", RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
+    [GeneratedRegex(@"^\| \*\*(?<name>[^*]+)\*\* \|", RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: Linear)]
     private static partial Regex ReleaseCheck();
 
     // An item of the hardware report, an option of what was tried, like "- label: "Arm64: the machine MSI installs ..."".
-    [GeneratedRegex(@"^\s*- label: ""?(?<name>[^:""]+):", RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
+    [GeneratedRegex(@"^\s*- label: ""?(?<name>[^:""]+):", RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: Linear)]
     private static partial Regex HardwareItem();
 
     // A test method: a line with [Fact] or [Theory], then the lines of other attributes, which a long row wraps over
@@ -172,6 +172,6 @@ public sealed partial class RepoRulesTests
     [GeneratedRegex(
         @"\[(Fact|Theory)\b[^\n]*\n((?!\s*public\s)[^\n]*\n)*?\s*public\s+(async\s+)?(void|Task)\s+(?<name>\w+)\s*\(",
         RegexOptions.ExplicitCapture,
-        matchTimeoutMilliseconds: 1000)]
+        matchTimeoutMilliseconds: Linear)]
     private static partial Regex TestMethod();
 }

@@ -20,6 +20,11 @@ public sealed partial class RepoRulesTests
 
     private static readonly string Root = TestFiles.Root;
 
+    // No rule's pattern backtracks on the repo's own files: the doc names' scan, which runs the most, takes 12 ms at most on a
+    // file, a 167 kB resx. A minute stops only a pattern that does, where a second failed whenever a busy machine stalled the
+    // test.
+    private const int Linear = 60_000;
+
     private static readonly string[] SkippedFolders =
         ["bin", "obj", ".git", ".vs", "TestResults", "artifacts", "worktrees", "node_modules", "dist", "test-results", "playwright-report", ".wrangler"];
 
@@ -126,7 +131,7 @@ public sealed partial class RepoRulesTests
     }
 
     // A WPF namespace; Windows Forms shares the prefix but is not WPF.
-    [GeneratedRegex(@"\bSystem\.Windows\b(?!\.Forms\b)", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
+    [GeneratedRegex(@"\bSystem\.Windows\b(?!\.Forms\b)", RegexOptions.None, matchTimeoutMilliseconds: Linear)]
     private static partial Regex Wpf();
 
     [Fact]
@@ -278,7 +283,7 @@ public sealed partial class RepoRulesTests
             .Select(file => (Relative(file), File.ReadAllLines(file)))
             .Select(brief => (brief.Item1, brief.Item2.FirstOrDefault() == "---" ? brief.Item2.Skip(1).TakeWhile(line => line != "---").ToArray() : []));
 
-    [GeneratedRegex(@"\bNU\d{4}\b", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
+    [GeneratedRegex(@"\bNU\d{4}\b", RegexOptions.None, matchTimeoutMilliseconds: Linear)]
     private static partial Regex NuGetWarning();
 
     // A path out of the repo breaks on every other clone, with errors far from the cause.
@@ -295,11 +300,11 @@ public sealed partial class RepoRulesTests
     }
 
     // A relative path in a build file that climbs at least one folder, like "..\..\src\x.csproj".
-    [GeneratedRegex(@"""(?<path>(\.\.[\\/])+[^""]*)""", RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
+    [GeneratedRegex(@"""(?<path>(\.\.[\\/])+[^""]*)""", RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: Linear)]
     private static partial Regex MsBuildPath();
 
     // A backticked repo path with a folder and an extension, like `src/Thermi.Core/Sensors/Reading.cs`.
-    [GeneratedRegex(@"`(?<path>(?:src|tests|docs|scripts|\.github|\.claude)/[\w./-]+)`", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
+    [GeneratedRegex(@"`(?<path>(?:src|tests|docs|scripts|\.github|\.claude)/[\w./-]+)`", RegexOptions.None, matchTimeoutMilliseconds: Linear)]
     private static partial Regex CitedPath();
 
     // A repo path or a project file that code or its comments name, like src/Thermi.Windows/Program.cs or Thermi.Core.csproj,
@@ -307,18 +312,18 @@ public sealed partial class RepoRulesTests
     [GeneratedRegex(
         @"(?<![\w./\\-])(?<path>(?:src|tests|docs|scripts)/[\w.-]+(?:/[\w.-]+)*|[A-Z][\w.]*\.(?:csproj|wixproj))(?![\w$*{<./-])",
         RegexOptions.ExplicitCapture,
-        matchTimeoutMilliseconds: 1000)]
+        matchTimeoutMilliseconds: Linear)]
     private static partial Regex CodePath();
 
     // A drive path other than the standard install folders, like a user profile or a work folder.
-    [GeneratedRegex(@"\b[A-Za-z]:[\\/](?!Program Files|Windows[\\/])", RegexOptions.IgnoreCase, matchTimeoutMilliseconds: 1000)]
+    [GeneratedRegex(@"\b[A-Za-z]:[\\/](?!Program Files|Windows[\\/])", RegexOptions.IgnoreCase, matchTimeoutMilliseconds: Linear)]
     private static partial Regex AbsoluteLocalPath();
 
     // Process history in a comment: issue or spec numbers, or words that announce it will change.
     [GeneratedRegex(
         @"//.*(\b(SPEC|BUG|DEF|ISSUE)-?\d+|#\d+\b|\(R\d+\)|\bfor now\b|\btemporar(y|ily)\b|\bwill be (migrated|removed|replaced)\b)",
         RegexOptions.IgnoreCase | RegexOptions.ExplicitCapture,
-        matchTimeoutMilliseconds: 1000)]
+        matchTimeoutMilliseconds: Linear)]
     private static partial Regex HistoryComment();
 
     private static IEnumerable<string> CommentFindings(string file, string[] lines)
