@@ -1,6 +1,7 @@
 using Thermi.Core.Fans;
 using Thermi.Core.Fans.Page;
 using Thermi.Core.Sensors;
+using Thermi.Core.Translations;
 
 namespace Thermi.Tests.Acceptance;
 
@@ -112,9 +113,21 @@ public sealed partial class FanControlTests
         var hottest = sources.MaxBy(id => Value(shown, id));
         Assert.Equal(sources, page.Fans[0].Sources);
         Assert.Equal((true, Value(shown, hottest!), PartOf(hottest!)), (page.Fans[0].Settable, page.Fans[0].Temperature, page.Fans[0].Follows));
+        Named(held.Fans, steps[^1], shown, page, gigabyte);
         Assert.All(
             Page(held.Fans, steps[^1], null).Fans,
             fan => Assert.Equal((PartLimits.Default - FanCurves.RampTo, null), (fan.Least[^1].Temperature, fan.Temperature)));
+    }
+
+    // Each fan is named as the catalog names its speed, in the person's language: the name they gave it, else what the
+    // board's input likely is, as the Gigabyte board's CPU fan, else the library's; the fan calibrating reads as its row.
+    private static void Named(List<FanSetup> fans, IReadOnlyList<FanDecision> decisions, Snapshot shown, FansPageView page, bool gigabyte)
+    {
+        var spanish = Texts.Of("es");
+        var own = new Dictionary<string, string> { [page.Fans[gigabyte ? 1 : 0].Fan!] = "Mine" };
+        var named = Page(fans, decisions, shown, spanish, own, new FanCalibrating(fans[0].Control, 1, 2));
+        Assert.Equal(gigabyte ? [spanish.Of(LikelyName.CpuFan), "Mine"] : ["Mine"], named.Fans.Take(gigabyte ? 2 : 1).Select(fan => fan.Name));
+        Assert.Equal(named.Fans[0].Name, named.Calibrating?.Name);
     }
 
     // The part a curve's temperature is of, as the page names what the fan follows.
@@ -127,10 +140,17 @@ public sealed partial class FanControlTests
 
     // The settings window's Fans page for the fans held, each offered, as a service answers them at a second's decisions:
     // fans.json marks a fan's stall as it stalls, and a known fan program is named while it runs.
-    private static FansPageView Page(IReadOnlyList<FanSetup> fans, IReadOnlyList<FanDecision> decisions, Snapshot? shown) =>
+    private static FansPageView Page(
+        IReadOnlyList<FanSetup> fans,
+        IReadOnlyList<FanDecision> decisions,
+        Snapshot? shown,
+        Texts? texts = null,
+        IReadOnlyDictionary<string, string>? own = null,
+        FanCalibrating? calibrating = null) =>
         FansPage.Of(
             new FanView(On: true)
             {
+                Calibrating = calibrating,
                 Program = decisions.Any(decision => decision.State == FanState.FanProgram) ? "FanControl.exe" : null,
                 Fans =
                 [
@@ -149,7 +169,9 @@ public sealed partial class FanControlTests
                 ],
             },
             null,
-            shown);
+            shown,
+            texts: texts,
+            own: own);
 
     // A fan as fans.json keeps it, calibrated on this board's chip, with fan control on.
     private static FanSetup Kept(Board board, string control, FanChoice choice, CalibratedFan? calibration) =>

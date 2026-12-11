@@ -62,7 +62,7 @@ internal partial class PageBridge : IWindowBridge, IDisposable
         _looks = new WindowLooks(editor, new SavedStyles(ConfigStore.StylesFolder(start.SettingsPath)), host, Tell);
         _watch = new PageWatch(_sensors, host, start.Time, onTurn, Tell, Arrived);
         _processes = new WindowProcesses(host.Processes(), start.Time, start.Log);
-        _fans = new Fans.WindowFans(host.Fans(), () => _sensors.Latest);
+        _fans = new Fans.WindowFans(host.Fans(), () => _sensors.Latest, () => (_texts, _editor.Config.SensorNames));
         editor.Settle = (before, after) => _views.Settled(before, after, _texts, host.Screens());
         editor.Changed += (_, _) => Edited();
     }

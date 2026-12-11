@@ -1,4 +1,5 @@
 using Thermi.Core.Sensors;
+using Thermi.Core.Translations;
 
 namespace Thermi.Core.Fans.Page;
 
@@ -10,14 +11,26 @@ public static class FansPage
 {
     /// <summary>
     /// The page for the service's answer, or null where it gave none; <paramref name="host"/> for what this PC lacks, and
-    /// <paramref name="driver"/> where this OS's sensors read the board's chip through a driver thermi offers.
+    /// <paramref name="driver"/> where this OS's sensors read the board's chip through a driver thermi offers. Each fan is
+    /// named as the catalog names its speed, in <paramref name="texts"/>, by the person's <paramref name="own"/> name first.
     /// </summary>
-    public static FansPageView Of(FanView? answer, FansBlocked? host, Snapshot? shown, bool driver = false)
+    public static FansPageView Of(
+        FanView? answer,
+        FansBlocked? host,
+        Snapshot? shown,
+        bool driver = false,
+        Texts? texts = null,
+        IReadOnlyDictionary<string, string>? own = null)
     {
+        string Named(string? fan, string name)
+        {
+            return fan is null ? name : SensorNames.Shown(shown, fan, name, own, texts ?? Texts.English);
+        }
+
         if (host is { } lacks)
         {
             // A Mac lists its fans as it reads them, and sets none.
-            return new FansPageView(false) { Blocked = lacks, Fans = lacks == FansBlocked.Mac ? Read(shown) : [] };
+            return new FansPageView(false) { Blocked = lacks, Fans = lacks == FansBlocked.Mac ? Read(shown, own, texts ?? Texts.English) : [] };
         }
 
         if (answer is null)
@@ -38,12 +51,12 @@ public static class FansPage
             Program = answer.Program,
             All = answer.All.Mode,
             Uncalibrated = answer.On && WaitsForCalibration(answer),
-            Calibrating = Calibrating(answer),
+            Calibrating = Calibrating(answer, Named),
             Temperatures = Temperatures(shown),
             GiveBack = answer.Fans.Any(fan => fan.State == FanState.NoWayBack),
             Fans =
             [
-                .. offered.Select(fan => Row(fan, answer, limit, cpu, shown)),
+                .. offered.Select(fan => Row(fan, answer, limit, cpu, shown) with { Name = Named(fan.Fan, fan.Name) }),
                 .. answer.Lost.Select(id => new FanRow(id, id) { Lost = true, State = FanState.NoWayBack }),
             ],
         };
@@ -61,9 +74,12 @@ public static class FansPage
         : driver && shown is not null && SensorMap.DriverMayBeMissing(shown) ? FansBlocked.DriverMissing
         : FansBlocked.NoFanOffered;
 
-    private static FansCalibrating? Calibrating(FanView answer) =>
+    private static FansCalibrating? Calibrating(FanView answer, Func<string?, string, string> named) =>
         answer.Calibrating is { } now
-            ? new FansCalibrating(answer.Fans.FirstOrDefault(fan => fan.Id == now.Control)?.Name ?? now.Control, now.At, now.Of)
+            ? new FansCalibrating(
+                answer.Fans.FirstOrDefault(fan => fan.Id == now.Control) is { } fan ? named(fan.Fan, fan.Name) : now.Control,
+                now.At,
+                now.Of)
             : null;
 
     private static IReadOnlyList<FanTemperature> Temperatures(Snapshot? shown)
@@ -87,9 +103,10 @@ public static class FansPage
             .Concat(PartLimits.Board(shown));
 
     // The fans a snapshot reads, by their speed's sensor: none set, each only shown.
-    private static IReadOnlyList<FanRow> Read(Snapshot? shown) =>
+    private static IReadOnlyList<FanRow> Read(Snapshot? shown, IReadOnlyDictionary<string, string>? own, Texts texts) =>
         [
-            .. (shown?.Sensors ?? []).Where(sensor => sensor.Type == nameof(SensorKind.Fan)).Select(sensor => new FanRow(sensor.Id, sensor.Name)
+            .. (shown?.Sensors ?? []).Where(sensor => sensor.Type == nameof(SensorKind.Fan))
+                .Select(sensor => new FanRow(sensor.Id, SensorNames.Of(sensor, sensor.Id, own, texts).Shown)
             {
                 Speed = SensorMap.ReadingOf(sensor)?.Usable,
             }),

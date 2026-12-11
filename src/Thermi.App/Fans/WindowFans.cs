@@ -2,14 +2,16 @@ using System.Text;
 using Thermi.Core.Fans;
 using Thermi.Core.Fans.Page;
 using Thermi.Core.Sensors;
+using Thermi.Core.Translations;
 
 namespace Thermi.App.Fans;
 
 /// <summary>
 /// What the settings window's Fans page asks: each message checked as the service's door checks it, sent, and the answer
-/// made the page by Core. A host with no fans is one whose OS thermi sets none of, as a Mac.
+/// made the page by Core, each fan named in the window's language and by the person's names. A host with no fans is one
+/// whose OS thermi sets none of, as a Mac.
 /// </summary>
-internal sealed class WindowFans(IFans? fans, Func<Snapshot?> shown)
+internal sealed class WindowFans(IFans? fans, Func<Snapshot?> shown, Func<(Texts Texts, IReadOnlyDictionary<string, string>? Own)> names)
 {
     private static readonly FanMessage Read = new(FanMessageKind.Read);
 
@@ -51,7 +53,8 @@ internal sealed class WindowFans(IFans? fans, Func<Snapshot?> shown)
     {
         if (fans is null || fans.Blocked is not null)
         {
-            return FansPage.Of(null, fans?.Blocked ?? FansBlocked.Mac, shown());
+            var (texts, own) = names();
+            return FansPage.Of(null, fans?.Blocked ?? FansBlocked.Mac, shown(), texts: texts, own: own);
         }
 
         // A message the door would refuse is never sent, and one the service refused answers no fans: either way the page
@@ -64,6 +67,7 @@ internal sealed class WindowFans(IFans? fans, Func<Snapshot?> shown)
             answer = await fans.AskAsync(Read);
         }
 
-        return FansPage.Of(answer, null, shown(), fans.OffersDriver) with { Refused = refused && answer is not null };
+        var (words, mine) = names();
+        return FansPage.Of(answer, null, shown(), fans.OffersDriver, words, mine) with { Refused = refused && answer is not null };
     }
 }
