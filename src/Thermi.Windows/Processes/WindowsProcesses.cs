@@ -42,6 +42,10 @@ internal sealed class WindowsProcesses(bool asksEndRight = true) : IProcesses
     // note each handle opened on its process with that right.
     private Dictionary<(int Id, long Started), bool> _mayEnd = [];
 
+    // The last list's buffer, a few megabytes on the large object heap, read into again: a critical value's tooltip lists
+    // the processes every other second, and a new buffer each time would make that much garbage, and a full collection.
+    private byte[] _buffer = [];
+
     public HostOs Os => HostOs.Windows;
 
     // An administrator's token, raised by UAC or with UAC off, or SYSTEM's, could end what the person cannot.
@@ -69,7 +73,7 @@ internal sealed class WindowsProcesses(bool asksEndRight = true) : IProcesses
         return new ProcessListing(processes, Environment.ProcessorCount);
     }
 
-    public void Forget() => _mayEnd = [];
+    public void Forget() => (_mayEnd, _buffer) = ([], []);
 
     public SystemMonitor? Monitor => SystemMonitor.TaskManager;
 
@@ -134,22 +138,26 @@ internal sealed class WindowsProcesses(bool asksEndRight = true) : IProcesses
     }
 
     // The whole list, in a buffer grown until it fits, as processes start while it is read; none where Windows answers no list.
-    private static unsafe byte[]? Read()
+    private unsafe byte[]? Read()
     {
-        var size = FirstSize;
+        var size = Math.Max(FirstSize, _buffer.Length);
         while (true)
         {
-            var buffer = new byte[size];
+            if (_buffer.Length != size)
+            {
+                _buffer = new byte[size];
+            }
+
             uint needed = 0;
             NTSTATUS status;
-            fixed (byte* at = buffer)
+            fixed (byte* at = _buffer)
             {
                 status = global::Windows.Wdk.PInvoke.NtQuerySystemInformation(SYSTEM_INFORMATION_CLASS.SystemProcessInformation, at, (uint)size, ref needed);
             }
 
             if (status.SeverityCode == NTSTATUS.Severity.Success)
             {
-                return buffer;
+                return _buffer;
             }
 
             if (status.Value != TooSmall || size >= LargestSize)
