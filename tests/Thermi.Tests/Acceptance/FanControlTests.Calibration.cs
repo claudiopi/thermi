@@ -82,7 +82,8 @@ public sealed partial class FanControlTests
 
             // The CPU's own reads no number and the board's reading of it rises 20 °C for a few seconds, again as the fan
             // looks for its start, of 30 % here, rises 10 °C each time it goes on, climbs 4 °C a minute for good, or swings
-            // as the 9950X's at rest, which never pauses it; a suspend;
+            // as the 9950X's at rest, which never pauses it, or climbs slowly to 2 °C under its limit, as its first minute
+            // climbs with it; a suspend;
             // snapshots that stop; the CPU's temperature lost; the fan's speed lost once it is paired; and a known fan
             // program that starts, which every fan is given back to, the one calibrating too.
             _ =>
@@ -92,6 +93,7 @@ public sealed partial class FanControlTests
                 ("rises-each-time", new Calibrated(CalibrationOutcome.Rose) { Duty = 100 }),
                 ("never-calm", new Calibrated(CalibrationOutcome.NeverCalm) { Duty = 100 }),
                 ("at-rest", new Calibrated(CalibrationOutcome.Paired, IntelFan, 20, 25)),
+                ("slow-climb", new Calibrated(CalibrationOutcome.NeverCalm) { Duty = 100 }),
                 ("suspend", new Calibrated(CalibrationOutcome.Suspended) { Duty = 100 }),
                 ("readings-stop", new Calibrated(CalibrationOutcome.ReadingsStopped) { Duty = 100 }),
                 ("cpu-lost", new Calibrated(CalibrationOutcome.NoCpuTemperature) { Duty = 100 }),
@@ -269,6 +271,7 @@ public sealed partial class FanControlTests
         "rises-each-time" => RiseOnceGoing(board, rises),
         "never-calm" => (second, _) => Put(board, IntelBoardCpu, second < 7 ? 50 : 61 + (second / 15)),
         "at-rest" => Put(board, IntelBoardCpu, AtRest[0]) ? (second, _) => Put(board, IntelBoardCpu, AtRest[second % AtRest.Length]) : null,
+        "slow-climb" => Put(board, IntelBoardCpu, 80) ? (second, _) => Put(board, IntelBoardCpu, Math.Min(98, 80 + (0.3 * second))) : null,
         _ => null,
     };
 

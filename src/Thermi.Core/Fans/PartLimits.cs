@@ -107,9 +107,13 @@ public static partial class PartLimits
         where value is not null
         select (part.Id, value.Value);
 
-    /// <summary>The CPU's temperatures and each GPU's that read, each with its limit.</summary>
+    /// <summary>
+    /// The CPU's temperatures and each GPU's that read, each with its limit, but the board's reading of the CPU while the CPU's
+    /// own reads, which, as in <see cref="CpuReading"/>, is held to none.
+    /// </summary>
     public static IEnumerable<(string Id, double Value, double Limit)> Readings(Snapshot snapshot) =>
-        CpuReadings(snapshot).Select(part => (part.Id, part.Value, CpuLimit(snapshot))).Concat(GpuReadings(snapshot));
+        CpuReadings(snapshot).Select((part, index) => (part.Id, part.Value, index == 0 ? CpuLimit(snapshot) : double.PositiveInfinity))
+            .Concat(GpuReadings(snapshot));
 
     /// <summary>Each GPU's temperatures that read, each with its limit.</summary>
     public static IEnumerable<(string Id, double Value, double Limit)> GpuReadings(Snapshot snapshot) =>
@@ -190,8 +194,6 @@ public sealed class PartAverages(TimeProvider time, TimeSpan keep)
         _reads.Add((now, [.. PartLimits.Readings(snapshot)]));
         _reads.RemoveAll(read => time.GetElapsedTime(read.At, now) > keep);
     }
-
-    public void Clear() => _reads.Clear();
 
     /// <summary>
     /// Each part's average, with its limit, over the readings that came from <paramref name="newest"/> ago to before

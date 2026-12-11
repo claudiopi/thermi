@@ -42,9 +42,12 @@ public sealed class FanCalibration
     /// <summary>How far under its part's limit every temperature is for a calibration to start.</summary>
     public const double Margin = 15;
 
-    /// <summary>How far a temperature's average over 5 s rises over its average in the minute the calibration started or went
-    /// on before it pauses: past the 7.6 °C a Ryzen 9950X at rest rose by, and reached in 3 s by a load raising it 20 °C.</summary>
+    /// <summary>How far a temperature's average over 5 s rises over its first minute's before it pauses: past the 7.6 °C a
+    /// Ryzen 9950X at rest rose by, and reached in 3 s by a load raising it 20 °C.</summary>
     public const double MostRise = 10;
+
+    /// <summary>How near its limit that average comes before it pauses, as a slow climb lifts its first minute's with it.</summary>
+    public const double Hottest = 10;
 
     private static readonly TimeSpan RiseSpan = TimeSpan.FromSeconds(5);
     private static readonly TimeSpan RiseFrom = TimeSpan.FromMinutes(1);
@@ -97,7 +100,6 @@ public sealed class FanCalibration
         (_control, _pump, _time) = (control, pump, time);
         _parts = [.. PartLimits.Readings(snapshot).Select(part => part.Id)];
         _temperatures = new PartAverages(time, RiseFrom + RiseSpan);
-        _temperatures.Add(snapshot);
         var sensor = SensorMap.Find(snapshot, control);
         _chip = sensor?.Hardware;
         _card = FanRules.OnCard(control) ? FanRules.DeviceOf(control) : null;
@@ -167,15 +169,15 @@ public sealed class FanCalibration
         }
     }
 
-    // A rise is judged on the parts that read as it started, against their average over its first minute, or since, until then.
+    // A rise is judged on the parts that read as it started, against their first minute's average, or the calm minute's it went on after.
     private CalibrationOutcome? Hazard(Snapshot snapshot, Dictionary<string, double> speeds)
     {
         _temperatures.Add(snapshot);
         var (now, from) = (_temperatures.Average(TimeSpan.Zero, RiseSpan), _from ?? _temperatures.Average(RiseSpan, TimeSpan.MaxValue));
         _from ??= _temperatures.Kept >= RiseFrom ? from : null;
         return !PartLimits.CpuReadings(snapshot).Any(part => _parts.Contains(part.Id)) ? CalibrationOutcome.NoCpuTemperature
-            : now.Any(part => _parts.Contains(part.Key) && from.TryGetValue(part.Key, out var at) && part.Value.Value - at.Value >= MostRise)
-                ? CalibrationOutcome.Rose
+            : now.Any(part => _parts.Contains(part.Key) && (part.Value.Value >= part.Value.Limit - Hottest
+                || (from.TryGetValue(part.Key, out var at) && part.Value.Value - at.Value >= MostRise))) ? CalibrationOutcome.Rose
             : _fan is not null && !speeds.ContainsKey(_fan) ? CalibrationOutcome.SpeedLost
             : null;
     }
@@ -196,7 +198,7 @@ public sealed class FanCalibration
         _pauses++;
     }
 
-    // Once calm, it goes on at the duty it left, judging a rise from the temperatures it reads from then.
+    // Once calm, it goes on at the duty it left, judging a rise from the calm minute's average.
     private void Wait(Snapshot snapshot, CalmWatch calm, long now)
     {
         if (!PartLimits.CpuReadings(snapshot).Any())
@@ -205,8 +207,7 @@ public sealed class FanCalibration
         }
         else if (calm.Add(snapshot))
         {
-            _temperatures.Clear();
-            (Duty, _dutyAt, _steady, _last, _calm, _from) = (_resume, now, 0, null, null, null);
+            (Duty, _dutyAt, _steady, _last, _calm, _from) = (_resume, now, 0, null, null, calm.Last);
         }
         else if (calm.Spent)
         {

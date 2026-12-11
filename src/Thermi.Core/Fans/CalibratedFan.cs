@@ -23,7 +23,10 @@ public enum CalibrationOutcome
     /// <summary>Neither the CPU's temperature nor the board's reading of it read: it never started, or went to 100 % and stopped.</summary>
     NoCpuTemperature,
 
-    /// <summary>A temperature rose 5 °C since it started or went on, a fourth time: the fan went to 100 % and it stopped.</summary>
+    /// <summary>
+    /// A temperature's average over 5 s rose 10 °C over its first minute's since it started or went on, or came within 10 °C of
+    /// its limit, a fourth time: the fan went to 100 % and it stopped.
+    /// </summary>
     Rose,
 
     /// <summary>The PC went to sleep: the fan went to 100 % and it stopped.</summary>
@@ -161,6 +164,9 @@ public sealed class CalmWatch(TimeProvider time)
     /// <summary>Whether it waited past <see cref="MostWait"/>.</summary>
     public bool Spent => time.GetElapsedTime(_from) > MostWait;
 
+    /// <summary>Each temperature's average over the last <see cref="Calm"/>, with its limit.</summary>
+    public Dictionary<string, (double Value, double Limit)> Last => _parts.Average(TimeSpan.Zero, Calm);
+
     /// <summary>Takes a snapshot, and says whether the temperatures held still over the last two <see cref="Calm"/>s.</summary>
     public bool Add(Snapshot snapshot)
     {
@@ -170,7 +176,7 @@ public sealed class CalmWatch(TimeProvider time)
             return false;
         }
 
-        var (last, before) = (_parts.Average(TimeSpan.Zero, Calm), _parts.Average(Calm, 2 * Calm));
+        var (last, before) = (Last, _parts.Average(Calm, 2 * Calm));
         return last.Count == before.Count && last.All(part => part.Value.Value <= part.Value.Limit - FanCalibration.Margin
             && before.TryGetValue(part.Key, out var was) && Math.Abs(part.Value.Value - was.Value) <= Band);
     }
