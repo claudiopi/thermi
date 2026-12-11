@@ -230,10 +230,7 @@ internal sealed class WindowViews(WindowEditor editor, ISensorFeed sensors, Read
     // else its metric's name.
     private static string? WarnByName(WarnByConfig? warnBy, Snapshot known, Texts texts, IReadOnlyDictionary<string, string>? own) =>
         warnBy is null ? null
-        : warnBy.Sensor is { } sensor
-            ? (SensorMap.Find(known, sensor) is { } found
-                ? SensorNames.Of(found, sensor, own, texts).Shown
-                : own?.GetValueOrDefault(sensor) ?? sensor)
+        : warnBy.Sensor is { } sensor ? SensorNames.Shown(known, sensor, sensor, own, texts)
         : Metrics.Find(warnBy.Metric ?? warnBy.Auto) is { } metric ? texts.Of(metric.Name)
         : warnBy.Metric;
 

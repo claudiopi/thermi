@@ -4,7 +4,7 @@ import { axeViolations, expect, fakeOf, fakeState, openWindow, test, text, type 
 // Spec 019's page, against the fans the real bridge answers from the oracle's fake service: every state, choice and curve
 // it shows is C#'s.
 
-const fan1 = 'Fan #1';
+const fan1 = text('LikelyName.CpuFan');
 
 async function openFans(page: Page, fans: FansScene): Promise<Locator> {
   await openWindow(page, fakeState({ fans }));

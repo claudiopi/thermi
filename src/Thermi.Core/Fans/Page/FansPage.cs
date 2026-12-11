@@ -24,13 +24,13 @@ public static class FansPage
     {
         string Named(string? fan, string name)
         {
-            return fan is not null && shown is not null && SensorMap.Find(shown, fan) is { } sensor ? SensorNames.Of(sensor, fan, own, texts).Shown : name;
+            return fan is null ? name : SensorNames.Shown(shown, fan, name, own, texts ?? Texts.English);
         }
 
         if (host is { } lacks)
         {
             // A Mac lists its fans as it reads them, and sets none.
-            return new FansPageView(false) { Blocked = lacks, Fans = lacks == FansBlocked.Mac ? Read(shown, Named) : [] };
+            return new FansPageView(false) { Blocked = lacks, Fans = lacks == FansBlocked.Mac ? Read(shown, own, texts ?? Texts.English) : [] };
         }
 
         if (answer is null)
@@ -103,9 +103,10 @@ public static class FansPage
             .Concat(PartLimits.Board(shown));
 
     // The fans a snapshot reads, by their speed's sensor: none set, each only shown.
-    private static IReadOnlyList<FanRow> Read(Snapshot? shown, Func<string?, string, string> named) =>
+    private static IReadOnlyList<FanRow> Read(Snapshot? shown, IReadOnlyDictionary<string, string>? own, Texts texts) =>
         [
-            .. (shown?.Sensors ?? []).Where(sensor => sensor.Type == nameof(SensorKind.Fan)).Select(sensor => new FanRow(sensor.Id, named(sensor.Id, sensor.Name))
+            .. (shown?.Sensors ?? []).Where(sensor => sensor.Type == nameof(SensorKind.Fan))
+                .Select(sensor => new FanRow(sensor.Id, SensorNames.Of(sensor, sensor.Id, own, texts).Shown)
             {
                 Speed = SensorMap.ReadingOf(sensor)?.Usable,
             }),

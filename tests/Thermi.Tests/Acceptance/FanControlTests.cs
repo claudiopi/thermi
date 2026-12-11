@@ -120,13 +120,14 @@ public sealed partial class FanControlTests
     }
 
     // Each fan is named as the catalog names its speed, in the person's language: the name they gave it, else what the
-    // board's input likely is, as the Gigabyte board's CPU fan, else the library's.
-    private static void Named(IReadOnlyList<FanSetup> fans, IReadOnlyList<FanDecision> decisions, Snapshot shown, FansPageView page, bool gigabyte)
+    // board's input likely is, as the Gigabyte board's CPU fan, else the library's; the fan calibrating reads as its row.
+    private static void Named(List<FanSetup> fans, IReadOnlyList<FanDecision> decisions, Snapshot shown, FansPageView page, bool gigabyte)
     {
         var spanish = Texts.Of("es");
         var own = new Dictionary<string, string> { [page.Fans[gigabyte ? 1 : 0].Fan!] = "Mine" };
-        var named = Page(fans, decisions, shown, spanish, own).Fans;
-        Assert.Equal(gigabyte ? [spanish.Of(LikelyName.CpuFan), "Mine"] : ["Mine"], named.Take(gigabyte ? 2 : 1).Select(fan => fan.Name));
+        var named = Page(fans, decisions, shown, spanish, own, new FanCalibrating(fans[0].Control, 1, 2));
+        Assert.Equal(gigabyte ? [spanish.Of(LikelyName.CpuFan), "Mine"] : ["Mine"], named.Fans.Take(gigabyte ? 2 : 1).Select(fan => fan.Name));
+        Assert.Equal(named.Fans[0].Name, named.Calibrating?.Name);
     }
 
     // The part a curve's temperature is of, as the page names what the fan follows.
@@ -144,10 +145,12 @@ public sealed partial class FanControlTests
         IReadOnlyList<FanDecision> decisions,
         Snapshot? shown,
         Texts? texts = null,
-        IReadOnlyDictionary<string, string>? own = null) =>
+        IReadOnlyDictionary<string, string>? own = null,
+        FanCalibrating? calibrating = null) =>
         FansPage.Of(
             new FanView(On: true)
             {
+                Calibrating = calibrating,
                 Program = decisions.Any(decision => decision.State == FanState.FanProgram) ? "FanControl.exe" : null,
                 Fans =
                 [
