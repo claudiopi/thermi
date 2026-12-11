@@ -108,16 +108,10 @@ public sealed partial class FanControlTests
             Assert.Equal(FanChoice.Auto, FanSetup.Of(entry with { Choice = FanChoice.Auto }, on: true, chip, TestBoard, full: true).Choice);
         });
 
-        // The page draws each fan's curve as the rules hold it, never under its floor nor falling as it warms; the held fan
-        // follows the hottest of its temperatures, or the CPU's, which before any snapshot reads nothing against the limit
-        // of a CPU not known.
+        // The page draws each fan's curve as the rules hold it; the held fan follows the hottest of its temperatures, or the
+        // CPU's, which before any snapshot reads nothing against the limit of a CPU not known.
         var page = Page(held.Fans, steps[^1], shown);
-        Assert.All(page.Fans, fan =>
-        {
-            var duties = (fan.Curve ?? fan.Shape).Select(point => point.Duty).ToList();
-            Assert.Equal(duties.Order(), duties);
-            Assert.InRange(duties.Min(), fan.Floor, 100);
-        });
+        Assert.All(page.Fans, fan => DrawnAsHeld(fan, held.Fans.Find(each => each.Control == fan.Id)));
         var sources = held.Fans[0].Choice.Sources ?? [gigabyte ? RyzenCpu : IntelCpu];
         var hottest = sources.MaxBy(id => Value(shown, id));
         Assert.Equal(sources, page.Fans[0].Sources);
@@ -222,13 +216,19 @@ public sealed partial class FanControlTests
             TestBoard,
             full: false);
 
-    // The board's curve follows the hottest of two of its temperatures, at 34 and 32 °C: it asks 14 %, under the floor, then
-    // 55 % once the second reads 75 °C, and the ramp lifts it to 74 % at 94 °C, though the CPU's first core reads no number.
+    // The board's curve, from 0 % at 20 °C, which a board's fan never runs, follows the hottest of two of its temperatures,
+    // at 34 and 32 °C: it asks 14 %, under the floor, then 55 % once the second reads 75 °C, and the ramp lifts it to 74 %
+    // at 94 °C, though the CPU's first core reads no number.
     // The GPU's cooler asks 0 % at 35 °C, its card's own mode, then 22.5 % at 55 °C, under its driver's minimum.
     private static Held CurveUnderFloor(Board board, CalibratedFan? calibration)
     {
         board.Values[IntelFirstCore] = double.NaN;
-        var curve = new FanChoice { Mode = FanMode.Curve, Points = [new(30, 10), new(90, 70)], Sources = [IntelBoardTemperature, IntelOtherBoardTemperature] };
+        var curve = new FanChoice
+        {
+            Mode = FanMode.Curve,
+            Points = [new(20, 0), new(30, 10), new(90, 70)],
+            Sources = [IntelBoardTemperature, IntelOtherBoardTemperature],
+        };
         var cooler = new FanChoice { Mode = FanMode.Curve, Points = [new(40, 0), new(80, 60)], Sources = [GpuCore] };
         var held = FanSetup.Of(new FanEntry(GpuControl) { Choice = cooler }, on: true, null, null, full: false, GpuMinimum);
         return new Held([Kept(board, IntelControl, curve, calibration), held])
@@ -284,6 +284,16 @@ public sealed partial class FanControlTests
     private static (double?, FanState) Rounded(double? duty, FanState state) => (duty is { } held ? Math.Round(held, 2) : null, state);
 
     private static (double?, FanState) Rounded(FanDecision decision) => Rounded(decision.Duty, decision.State);
+
+    // Never under its floor nor falling as it warms, but for a card's 0 %, its own mode, where its fan rests.
+    private static void DrawnAsHeld(FanRow fan, FanSetup? setup)
+    {
+        var duties = (fan.Curve ?? fan.Shape).Select(point => point.Duty).ToList();
+        var own = fan.Card ? setup?.Choice.Points?.Count(point => point.Duty <= 0) ?? 0 : 0;
+        Assert.Equal(duties.Order(), duties);
+        Assert.Equal(own, duties.Count(duty => duty <= 0));
+        Assert.InRange(duties.Skip(own).Min(), fan.Floor, 100);
+    }
 
     private sealed record Held(List<FanSetup> Fans)
     {

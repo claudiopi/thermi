@@ -60,14 +60,14 @@
     {
       "id": "A9",
       "covers": ["R2", "R17"],
-      "description": "Given the settings window's page with the bridge's fans as the real one answers them, when it shows a table of (the switch off with the fans listed, a known fan program running, a Gigabyte board after a crash with a header it lost, a Mac, a Balanced fan made a custom curve and shared with the board's other fan), then the switch comes first, each state shows its reason and its one action, the Gigabyte board offering to give control back and the lost header asking for a restart, a Mac listing its fans with nothing to set, the fan's choice reads Custom, the curve, dragged, moved by keys, typed, added to or cut, holds at the floor drawn on it and never falls as it warms, each duty says its speed once calibrated, the header with no fan is folded, the other fan's row names the curve it shares and follows each change to it, and each change is sent once.",
+      "description": "Given the settings window's page with the bridge's fans as the real one answers them, when it shows a table of (a known fan program running, a Gigabyte board after a crash with a header it lost, fans not calibrated yet, a Mac, a board's or a card's fan made a custom curve), then each state shows its reason and its one action, the Gigabyte board offering to give control back and the lost header asking for a restart, each fan not calibrated offering its calibration, behind the prompt, in place of a choice it does not run, a Mac listing its fans with nothing to set, the fan's choice reads Custom, the curve, dragged, moved by keys, typed, added to or cut, holds at the floor drawn on it and never falls as it warms, each duty says its speed once calibrated, a card's 0 % reads 0, its own mode, the header with no fan is folded, the other fan's row names the curve it shares and follows each change to it, and each change is sent once.",
       "check": "TheFansPageSetsACurveWithinItsFloor",
       "passes": true
     },
     {
       "id": "A10",
-      "covers": ["R1"],
-      "description": "Given the settings window's page, when the switch \"thermi controls the fans\" is turned on and the prompt is refused and then accepted, and then turned off, then the refusal leaves it off with its reason, the acceptance turns it on and calibrates the board's fans in the same prompt, showing the calibration's progress, and turning it off hands every fan back.",
+      "covers": ["R1", "R17"],
+      "description": "Given the settings window's page with fan control off, which comes first and lists the fans with their speeds and no choice, when the switch \"thermi controls the fans\" is turned on and the prompt is refused and then accepted, and then turned off, then the refusal leaves it off with its reason, the acceptance turns it on and calibrates the board's fans in the same prompt, showing the calibration's progress, and turning it off hands every fan back.",
       "check": "TurningFanControlOnAsksTheOs",
       "passes": true
     },

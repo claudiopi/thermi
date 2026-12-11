@@ -154,9 +154,11 @@ public sealed partial class FanControlTests
         Assert.Equal(Kept(beside, gpu, ruled), ruled.Select(each => each.Duty).Distinct());
         Assert.All(ruled, each => Assert.Equal(FanState.Held, each.State));
 
-        // The page names the fan calibrating and where it stands, and that the board's fans wait for it.
+        // The page names the fan calibrating and where it stands, and that the board's fans wait for it, its row offering its
+        // calibration in place of a choice it does not run.
         Assert.NotNull(page);
-        Assert.Equal((new FansCalibrating("Fan #2", 1, 2), true), (page.Calibrating, page.Uncalibrated));
+        var waiting = page.Fans.Single();
+        Assert.Equal((new FansCalibrating("Fan #2", 1, 2), true, true), (page.Calibrating, page.Uncalibrated, waiting.Calibrate));
         Assert.InRange(duties.Count(duty => duty < FanCalibration.Low), 0, (int)FanCalibration.MostUnderLow.TotalSeconds);
         Assert.InRange(duties.Min() ?? 0, row == "pump" ? FanCurves.PumpFloor : 0, 100);
         var result = calibration.Result!;

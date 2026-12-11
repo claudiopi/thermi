@@ -186,6 +186,7 @@ export interface FanRow {
   pump: boolean;
   stalled: boolean;
   settable: boolean;
+  calibrate: boolean;
   ask?: FanAsk;
   card: boolean;
   device: string;

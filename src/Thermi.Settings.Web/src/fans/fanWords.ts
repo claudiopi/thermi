@@ -4,6 +4,16 @@ import type { TextKey } from '../texts/Texts';
 /** The temperatures a curve's chart spans, in °C, which a point's temperature stays within. */
 export const [coolest, hottest] = [20, 100];
 
+/** The least duty a point may ask: a card's 0 %, its own mode, where its fan rests, or else the fan's floor. */
+export function leastDuty(row: FanRow): number {
+  return row.card ? 0 : Math.round(row.floor);
+}
+
+/** The duty a fan runs at for one asked: at least its floor, but a card's 0 % is its own mode, as C# holds it. */
+export function heldDuty(row: FanRow, duty: number): number {
+  return row.card && duty <= 0 ? 0 : Math.max(Math.round(row.floor), duty);
+}
+
 /** A point's temperature as a drag or a typed one moves it: within the chart, and a degree from each neighbour's. */
 export function between(points: readonly CurvePoint[], at: number, temperature: number): number {
   const low = at === 0 ? coolest : (points[at - 1]?.temperature ?? coolest) + 1;

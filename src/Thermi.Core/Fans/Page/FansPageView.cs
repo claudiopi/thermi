@@ -128,6 +128,12 @@ public sealed record FanRow(string Id, string Name)
     /// <summary>Whether a person may choose for it now: control on, no fan program, offered, calibrated and trusted.</summary>
     public bool Settable { get; init; }
 
+    /// <summary>
+    /// Whether it waits for its calibration, which its row offers where its choice would be, once no calibration or fan
+    /// program runs: until then the board runs it, whatever was chosen before.
+    /// </summary>
+    public bool Calibrate { get; init; }
+
     /// <summary>What the person's yes changes in AMD Software before thermi first sets this card's fan; null where nothing is asked.</summary>
     public FanAsk? Ask { get; init; }
 

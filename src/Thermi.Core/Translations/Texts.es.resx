@@ -3800,6 +3800,9 @@
   <data name="FanText.PumpItem" xml:space="preserve">
     <value>Bombea agua (nunca menos de 50 %)</value>
   </data>
+  <data name="FanText.CalibrateFan" xml:space="preserve">
+    <value>Calibrar los ventiladores, entre ellos {0}</value>
+  </data>
   <data name="FanText.CalibrateAgain" xml:space="preserve">
     <value>Volver a calibrar los ventiladores</value>
   </data>
