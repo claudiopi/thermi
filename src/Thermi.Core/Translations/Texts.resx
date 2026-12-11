@@ -3559,7 +3559,7 @@
     <value>{0} is running, so thermi left the fans to it. thermi takes them back when it closes, or turn this off.</value>
   </data>
   <data name="FanText.Uncalibrated" xml:space="preserve">
-    <value>The board's fans need a calibration before thermi sets them. Your fans will get loud and quiet for about a minute for each fan, and go to full if the CPU warms 5 °C.</value>
+    <value>The board's fans need a calibration before thermi sets them. Your fans will get loud and quiet for about a minute for each fan, and go to full if the CPU warms 10 °C.</value>
   </data>
   <data name="FanText.Calibrate" xml:space="preserve">
     <value>Calibrate</value>
@@ -3694,7 +3694,7 @@
     <value>The PC didn't settle for 10 minutes, so the calibration stopped. Try again when it's idle.</value>
   </data>
   <data name="FanText.CalibratingText" xml:space="preserve">
-    <value>Your fans will get loud and quiet for about a minute for each fan, and go to full if the CPU warms 5 °C.</value>
+    <value>Your fans will get loud and quiet for about a minute for each fan, and go to full if the CPU warms 10 °C.</value>
   </data>
   <data name="FanText.CalibrateTitle" xml:space="preserve">
     <value>First, thermi measures the board's fans</value>

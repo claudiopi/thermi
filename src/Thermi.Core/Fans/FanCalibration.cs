@@ -6,7 +6,7 @@ namespace Thermi.Core.Fans;
 /// Calibrates one control: it runs the control at 100 % and down 10 % at a time to 50 %, reading every fan's speed at each
 /// once it holds, and pairs it with the fan whose speed followed it; then, for a fan not marked a pump, goes on down 10 % at
 /// a time until the fan stops or 10 %, and raises it 5 % at a time until it starts again, with at most 30 s in all under
-/// 30 %. Each duty holds until every speed it reads holds, as a fan takes seconds to reach a duty's speed. On a rise of 5 °C
+/// 30 %. Each duty holds until every speed it reads holds, as a fan takes seconds to reach a duty's speed. On a rise of 10 °C
 /// it runs the fan at 100 % until the temperatures hold still, as another program's load comes and goes, and goes on at the
 /// duty it left, or, looking for the duty its fan starts from, at the one it stopped at, so that start is from a standstill.
 /// It stops at 100 % on a fourth rise, 10 minutes with no calm, a suspend, the CPU's temperature or the fan's speed lost, or
@@ -42,8 +42,15 @@ public sealed class FanCalibration
     /// <summary>How far under its part's limit every temperature is for a calibration to start.</summary>
     public const double Margin = 15;
 
-    /// <summary>How far a temperature rises during a calibration before it stops.</summary>
-    public const double MostRise = 5;
+    /// <summary>How far a temperature's average over 5 s rises over its first minute's, or the calm one's, before it pauses: past the 7.6 °C a
+    /// Ryzen 9950X at rest rose by, and reached in 3 s by a load raising it 20 °C.</summary>
+    public const double MostRise = 10;
+
+    /// <summary>How near its limit that average comes before it pauses, as a slow climb lifts its first minute's with it.</summary>
+    public const double Hottest = 10;
+
+    private static readonly TimeSpan RiseSpan = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan RiseFrom = TimeSpan.FromMinutes(1);
 
     private const double Half = 50;
 
@@ -60,8 +67,8 @@ public sealed class FanCalibration
     private readonly string _control;
     private readonly bool _pump;
     private readonly TimeProvider _time;
-    private readonly Dictionary<string, double> _cpus;
-    private readonly Dictionary<string, double> _gpus;
+    private readonly HashSet<string> _parts;
+    private readonly PartAverages _temperatures;
     private readonly string? _chip;
 
     // A GPU's control's device, as /gpu-amd/0/, whose own fans alone it pairs with; null for a board's.
@@ -78,6 +85,7 @@ public sealed class FanCalibration
     private List<FanSpeed> _speeds = [];
     private double? _stop;
     private CalmWatch? _calm;
+    private Dictionary<string, (double Value, double Limit)>? _from;
     private double _resume;
     private int _pauses;
 
@@ -90,8 +98,8 @@ public sealed class FanCalibration
         }
 
         (_control, _pump, _time) = (control, pump, time);
-        _cpus = PartLimits.CpuReadings(snapshot).ToDictionary(part => part.Id, part => part.Value, StringComparer.Ordinal);
-        _gpus = PartLimits.GpuReadings(snapshot).ToDictionary(part => part.Id, part => part.Value, StringComparer.Ordinal);
+        _parts = [.. PartLimits.Readings(snapshot).Select(part => part.Id)];
+        _temperatures = new PartAverages(time, RiseFrom + RiseSpan);
         var sensor = SensorMap.Find(snapshot, control);
         _chip = sensor?.Hardware;
         _card = FanRules.OnCard(control) ? FanRules.DeviceOf(control) : null;
@@ -161,13 +169,15 @@ public sealed class FanCalibration
         }
     }
 
+    // A rise is judged on the parts that read as it started, against their first minute's average, or the calm minute's it went on after.
     private CalibrationOutcome? Hazard(Snapshot snapshot, Dictionary<string, double> speeds)
     {
-        var cpus = PartLimits.CpuReadings(snapshot).Where(part => _cpus.ContainsKey(part.Id)).ToList();
-        return cpus.Count == 0 ? CalibrationOutcome.NoCpuTemperature
-            : cpus.Exists(part => part.Value - _cpus[part.Id] >= MostRise)
-                || PartLimits.GpuReadings(snapshot).Any(part => _gpus.TryGetValue(part.Id, out var at) && part.Value - at >= MostRise)
-                ? CalibrationOutcome.Rose
+        _temperatures.Add(snapshot);
+        var (now, from) = (_temperatures.Average(TimeSpan.Zero, RiseSpan), _from ?? _temperatures.Average(RiseSpan, TimeSpan.MaxValue));
+        _from ??= _temperatures.Kept >= RiseFrom ? from : null;
+        return !PartLimits.CpuReadings(snapshot).Any(part => _parts.Contains(part.Id)) ? CalibrationOutcome.NoCpuTemperature
+            : now.Any(part => _parts.Contains(part.Key) && (part.Value.Value >= part.Value.Limit - Hottest
+                || (from.TryGetValue(part.Key, out var at) && part.Value.Value - at.Value >= MostRise))) ? CalibrationOutcome.Rose
             : _fan is not null && !speeds.ContainsKey(_fan) ? CalibrationOutcome.SpeedLost
             : null;
     }
@@ -188,7 +198,7 @@ public sealed class FanCalibration
         _pauses++;
     }
 
-    // Once calm, it goes on at the duty it left, judging a rise from the temperatures now.
+    // Once calm, it goes on at the duty it left, judging a rise from the calm minute's average.
     private void Wait(Snapshot snapshot, CalmWatch calm, long now)
     {
         if (!PartLimits.CpuReadings(snapshot).Any())
@@ -197,21 +207,11 @@ public sealed class FanCalibration
         }
         else if (calm.Add(snapshot))
         {
-            Again(_cpus, PartLimits.CpuReadings(snapshot).Select(part => (part.Id, part.Value)));
-            Again(_gpus, PartLimits.GpuReadings(snapshot).Select(part => (part.Id, part.Value)));
-            (Duty, _dutyAt, _steady, _last, _calm) = (_resume, now, 0, null, null);
+            (Duty, _dutyAt, _steady, _last, _calm, _from) = (_resume, now, 0, null, null, calm.Last);
         }
         else if (calm.Spent)
         {
             Stop(CalibrationOutcome.NeverCalm);
-        }
-    }
-
-    private static void Again(Dictionary<string, double> from, IEnumerable<(string Id, double Value)> now)
-    {
-        foreach (var (id, value) in now.Where(part => from.ContainsKey(part.Id)))
-        {
-            from[id] = value;
         }
     }
 

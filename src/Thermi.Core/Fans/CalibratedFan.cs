@@ -23,7 +23,10 @@ public enum CalibrationOutcome
     /// <summary>Neither the CPU's temperature nor the board's reading of it read: it never started, or went to 100 % and stopped.</summary>
     NoCpuTemperature,
 
-    /// <summary>A temperature rose 5 °C since it started or went on, a fourth time: the fan went to 100 % and it stopped.</summary>
+    /// <summary>
+    /// A temperature's average over 5 s rose 10 °C over its first minute's, or the calm minute's it went on after, or came within 10 °C of
+    /// its limit, a fourth time: the fan went to 100 % and it stopped.
+    /// </summary>
     Rose,
 
     /// <summary>The PC went to sleep: the fan went to 100 % and it stopped.</summary>
@@ -139,9 +142,10 @@ public sealed record FanCalibrating(string Control, int At, int Of)
 }
 
 /// <summary>
-/// Whether the temperatures hold still for a calibration: the CPU's and each GPU's, each at least 15 °C under its part's
-/// limit and each within 4 °C of where it was over the last minute, as a load that comes and goes would read as the fan's own
-/// doing.
+/// Whether the temperatures hold still for a calibration, as a load that comes and goes would read as the fan's own doing: the
+/// CPU's and each GPU's average over the last minute within 3 °C of the minute before's and at least 15 °C under its part's
+/// limit, and each reading now under it too. A minute's average, as a Ryzen 9950X at rest swings 16 °C within one, while
+/// its averages held within 3 °C of the minute before's 88 % of the time and within 2 °C only 62 %.
 /// </summary>
 public sealed class CalmWatch(TimeProvider time)
 {
@@ -150,34 +154,31 @@ public sealed class CalmWatch(TimeProvider time)
     /// <summary>How long it waits before a calibration gives up, so the page never waits for good.</summary>
     public static readonly TimeSpan MostWait = TimeSpan.FromMinutes(10);
 
-    public const double Band = 4;
+    public const double Band = 3;
 
     private readonly long _from = time.GetTimestamp();
-    private long _since = time.GetTimestamp();
-    private Dictionary<string, (double Low, double High)> _range = [];
+
+    // Past two minutes, as snapshots come a little more or less than a second apart.
+    private readonly PartAverages _parts = new(time, (2 * Calm) + TimeSpan.FromSeconds(5));
 
     /// <summary>Whether it waited past <see cref="MostWait"/>.</summary>
     public bool Spent => time.GetElapsedTime(_from) > MostWait;
 
-    /// <summary>Takes a snapshot, and says whether the temperatures held still for <see cref="Calm"/>.</summary>
+    /// <summary>Each temperature's average over the last <see cref="Calm"/>, with its limit.</summary>
+    public Dictionary<string, (double Value, double Limit)> Last => _parts.Average(TimeSpan.Zero, Calm);
+
+    /// <summary>Takes a snapshot, and says whether the temperatures held still over the last two <see cref="Calm"/>s.</summary>
     public bool Add(Snapshot snapshot)
     {
-        var now = time.GetTimestamp();
-        var parts = PartLimits.CpuReadings(snapshot).Concat(PartLimits.GpuReadings(snapshot).Select(gpu => (gpu.Id, gpu.Value)))
-            .ToDictionary(part => part.Id, part => part.Value, StringComparer.Ordinal);
-        var range = parts.ToDictionary(
-            part => part.Key,
-            part => _range.TryGetValue(part.Key, out var was) ? (Math.Min(was.Low, part.Value), Math.Max(was.High, part.Value)) : (part.Value, part.Value),
-            StringComparer.Ordinal);
-        var held = FanCalibration.CannotStart(snapshot) is null && parts.Count == _range.Count
-            && range.Values.All(each => each.Item2 - each.Item1 <= Band);
-        if (!held)
+        _parts.Add(snapshot);
+        if (FanCalibration.CannotStart(snapshot) is not null || _parts.Kept < 2 * Calm)
         {
-            (_since, range) = (now, parts.ToDictionary(part => part.Key, part => (part.Value, part.Value), StringComparer.Ordinal));
+            return false;
         }
 
-        _range = range;
-        return time.GetElapsedTime(_since, now) >= Calm;
+        var (last, before) = (Last, _parts.Average(Calm, 2 * Calm));
+        return last.Count == before.Count && last.All(part => part.Value.Value <= part.Value.Limit - FanCalibration.Margin
+            && before.TryGetValue(part.Key, out var was) && Math.Abs(part.Value.Value - was.Value) <= Band);
     }
 }
 

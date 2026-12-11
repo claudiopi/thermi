@@ -10,6 +10,25 @@ public sealed partial class FanControlTests
 {
     private const string Ryzen9950X = "AMD Ryzen 9 9950X";
 
+    // The 9950X's temperature at rest, a reading a second for 5 minutes, recorded on the test PC at 8 % load: it swings between
+    // 66 and 82 °C within a minute as a core boosts, though nothing runs.
+    private static readonly double[] AtRest =
+    [
+        71.4, 71.1, 73.5, 72.9, 72.0, 72.3, 73.9, 75.0, 77.5, 78.3, 79.6, 80.5, 79.6, 79.4, 79.0, 78.9, 79.6, 81.3, 82.1, 82.4, 81.5, 80.3, 79.6,
+        79.1, 78.4, 77.8, 77.8, 79.1, 79.5, 80.8, 79.4, 78.4, 77.6, 77.0, 78.1, 77.3, 76.6, 76.4, 79.1, 79.9, 79.1, 78.0, 77.9, 77.8, 77.5, 79.9,
+        78.4, 77.3, 76.1, 75.3, 78.0, 77.9, 79.4, 80.0, 78.8, 77.9, 76.5, 75.1, 74.3, 73.8, 72.6, 71.6, 70.6, 70.1, 69.5, 71.6, 74.5, 74.3, 73.0,
+        71.9, 70.9, 69.9, 69.1, 69.3, 68.6, 68.1, 67.9, 68.4, 68.9, 69.5, 68.9, 68.5, 69.1, 69.3, 71.4, 70.8, 70.0, 72.3, 72.6, 71.6, 70.6, 71.3,
+        70.4, 69.6, 68.9, 68.3, 68.1, 67.8, 68.8, 69.4, 69.1, 69.8, 70.9, 71.1, 70.9, 70.1, 71.3, 72.1, 72.5, 72.8, 73.1, 76.1, 77.1, 77.8, 78.1,
+        77.8, 77.5, 76.5, 76.0, 75.3, 74.6, 74.1, 75.0, 74.4, 74.5, 74.5, 74.6, 73.9, 74.0, 73.9, 73.9, 74.5, 74.3, 73.6, 73.0, 72.9, 73.5, 73.1,
+        72.3, 71.8, 71.8, 71.9, 71.3, 70.9, 70.5, 70.0, 69.4, 69.9, 69.5, 69.0, 72.5, 72.0, 71.0, 70.3, 69.6, 69.5, 69.0, 68.4, 68.6, 68.3, 68.5,
+        69.4, 69.8, 70.3, 69.4, 68.8, 69.1, 69.3, 69.1, 69.4, 69.6, 69.1, 68.4, 67.8, 67.3, 67.3, 74.0, 75.4, 74.8, 74.1, 73.9, 73.9, 75.5, 75.9,
+        76.4, 76.3, 75.3, 74.4, 74.3, 74.6, 74.6, 76.3, 75.5, 74.6, 74.1, 74.3, 74.4, 74.0, 73.4, 73.8, 74.1, 73.4, 73.0, 72.9, 75.3, 74.8, 75.0,
+        73.9, 72.6, 71.5, 70.5, 70.0, 72.5, 72.3, 71.6, 70.9, 70.8, 74.6, 75.0, 75.9, 75.3, 75.5, 76.1, 75.6, 75.4, 74.9, 74.4, 74.6, 76.8, 75.3,
+        74.0, 73.0, 72.0, 71.3, 75.1, 76.0, 75.9, 75.3, 74.6, 74.9, 76.4, 76.3, 76.9, 76.6, 75.8, 74.4, 75.3, 76.0, 76.0, 77.1, 76.4, 75.1, 74.5,
+        73.6, 73.4, 73.0, 72.5, 72.5, 73.4, 74.4, 74.3, 73.5, 75.0, 75.5, 75.0, 74.6, 73.4, 72.3, 71.1, 70.1, 69.1, 68.4, 68.3, 67.9, 68.0, 67.5,
+        67.0, 66.5, 68.0, 68.3, 68.9, 69.4, 69.5, 69.1, 68.5, 68.4, 68.4, 68.0, 68.3, 68.9, 68.8, 68.1, 67.5, 67.0, 71.6, 74.6,
+    ];
+
     // A Gigabyte board's IT8689E read its CPU fan under 25 RPM faster for 3 s after its duty rose from 10 % to 55 %.
     private static readonly TimeSpan TachometerLag = TimeSpan.FromSeconds(3.5);
 
@@ -52,16 +71,19 @@ public sealed partial class FanControlTests
 
             // A Ryzen at 75 °C: the 9950X's limit is 95 °C, a 7800X3D's 89 and a 9800X3D's 95 again; an earlier Ryzen's and
             // a CPU's thermi does not know, 90. A 7800X3D waits for the temperatures to hold still under 74 °C, and gives up
-            // after 10 minutes. Nor does one start while a known fan program runs.
+            // after 10 minutes. A 9950X at rest reading 82 °C as it starts waits for its averages to hold still, and starts.
+            // Nor does one start while a known fan program runs.
             "cannot-start" =>
             [
-                ("9950x", null), ("7800x3d", CalibrationOutcome.NeverCalm), ("7800x3d-cooling", null), ("9800x3d", null),
+                ("9950x", null), ("9950x-at-rest", null), ("7800x3d", CalibrationOutcome.NeverCalm), ("7800x3d-cooling", null), ("9800x3d", null),
                 ("5800x3d", null), ("epyc", null), ("no-cpu", CalibrationOutcome.NoCpuTemperature),
                 ("fan-program", CalibrationOutcome.FanProgram),
             ],
 
-            // The CPU's own reads no number and the board's reading of it rises 5 °C for a few seconds, again as the fan
-            // looks for its start, of 30 % here, rises 5 °C each time it goes on, or swings 6 °C for good; a suspend;
+            // The CPU's own reads no number and the board's reading of it rises 20 °C for a few seconds, again as the fan
+            // looks for its start, of 30 % here, rises 10 °C each time it goes on, climbs 4 °C a minute for good, or swings
+            // as the 9950X's at rest, which never pauses it, or climbs slowly to 2 °C under its limit, as its first minute
+            // climbs with it; a suspend;
             // snapshots that stop; the CPU's temperature lost; the fan's speed lost once it is paired; and a known fan
             // program that starts, which every fan is given back to, the one calibrating too.
             _ =>
@@ -70,6 +92,8 @@ public sealed partial class FanControlTests
                 ("rise-while-starting", new Calibrated(CalibrationOutcome.Paired, IntelFan, 20, 30)),
                 ("rises-each-time", new Calibrated(CalibrationOutcome.Rose) { Duty = 100 }),
                 ("never-calm", new Calibrated(CalibrationOutcome.NeverCalm) { Duty = 100 }),
+                ("at-rest", new Calibrated(CalibrationOutcome.Paired, IntelFan, 20, 25)),
+                ("slow-climb", new Calibrated(CalibrationOutcome.NeverCalm) { Duty = 100 }),
                 ("suspend", new Calibrated(CalibrationOutcome.Suspended) { Duty = 100 }),
                 ("readings-stop", new Calibrated(CalibrationOutcome.ReadingsStopped) { Duty = 100 }),
                 ("cpu-lost", new Calibrated(CalibrationOutcome.NoCpuTemperature) { Duty = 100 }),
@@ -237,15 +261,17 @@ public sealed partial class FanControlTests
             : new Calibrated(calibration.Outcome) { Duty = calibration.Duty };
     }
 
-    // A rise runs the fan at 100 % until the temperatures held still for a minute, which the page says, and the calibration
-    // goes on from there, but on a fourth; rising no more than that, it would pair with a fifth pause.
+    // A rise runs the fan at 100 % until a minute's average held within 3 °C of the minute before's, which the page says,
+    // and the calibration goes on from there, but on a fourth; rising no more than that, it would pair with a fifth pause.
     private static Func<int, FanCalibrations, bool>? Rising(Board board, string name, StrongBox<int> rises) => name switch
     {
-        "rise-on-board-cpu" => (second, calibration) => Put(board, IntelBoardCpu, second is >= 7 and < 12 ? 55 : 50)
+        "rise-on-board-cpu" => (second, calibration) => Put(board, IntelBoardCpu, second is >= 7 and < 12 ? 70 : 50)
             && (second != 10 || calibration.Progress!.Waiting),
         "rise-while-starting" => RiseAsItStarts(board, rises),
         "rises-each-time" => RiseOnceGoing(board, rises),
-        "never-calm" => (second, _) => Put(board, IntelBoardCpu, second < 7 ? 50 : 56 + (6 * (second / 20 % 2))),
+        "never-calm" => (second, _) => Put(board, IntelBoardCpu, second < 7 ? 50 : 61 + (second / 15)),
+        "at-rest" => Put(board, IntelBoardCpu, AtRest[0]) ? (second, _) => Put(board, IntelBoardCpu, AtRest[second % AtRest.Length]) : null,
+        "slow-climb" => Put(board, IntelBoardCpu, 80) ? (second, _) => Put(board, IntelBoardCpu, Math.Min(98, 80 + (0.3 * second))) : null,
         _ => null,
     };
 
@@ -255,7 +281,7 @@ public sealed partial class FanControlTests
         return (second, calibration) =>
         {
             went = calibration.Progress?.Waiting == false && second > 6 ? went + 1 : 0;
-            return went < 3 || rises.Value > FanCalibration.MostPauses || Put(board, IntelBoardCpu, 50 + (5 * ++rises.Value));
+            return went != 3 || rises.Value > FanCalibration.MostPauses || Put(board, IntelBoardCpu, 50 + (10 * ++rises.Value));
         };
     }
 
@@ -263,7 +289,7 @@ public sealed partial class FanControlTests
     private static Func<int, FanCalibrations, bool> RiseAsItStarts(Board board, StrongBox<int> rises) => (_, calibration) =>
     {
         rises.Value += rises.Value > 0 || calibration.Current?.Run.Duty is 25 ? 1 : 0;
-        return Put(board, IntelBoardCpu, rises.Value is > 0 and <= 5 ? 55 : 50);
+        return Put(board, IntelBoardCpu, rises.Value is > 0 and <= 5 ? 70 : 50);
     };
 
     // The fan beside it keeps its first duty as its curve moves, which the rules hold it at, so they never judge it taken,
@@ -305,8 +331,19 @@ public sealed partial class FanControlTests
     private static CalibrationOutcome? CannotStartOn(string name)
     {
         var board = Ryzen();
-        board.Values[RyzenCpu] = name == "no-cpu" ? null : 75;
-        if (name is not ("9950x" or "no-cpu" or "fan-program"))
+        double? Read(int second)
+        {
+            return name switch
+            {
+                "no-cpu" => null,
+                "9950x-at-rest" => AtRest[(second + 19) % AtRest.Length],
+                "7800x3d-cooling" when second > 30 => 70,
+                _ => 75,
+            };
+        }
+
+        board.Values[RyzenCpu] = Read(0);
+        if (name is not ("9950x" or "9950x-at-rest" or "no-cpu" or "fan-program"))
         {
             board.Chips[Ryzen9950X] = name == "epyc" ? "AMD EPYC 4564P" : $"AMD Ryzen 7 {name.ToUpperInvariant()}";
         }
@@ -322,7 +359,7 @@ public sealed partial class FanControlTests
         for (var second = 1; refusal is null && calibrations.Current is null && second < 700; second++)
         {
             Assert.True(calibrations.Progress!.Waiting);
-            board.Values[RyzenCpu] = name == "7800x3d-cooling" && second > 30 ? 70 : 75;
+            board.Values[RyzenCpu] = Read(second);
             board.Time.Advance(Second);
             refusal = Step().Refused;
         }
