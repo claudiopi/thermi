@@ -35,7 +35,7 @@ public sealed partial class RepoRulesTests
     }
 
     // The type, or ServiceBase's property of it; a PowerShell type literal, as the installer's test quotes, is not C#.
-    [GeneratedRegex(@"\bEventLog\b(?!\]::)", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
+    [GeneratedRegex(@"\bEventLog\b(?!\]::)", RegexOptions.None, matchTimeoutMilliseconds: Linear)]
     private static partial Regex EventLogType();
 
     // The files that open a connection, and why each may: nothing else leaves the PC (docs/adr/0020-ping.md).
@@ -98,7 +98,7 @@ public sealed partial class RepoRulesTests
             + @"|\b" + NetworkType + @"\??\s+\w+(\s*\{[^}]*\}|\([^)]*\)\s*=>)?\s*=?\s*new\s*\("
             + @"|\bDns\.\w+|\bWebRequest\.Create",
         RegexOptions.ExplicitCapture,
-        matchTimeoutMilliseconds: 1000)]
+        matchTimeoutMilliseconds: Linear)]
     private static partial Regex NetworkApi();
 
     // A socket made with no Unix family first, or by a target-typed new; or an address, a name or a client of the network's.
@@ -108,10 +108,10 @@ public sealed partial class RepoRulesTests
             + @"|\bAddressFamily\.InterNetwork|\bIP(Address|EndPoint)\b|\bDnsEndPoint\b|\bDns\.\w+"
             + @"|\b(TcpClient|UdpClient|TcpListener|HttpClient|HttpListener|SocketsHttpHandler|ClientWebSocket|WebClient)\b",
         RegexOptions.ExplicitCapture,
-        matchTimeoutMilliseconds: 1000)]
+        matchTimeoutMilliseconds: Linear)]
     private static partial Regex BeyondUnixSockets();
 
-    [GeneratedRegex(@"//.*$", RegexOptions.Multiline, matchTimeoutMilliseconds: 1000)]
+    [GeneratedRegex(@"//.*$", RegexOptions.Multiline, matchTimeoutMilliseconds: Linear)]
     private static partial Regex CodeComment();
 
     // The libraries a Linux project calls by hand, and why: GirCore generates the rest from GObject's introspection data
@@ -194,19 +194,21 @@ public sealed partial class RepoRulesTests
     private static string Library(string named, string text)
     {
         var constant = $@"\bconst\s+string\s+{Regex.Escape(named.Split('.')[^1])}\s*=\s*""(?<library>[^""]*)""";
-        return named.StartsWith('"') ? named.Trim('"') : Regex.Match(text, constant, RegexOptions.None, TimeSpan.FromSeconds(1)).Groups["library"].Value;
+        return named.StartsWith('"')
+            ? named.Trim('"')
+            : Regex.Match(text, constant, RegexOptions.None, TimeSpan.FromMilliseconds(Linear)).Groups["library"].Value;
     }
 
     // The attribute anywhere in a line: qualified, with its Attribute suffix, or after another one in the same brackets.
     [GeneratedRegex(
-        @"\b(DllImport|LibraryImport)(Attribute)?\s*\(\s*(?<library>""[^""]*""|[\w.]+)?", RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
+        @"\b(DllImport|LibraryImport)(Attribute)?\s*\(\s*(?<library>""[^""]*""|[\w.]+)?", RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: Linear)]
     private static partial Regex HandImport();
 
     // A library .NET's NativeLibrary loads, by a string or a constant.
-    [GeneratedRegex(@"\bNativeLibrary\.(Try)?Load\s*\(\s*(?<library>""[^""]*""|[\w.]+)", RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
+    [GeneratedRegex(@"\bNativeLibrary\.(Try)?Load\s*\(\s*(?<library>""[^""]*""|[\w.]+)", RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: Linear)]
     private static partial Regex HandLoad();
 
     // A file of a Windows project, or of the Windows tests.
-    [GeneratedRegex(@"^(src|tests)/Thermi(\.\w+)*\.Windows(\.Tests)?/", RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
+    [GeneratedRegex(@"^(src|tests)/Thermi(\.\w+)*\.Windows(\.Tests)?/", RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: Linear)]
     private static partial Regex WindowsProject();
 }

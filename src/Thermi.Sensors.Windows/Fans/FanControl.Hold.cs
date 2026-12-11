@@ -28,7 +28,7 @@ internal sealed partial class FanControl
         }
 
         // The coolers are set by the GPUs' child, never under the board's bus.
-        var ruled = Calibrating(snapshot, _rules.Step(snapshot, Setups(), running));
+        var ruled = Calibrating(snapshot, _rules.Step(snapshot, Setups(), running, _calibrations.Still), running.Any(FanRules.IsFanProgram));
         foreach (var cooler in ruled.Where(decision => IsCooler(decision.Control)))
         {
             ApplyCooler(cooler);

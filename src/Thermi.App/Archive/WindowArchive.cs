@@ -3,6 +3,7 @@ using Thermi.App.Window;
 using Thermi.Core.Agents;
 using Thermi.Core.Archive;
 using Thermi.Core.Bridge;
+using Thermi.Core.Games;
 using Thermi.Core.Look;
 using Thermi.Core.Settings;
 using Thermi.Core.Translations;
@@ -17,9 +18,9 @@ internal sealed record ArchivedSpan(
     ChartSpan Span, ChartPeriods Periods, ChartEmpty Empty, string StartText, string EndText, Func<DateTimeOffset, string> TimeOf);
 
 /// <summary>
-/// The window's reads of the history: an item's chart over a span, its export, the size of the history and its clear. It
-/// reads the files only when asked for a span, off the window's thread, and the same meter's at most once a minute, from the
-/// earliest it was asked for then, and every minute once a span drawn a period under an hour asked them: the page asks each
+/// The window's reads of the history: an item's chart over a span, its export, the games an item lists, the size of the
+/// history and its clear. It reads the files only when asked for a span, off the window's thread, and the same meter's at
+/// most once a minute, from the earliest it was asked for then, and every minute once a span drawn a period under an hour asked them: the page asks each
 /// second while a span shows, and a zoom within it, or back to a span asked that minute, reads nothing new. A span drawn a
 /// period of an hour or more reads only the minutes its hours lack. Called on the window's thread, which a read leaves free;
 /// what a read took is swapped in whole once it ends, and an ask while it lasts waits for it.
@@ -79,6 +80,22 @@ internal sealed partial class WindowArchive(
             ExportFailed(log, ex);
             return Texts.Key(WindowText.HistoryExportFailed);
         }
+    }
+
+    /// <summary>
+    /// The games the item's options list, read off the window's thread from the sessions kept since the clear, or null for an
+    /// item that reads no frames, or whose chart cannot reach back to a game's span.
+    /// </summary>
+    public async Task<GamesView?> Games(string id, ValueFormat format)
+    {
+        if (charts.Spanned(id) is not var (item, _) || !OverlayLayout.ReadsFrames(item))
+        {
+            return null;
+        }
+
+        var now = time.GetUtcNow();
+        var kept = await Task.Run(() => GameFiles.Read(store.Folder, now - ArchiveSpan.HoursKept, now, store.ClearedAt()).ToList());
+        return GameViews.Of(kept, editor.Config.History == HistoryMode.On, format, time.LocalTimeZone, now);
     }
 
     public string Size(ValueFormat format) =>

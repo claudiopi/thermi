@@ -57,7 +57,7 @@ public sealed partial class RepoRulesTests
         return folders;
     }
 
-    [GeneratedRegex(@"^`(?<folder>[\w./-]+)`$", RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
+    [GeneratedRegex(@"^`(?<folder>[\w./-]+)`$", RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: Linear)]
     private static partial Regex FolderCell();
 
     // A count or a score quoted in the README is stale by the next change, and the ratchet's own raise may touch nothing
@@ -73,6 +73,6 @@ public sealed partial class RepoRulesTests
         AssertNone(quoted);
     }
 
-    [GeneratedRegex(@"\d\s*%|\d[\d,]*\s+(\.NET\s+|page\s+)?cases\b", RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
+    [GeneratedRegex(@"\d\s*%|\d[\d,]*\s+(\.NET\s+|page\s+)?cases\b", RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: Linear)]
     private static partial Regex MeasuredNumber();
 }

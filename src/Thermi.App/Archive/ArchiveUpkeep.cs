@@ -96,6 +96,11 @@ internal sealed class ArchiveUpkeep(string folder, TimeProvider time, long minut
 
         Trim(rolled, file => DayOf(file) is { } day && (day == minutesOld || Cleared(file, day, ArchivePeriod.Minute, cleared)), minutesBytes);
         Trim(hours, file => MonthOf(file) is { } month && (month == hoursOld || Cleared(file, month, ArchivePeriod.Hour, cleared)), hoursBytes);
+
+        // The games' months go with the hours': a session's line is read again only through its month's file.
+        var gamesOld = today.AddDays(-(int)ArchiveSpan.HoursKept.TotalDays).AddMonths(-1);
+        var clearedMonth = cleared is { } at ? FirstOfMonth(at) : DateOnly.MinValue;
+        Trim(Every(folder, GameFiles.Prefix), file => GameFiles.MonthOf(file) is not { } month || month < gamesOld || month < clearedMonth, GameFiles.Bytes);
     }
 
     private static DateTimeOffset After(DateTimeOffset cleared) =>

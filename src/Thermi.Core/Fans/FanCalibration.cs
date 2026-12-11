@@ -34,6 +34,9 @@ public enum CalibrationOutcome
 
     /// <summary>The fan stopped and never turned again, even at 100 %: it is marked stalled, and never held.</summary>
     Stalled,
+
+    /// <summary>A known fan program runs: every fan goes back to it, this one too, and the calibrations waiting are dropped.</summary>
+    FanProgram,
 }
 
 /// <summary>
@@ -173,6 +176,9 @@ public sealed class FanCalibration
 
     /// <summary>The PC goes to sleep: the fan goes to 100 %, and the calibration stops.</summary>
     public void Suspend() => Stop(CalibrationOutcome.Suspended);
+
+    /// <summary>A known fan program runs: the calibration stops with no duty to set.</summary>
+    public void Leave() => (Outcome, Duty) = (CalibrationOutcome.FanProgram, null);
 
     private void Next(Dictionary<string, double> speeds, long now)
     {

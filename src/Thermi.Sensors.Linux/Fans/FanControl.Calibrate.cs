@@ -5,7 +5,7 @@ namespace Thermi.Sensors.Linux.Fans;
 
 /// <summary>
 /// "Calibrate fans", <c>thermi-sensors fans calibrate</c>: each offered header, one at a time, by Core's
-/// <see cref="FanCalibrations"/>, marked held before its first write as any other, the other held fans never falling meanwhile;
+/// <see cref="FanCalibrations"/>, marked held before its first write as any other, the rules holding the other held fans still;
 /// and what the fans' socket asks, which the rules then hold within the limits, whoever sent it.
 /// </summary>
 internal sealed partial class FanControl
@@ -26,10 +26,9 @@ internal sealed partial class FanControl
         _calibrations.Ask(_headers.Where(header => header.Offer.Offered && !_full.Contains(header.Control)).Select(header => header.Control));
     }
 
-    // The rules' decisions with the calibrating header's duty in its place, the next header started on a snapshot that lets it.
-    private IReadOnlyList<FanDecision> Calibrating(Snapshot? snapshot, IReadOnlyList<FanDecision> decisions)
+    private IReadOnlyList<FanDecision> Calibrating(Snapshot? snapshot, IReadOnlyList<FanDecision> decisions, bool program)
     {
-        var step = _calibrations.Step(snapshot, decisions, _held, Start);
+        var step = _calibrations.Step(snapshot, decisions, program, Start);
         if (step.Refused is { } refused)
         {
             parts.Say($"thermi calibrated {refused.Control}: {refused.Why}.");

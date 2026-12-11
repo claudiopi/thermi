@@ -6,8 +6,8 @@ namespace Thermi.Sensors.Windows.Fans;
 
 /// <summary>
 /// "Calibrate fans": each offered header, and each GPU's cooler whose duty has to read back before it is offered, one at
-/// a time, by Core's <see cref="FanCalibration"/>, marked held before its first write as any other; the other held fans
-/// never fall meanwhile, and a Gigabyte board's headers are all held with it.
+/// a time, by Core's <see cref="FanCalibration"/>, marked held before its first write as any other; the rules hold the other
+/// held fans still meanwhile, and a Gigabyte board's headers are all held with it.
 /// </summary>
 internal sealed partial class FanControl
 {
@@ -76,10 +76,9 @@ internal sealed partial class FanControl
             .Concat(UncheckedCoolers()));
     }
 
-    // The rules' decisions with the calibrating header's duty in its place, the next header started on a snapshot that lets it.
-    private IReadOnlyList<FanDecision> Calibrating(Snapshot? snapshot, IReadOnlyList<FanDecision> decisions)
+    private IReadOnlyList<FanDecision> Calibrating(Snapshot? snapshot, IReadOnlyList<FanDecision> decisions, bool program)
     {
-        var step = _calibrations.Step(snapshot, decisions, _held.Concat(_coolers).ToDictionary(StringComparer.Ordinal), Start);
+        var step = _calibrations.Step(snapshot, decisions, program, Start);
         if (step.Refused is { } refused)
         {
             parts.Log.Calibrated(refused.Control, refused.Why);

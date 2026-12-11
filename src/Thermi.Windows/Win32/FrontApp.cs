@@ -100,11 +100,11 @@ internal sealed class FrontApp
         return has;
     }
 
-    // A program's file name, as the person marks it, and whether Windows knows it as a game.
+    // A program's file name, as the person marks it, whether Windows knows it as a game, and its folder in a game library.
     internal static AppName Named(uint process, KnownGames games)
     {
         var path = HiddenWindow.PathOf(process);
-        return new AppName(path is null ? null : Path.GetFileName(path), games.IsGame(path));
+        return new AppName(path is null ? null : Path.GetFileName(path), games.IsGame(path), GameLibraries.FolderOf(path));
     }
 
     // The monitor a window is on, and whether it fills it: maximized, or as large as the monitor's work area, as a game

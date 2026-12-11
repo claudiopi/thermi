@@ -152,6 +152,7 @@ function installFake(initial: FakeState): void {
     chart: async () => null,
     spanChart: notInstalled,
     exportSpan: notInstalled,
+    games: notInstalled,
     historySize: notInstalled,
     clearHistory: notInstalled,
     exitThermi: async () => undefined,

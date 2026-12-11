@@ -66,7 +66,7 @@ public sealed partial class RepoRulesTests
     public void TheUdevRuleGivesThePwmFilesOfTheAllowedDriversAlone()
     {
         var rule = Read("src", "Thermi.Sensors.Linux", "Packaging", "60-thermi-sensors.rules");
-        var drivers = Regex.Match(rule, "SUBSYSTEM==\"hwmon\", DRIVERS==\"(?<drivers>[^\"]+)\"", RegexOptions.None, TimeSpan.FromSeconds(1))
+        var drivers = Regex.Match(rule, "SUBSYSTEM==\"hwmon\", DRIVERS==\"(?<drivers>[^\"]+)\"", RegexOptions.None, TimeSpan.FromMilliseconds(Linear))
             .Groups["drivers"].Value;
 
         Assert.Equal(FanChips.Default.Rules(HostOs.Linux).Where(entry => entry.Never is null).Select(entry => entry.Chip), drivers.Split('|'));
@@ -75,7 +75,7 @@ public sealed partial class RepoRulesTests
     private static string Read(params string[] path) => File.ReadAllText(Path.Combine([Root, .. path]));
 
     private static string Name(string code) =>
-        Regex.Match(code, "public const string Name = \"(?<name>[^\"]+)\";", RegexOptions.None, TimeSpan.FromSeconds(1)).Groups["name"].Value;
+        Regex.Match(code, "public const string Name = \"(?<name>[^\"]+)\";", RegexOptions.None, TimeSpan.FromMilliseconds(Linear)).Groups["name"].Value;
 
     // A crash-test build's ways to fail are compiled only under its constant, and no build a person installs from a
     // release, a preview, a pull request or an update carries one: each publish of a workflow or a script but the install
@@ -130,7 +130,7 @@ public sealed partial class RepoRulesTests
         }
     }
 
-    [GeneratedRegex(@"--crash-test|CrashTestCode|RaiseException\(", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
+    [GeneratedRegex(@"--crash-test|CrashTestCode|RaiseException\(", RegexOptions.None, matchTimeoutMilliseconds: Linear)]
     private static partial Regex CrashTestWay();
 
     // The page is built with hidden source maps, which only its tests' coverage reads: every host takes the page's dist
@@ -144,6 +144,6 @@ public sealed partial class RepoRulesTests
         Assert.All(taken, file => Assert.Contains("Exclude=\"$(SettingsWeb)dist/**/*.map\"", file.Groups["rest"].Value, StringComparison.Ordinal));
     }
 
-    [GeneratedRegex("<SettingsWebFile Include=\"[^\"]*\"(?<rest>[^>]*)>", RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
+    [GeneratedRegex("<SettingsWebFile Include=\"[^\"]*\"(?<rest>[^>]*)>", RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: Linear)]
     private static partial Regex PageFiles();
 }

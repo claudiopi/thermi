@@ -13,6 +13,12 @@ export interface Zoom {
   to: number;
 }
 
+/** What an item's chart shows: a span, and a zoom within it, or null for the whole span. */
+export interface SpanShown {
+  span: ChartSpan;
+  zoom: Zoom | null;
+}
+
 /**
  * What the page asks for a plot `width` pixels wide: whole hundreds, so a window resized by a few pixels asks nothing new,
  * as C# draws at most a period each two pixels.

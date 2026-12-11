@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Time.Testing;
 using Thermi.App.Archive;
 using Thermi.Core.Archive;
+using Thermi.Core.Games;
 using Thermi.Core.Sensors;
 
 namespace Thermi.Windows.Tests.Archives;
@@ -47,6 +48,40 @@ internal static class RecordedArchive
         foreach (var file in Directory.EnumerateFiles(from))
         {
             File.Copy(file, Path.Combine(folder, Path.GetFileName(file)));
+        }
+    }
+
+    /// <summary>
+    /// Games played in the days up to <paramref name="now"/>, made up, appended to <paramref name="folder"/> as thermi appends
+    /// each session as it ends: one with every number read, one from a service that sends no lows on a GPU that reads no
+    /// power, and a short one.
+    /// </summary>
+    public static void WriteGames(string folder, DateTimeOffset now)
+    {
+        var day = new DateTimeOffset(now.UtcDateTime.Date, TimeSpan.Zero);
+        static GameSession Played(string game, string program, DateTimeOffset start, int minutes, double fps, double longest)
+        {
+            return new(game, program, start, start.AddMinutes(minutes), minutes * 60, fps, longest);
+        }
+
+        GameSession[] sessions =
+        [
+            Played("Hades II", "Hades2.exe", day.AddDays(-4).AddHours(9).AddMinutes(12), 31, 143.6, 22.4) with
+            {
+                OnePercentLow = 98.1, CpuTemperature = 66.3, GpuTemperature = 58, CpuPower = 61.2, GpuPower = 104.5,
+            },
+            Played("Zwift", "ZwiftApp.exe", day.AddDays(-2).AddHours(17).AddMinutes(45), 67, 59.9, 48.7) with
+            {
+                CpuTemperature = 71.4, GpuTemperature = 64.2, CpuPower = 78.9,
+            },
+            Played("Cyberpunk 2077", "Cyberpunk2077.exe", day.AddDays(-1).AddHours(19).AddMinutes(2), 92, 87.4, 41.2) with
+            {
+                OnePercentLow = 52.8, CpuTemperature = 78.5, GpuTemperature = 71, CpuPower = 96.2, GpuPower = 168.4,
+            },
+        ];
+        foreach (var session in sessions)
+        {
+            GameFiles.Append(folder, session);
         }
     }
 

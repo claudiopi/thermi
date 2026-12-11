@@ -1,4 +1,5 @@
 using Thermi.Core.Frames;
+using Thermi.Core.Games;
 using Thermi.Core.Pipe;
 using Thermi.Core.Sensors;
 using Thermi.Core.Settings;
@@ -12,7 +13,7 @@ namespace Thermi.App.Sensors;
 /// the game is the one <see cref="Told"/> says, or none, or below 0 why the desktop tells no window in front. A service of
 /// an earlier version sends no slots, and its snapshots pass as they came.
 /// </summary>
-internal sealed class GameFeed(ISensorFeed inner) : ISensorFeed, IFollowsSettings
+internal sealed class GameFeed(ISensorFeed inner) : ISensorFeed, IFollowsSettings, IPlaysGames
 {
     private readonly FrontGame _game = new();
     private readonly Lock _gate = new();
@@ -75,6 +76,17 @@ internal sealed class GameFeed(ISensorFeed inner) : ISensorFeed, IFollowsSetting
 
     /// <summary>Told the game's process, or null for none, each time the one picked changes.</summary>
     public Action<int?> Picked { get; set; } = _ => { };
+
+    public PlayedGame? Played
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return Apps is null ? null : _game.Played;
+            }
+        }
+    }
 
     public Snapshot? Latest => inner.Latest is { } read ? With(read) : null;
 

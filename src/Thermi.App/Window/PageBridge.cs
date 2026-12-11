@@ -175,6 +175,8 @@ internal partial class PageBridge : IWindowBridge, IDisposable
 
     public Task<string?> ExportSpan(string id, SpanAsk ask) => _archive.Export(id, ask, _texts);
 
+    public Task<Core.Games.GamesView?> Games(string id) => _archive.Games(id, _views.Format(_texts));
+
     public Task<string> HistorySize() => Task.FromResult(_archive.Size(_views.Format(_texts)));
 
     public Task<bool> ClearHistory() => _archive.Clear(Tell);
