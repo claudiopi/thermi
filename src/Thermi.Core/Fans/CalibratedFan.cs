@@ -24,7 +24,7 @@ public enum CalibrationOutcome
     NoCpuTemperature,
 
     /// <summary>
-    /// A temperature's average over 5 s rose 10 °C over its first minute's since it started or went on, or came within 10 °C of
+    /// A temperature's average over 5 s rose 10 °C over its first minute's, or the calm minute's it went on after, or came within 10 °C of
     /// its limit, a fourth time: the fan went to 100 % and it stopped.
     /// </summary>
     Rose,

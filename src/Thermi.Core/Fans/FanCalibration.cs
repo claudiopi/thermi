@@ -42,7 +42,7 @@ public sealed class FanCalibration
     /// <summary>How far under its part's limit every temperature is for a calibration to start.</summary>
     public const double Margin = 15;
 
-    /// <summary>How far a temperature's average over 5 s rises over its first minute's before it pauses: past the 7.6 °C a
+    /// <summary>How far a temperature's average over 5 s rises over its first minute's, or the calm one's, before it pauses: past the 7.6 °C a
     /// Ryzen 9950X at rest rose by, and reached in 3 s by a load raising it 20 °C.</summary>
     public const double MostRise = 10;
 
