@@ -149,7 +149,8 @@ internal sealed partial class FanControl(FanParts parts) : IDisposable
             Refound();
             SwitchRead();
 
-            // Control turned on in this very step lists the units under the lock, as seldom, so it holds no fan beside one.
+            // Control off and no fan held left the units unread; where this step turned control on, the rules would otherwise
+            // hold a fan beside a running fan program for a second.
             running ??= Holding ? parts.Running() : [];
             Retry();
             WokeUp();
