@@ -22,7 +22,7 @@ Each step's layer: A1 to A4 and A6 in `Thermi.Tests`, on Core's rules and `Therm
 
 ## B5. The window
 
-- [ ] T5. The bridge's sessions of an item, their texts in every translation, and the page's list under the FPS item's chart, choosing a session as a zoom (R7).
+- [x] T5. The bridge's sessions of an item, their texts in every translation, and the page's list under the FPS item's chart, choosing a session as a zoom (R7).
 
 ## B6. Checks and docs
 

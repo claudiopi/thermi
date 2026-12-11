@@ -93,7 +93,9 @@ internal sealed class OracleReplay : IAsyncDisposable
         await using var replay = new OracleReplay(start);
         if (history)
         {
-            await RecordedArchive.CopyTo(replay._folder.Window(replay._feed).History, SettingsFolder.Started);
+            var folder = replay._folder.Window(replay._feed).History;
+            await RecordedArchive.CopyTo(folder, SettingsFolder.Started);
+            RecordedArchive.WriteGames(folder, SettingsFolder.Started);
         }
 
         var (shown, looks, worn) = (await replay.ResultOf("settings"), await replay.ResultOf("looks"), await replay.ResultOf("worn"));
@@ -174,17 +176,24 @@ internal sealed class OracleReplay : IAsyncDisposable
 
     /// <summary>
     /// Whether <paramref name="call"/> is the fake's on the history, which a replay of its own answers on a copy of the
-    /// recorded history (<see cref="RecordedArchive"/>), as the call names it: a span's chart, by its item and what the page
-    /// asks, the settings, the sensors and the language; the history's size, by the language; and its clearing. A chart or
-    /// a size after the page cleared the history says so.
+    /// recorded history (<see cref="RecordedArchive"/>) and its games, as the call names it: a span's chart, by its item and
+    /// what the page asks, the settings, the sensors and the language; an item's games, by the item, the settings and the
+    /// language; the history's size, by the language; and its clearing. A chart, the games or a size after the page cleared
+    /// the history says so.
     /// </summary>
-    public static bool AnsweredApart(JsonObject call) => call["method"]?.GetValue<string>() is SpanChartMethod or HistorySizeMethod or ClearHistoryMethod;
+    public static bool AnsweredApart(JsonObject call) =>
+        call["method"]?.GetValue<string>() is SpanChartMethod or GamesMethod or HistorySizeMethod or ClearHistoryMethod;
 
     public static async Task<JsonNode?> ApartAnswer(JsonObject call)
     {
         var method = call["method"]?.GetValue<string>() ?? "";
         var args = call["args"]?.AsArray() ?? [];
-        var named = method == SpanChartMethod ? args.Skip(2).ToList() : [null, null, .. args];
+        List<JsonNode?> named = method switch
+        {
+            SpanChartMethod => [.. args.Skip(2)],
+            GamesMethod => [args.ElementAtOrDefault(1), null, .. args.Skip(2)],
+            _ => [null, null, .. args],
+        };
         var start = new JsonObject
         {
             ["settings"] = named.ElementAtOrDefault(0)?.DeepClone() ?? new JsonObject(),
@@ -200,7 +209,7 @@ internal sealed class OracleReplay : IAsyncDisposable
             calls.Add(new JsonObject { ["method"] = ClearHistoryMethod, ["args"] = new JsonArray() });
         }
 
-        var own = args.Take(method == SpanChartMethod ? 2 : 0).Select(arg => arg?.DeepClone());
+        var own = args.Take(method switch { SpanChartMethod => 2, GamesMethod => 1, _ => 0 }).Select(arg => arg?.DeepClone());
         calls.Add(new JsonObject { ["method"] = method, ["args"] = new JsonArray([.. own]) });
         var (_, _, answers) = await RunAsync(start, calls, history: true);
         Assert.Null(answers[^1]["error"]);
@@ -208,6 +217,7 @@ internal sealed class OracleReplay : IAsyncDisposable
     }
 
     private const string SpanChartMethod = "spanChart";
+    private const string GamesMethod = "games";
     private const string HistorySizeMethod = "historySize";
     private const string ClearHistoryMethod = "clearHistory";
 

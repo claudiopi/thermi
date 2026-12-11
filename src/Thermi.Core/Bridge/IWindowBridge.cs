@@ -92,6 +92,13 @@ public interface IWindowBridge
     /// </summary>
     Task<string?> ExportSpan(string id, SpanAsk ask);
 
+    /// <summary>
+    /// The games an FPS, frame time or low item's options list: the last sessions kept beside the history over the days its
+    /// hours are kept, newest first, said in the window's language and the PC's time zone, each with its span for the chart
+    /// to zoom to; null for any other item.
+    /// </summary>
+    Task<Games.GamesView?> Games(string id);
+
     Task<string> HistorySize();
 
     /// <summary>Clears the history under its lock: false when another thermi held it for a second, and nothing was cleared.</summary>

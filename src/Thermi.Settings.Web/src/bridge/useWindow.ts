@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { Bridge, ChartView, Edit, Problem, SensorView, Settings, SpanAsk, UndoSteps, WindowStatus, WindowView } from './bridge.g';
+import type { Bridge, ChartView, Edit, GamesView, Problem, SensorView, Settings, SpanAsk, UndoSteps, WindowStatus, WindowView } from './bridge.g';
 
 /** Everything the window shows, as the C# side last gave it. */
 export interface WindowData {
@@ -268,4 +268,14 @@ const readSpanChart = async (from: Bridge, asked: string): Promise<ChartView | n
  */
 export function useSpanChart(item: string, ask: SpanAsk | null, changes: number): ChartView | null {
   return useBridgeRead(readSpanChart, ask === null ? '' : spanKey(item, ask), changes, ask !== null, true);
+}
+
+const readGames = async (from: Bridge, item: string): Promise<GamesView | null> => (item === '' ? null : from.games(item));
+
+/**
+ * The games an item of frames lists, read again at each change of the window's data; null for an item that lists none,
+ * which C# says. Only an item C# typed as frames asks, as only its options show the FPS apps.
+ */
+export function useGames(item: string, type: string | undefined, changes: number): GamesView | null {
+  return useBridgeRead(readGames, type === 'FrameRate' || type === 'FrameTime' ? item : '', changes);
 }

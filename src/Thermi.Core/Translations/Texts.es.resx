@@ -3389,6 +3389,33 @@
   <data name="WindowText.HistoryExportFailed" xml:space="preserve">
     <value>No se pudo escribir el archivo CSV: puede que otro programa lo tenga abierto o que su carpeta lo impidiera. Ciérralo o elige otro archivo.</value>
   </data>
+  <data name="WindowText.GamesPlayed" xml:space="preserve">
+    <value>Partidas jugadas</value>
+  </data>
+  <data name="WindowText.GamesOff" xml:space="preserve">
+    <value>El historial está desactivado, así que no se guarda ninguna partida. Actívalo en Configuración.</value>
+  </data>
+  <data name="WindowText.GamesNone" xml:space="preserve">
+    <value>Aún no hay partidas. Cada una aparece aquí cuando se cierra el juego.</value>
+  </data>
+  <data name="WindowText.GameSummary" xml:space="preserve">
+    <value>{0} · jugada {1} · {2} FPS de media · mínimo del 1 % {3}</value>
+  </data>
+  <data name="WindowText.GameLongestFrame" xml:space="preserve">
+    <value>Cuadro más largo</value>
+  </data>
+  <data name="WindowText.GameCpuTemperature" xml:space="preserve">
+    <value>Temperatura máxima de la CPU</value>
+  </data>
+  <data name="WindowText.GameGpuTemperature" xml:space="preserve">
+    <value>Temperatura máxima de la GPU</value>
+  </data>
+  <data name="WindowText.GameCpuPower" xml:space="preserve">
+    <value>Consumo medio de la CPU</value>
+  </data>
+  <data name="WindowText.GameGpuPower" xml:space="preserve">
+    <value>Consumo medio de la GPU</value>
+  </data>
   <data name="ChartText.SpanSummary" xml:space="preserve">
     <value>De {0} a {1}: mínimo {2}, promedio {3}, máximo {4}.</value>
   </data>
