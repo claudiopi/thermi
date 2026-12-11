@@ -76,7 +76,10 @@ public static class FansPage
 
     private static FansCalibrating? Calibrating(FanView answer, Func<string?, string, string> named) =>
         answer.Calibrating is { } now
-            ? new FansCalibrating(answer.Fans.FirstOrDefault(fan => fan.Id == now.Control) is { } fan ? named(fan.Fan, fan.Name) : now.Control, now.At, now.Of)
+            ? new FansCalibrating(
+                answer.Fans.FirstOrDefault(fan => fan.Id == now.Control) is { } fan ? named(fan.Fan, fan.Name) : now.Control,
+                now.At,
+                now.Of)
             : null;
 
     private static IReadOnlyList<FanTemperature> Temperatures(Snapshot? shown)
