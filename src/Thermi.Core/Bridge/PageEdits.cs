@@ -33,11 +33,11 @@ public static class PageEdits
             ThermiFieldEdit thermi => config => Thermi(thermi.Field, config, thermi.Value, altGrKeys, os),
             OverlayFieldEdit overlay => config => Overlay(overlay.Field, overlay.Overlay, config, overlay.Value),
             StyleFieldEdit style => config => Style(style.Field, style.Overlay, config, style.Value),
-            ItemFieldEdit item => config => Item(new ItemField(item.Field, item.Item, item.Value, snapshot), config),
+            ItemFieldEdit item => config => Item(new ItemField(item.Field, item.Item, item.Value, snapshot, texts), config),
             AddItemEdit add => config => ItemEdits.AddSensor(config, add.Overlay, snapshot, add.Sensor, texts),
             RemoveItemEdit remove => config => ItemEdits.Delete(config, remove.Item),
             MoveItemEdit move => config => Moved(config, ItemEdits.MoveBy(config, move.Item, move.By)),
-            DropItemEdit drop => config => Moved(config, ItemEdits.DropItem(config, drop.Item, drop.Overlay, drop.Before, drop.Apart)),
+            DropItemEdit drop => config => Moved(config, ItemEdits.DropItem(config, drop.Item, drop.Overlay, drop.Before, drop.Apart, texts)),
             MovePillEdit pill => config => Moved(config, ItemEdits.MovePill(config, pill.Item, pill.By)),
             DropPillEdit drop => config => Moved(config, OverlayEdits.PillInto(config, drop.Item, drop.Overlay, drop.Before)),
             NewOverlayEdit => OverlayEdits.Add,
@@ -97,11 +97,11 @@ public static class PageEdits
 
     private static EditResult Item(ItemField edit, ThermiConfig config)
     {
-        var (field, id, value, snapshot) = edit;
+        var (field, id, value, snapshot, _) = edit;
         return field switch
         {
             "name" => ItemEdits.Rename(config, id, Text(value) ?? ""),
-            "label" => ItemEdits.RenamePill(config, id, Text(value) ?? ""),
+            "label" => ItemEdits.RenamePill(config, id, Text(value) ?? "", edit.Texts),
             "sensor" => Text(value) is { } sensor ? ItemEdits.ChangeSensor(config, id, snapshot, sensor) : ItemEdits.BackToAuto(config, id),
             "warnBy" => ItemEdits.SetWarnBy(config, id, snapshot, WarnBy(config, id, value)),
             "own" => ItemEdits.SetOwn(config, id, Flag(value)),
@@ -178,5 +178,5 @@ public static class PageEdits
 
     private static BridgeCallException NoField(string field) => new($"The window changes no field {field} this way.");
 
-    private sealed record ItemField(string Field, string Id, JsonElement Value, Snapshot Snapshot);
+    private sealed record ItemField(string Field, string Id, JsonElement Value, Snapshot Snapshot, Texts Texts);
 }

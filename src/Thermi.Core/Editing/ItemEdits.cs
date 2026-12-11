@@ -103,15 +103,17 @@ public static class ItemEdits
     /// <summary>
     /// An item's row dropped on an overlay's, its own or another, or put in a new overlay when <paramref name="overlay"/> is
     /// null: before the item <paramref name="before"/>, or past the overlay's last when none is named, and with
-    /// <paramref name="apart"/> starting a pill of its own there. An overlay it leaves empty goes.
+    /// <paramref name="apart"/> starting a pill of its own there; else within a pill it joins it, taking the label it shows
+    /// in <paramref name="texts"/>' language. An overlay it leaves empty goes.
     /// </summary>
-    public static EditResult DropItem(ThermiConfig config, string id, int? overlay, string? before, bool apart)
+    public static EditResult DropItem(ThermiConfig config, string id, int? overlay, string? before, bool apart, Texts? texts = null)
     {
         if (before == id)
         {
             return new EditResult(config);
         }
 
+        var starts = PillJoins.Lifted(config, id);
         var moved = OverlayEdits.MoveItem(config, id, overlay);
         if (moved.Refused is not null || ConfigEdits.Find(moved.Config, id) is not var (into, _))
         {
@@ -128,7 +130,8 @@ public static class ItemEdits
         var placed = Move(moved.Config, id, index);
         return placed.Refused is not null || (!apart && before is null) ? placed
             : apart ? SetOwn(placed.Config, id, own: true)
-            : ConfigEdits.Apply(placed.Config, current => ConfigEdits.WithItems(current, into, PillJoins.Dropped(current.Overlays[into], index)));
+            : ConfigEdits.Apply(placed.Config, current =>
+                ConfigEdits.WithItems(current, into, PillJoins.Dropped(current.Overlays[into], index, starts, texts)));
     }
 
     /// <summary>
@@ -311,7 +314,7 @@ public static class ItemEdits
     /// Gives every item of the item's pill the label, and no other item: the run of its label with pills or a single bar,
     /// the item alone with each. An item after them that showed their label without one of its own keeps showing it.
     /// </summary>
-    public static EditResult RenamePill(ThermiConfig config, string id, string label)
+    public static EditResult RenamePill(ThermiConfig config, string id, string label, Texts? texts = null)
     {
         if (ConfigEdits.Find(config, id) is not var (overlay, index))
         {
@@ -324,7 +327,7 @@ public static class ItemEdits
             return ConfigEdits.Refuse(config, Refusal.LabelEmpty);
         }
 
-        var renamed = PillJoins.Renamed(config.Overlays[overlay].Items, PillOf(config.Overlays[overlay], index), trimmed);
+        var renamed = PillJoins.Renamed(config.Overlays[overlay], PillOf(config.Overlays[overlay], index), trimmed, texts);
         return ConfigEdits.Apply(config, current => ConfigEdits.WithItems(current, overlay, renamed));
     }
 
