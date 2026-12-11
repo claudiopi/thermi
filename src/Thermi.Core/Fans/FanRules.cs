@@ -49,6 +49,9 @@ public sealed partial class FanRules(TimeProvider time)
     private long? _resumedAt;
     private Parts _parts = Parts.None;
 
+    // The duties a calibration holds the other fans at, for this step.
+    private IReadOnlyDictionary<string, double>? _still;
+
     /// <summary>Holds every judgment of a fan's speed or read-back for <see cref="AfterResume"/>.</summary>
     public void Resumed() => _resumedAt = time.GetTimestamp();
 
@@ -80,10 +83,14 @@ public sealed partial class FanRules(TimeProvider time)
 
     /// <summary>
     /// Each fan's next duty, given the snapshot read since the last step, or null when none came, and the names of the
-    /// processes, services or units running, of which a known fan program gives every fan back.
+    /// processes, services or units running, of which a known fan program gives every fan back. A held fan runs at the duty
+    /// <paramref name="still"/> holds it at, as a calibration holds every other fan, but where its floor, the safety ramp or
+    /// 100 % asks more.
     /// </summary>
-    public IReadOnlyList<FanDecision> Step(Snapshot? snapshot, IReadOnlyList<FanSetup> fans, IReadOnlyCollection<string> running)
+    public IReadOnlyList<FanDecision> Step(
+        Snapshot? snapshot, IReadOnlyList<FanSetup> fans, IReadOnlyCollection<string> running, IReadOnlyDictionary<string, double>? still = null)
     {
+        _still = still;
         var now = time.GetTimestamp();
         Read(snapshot, now);
         var fresh = snapshot is not null;
@@ -135,7 +142,7 @@ public sealed partial class FanRules(TimeProvider time)
         }
 
         return Target(fan) is { } target
-            ? Hold(fan, track, Fall(track, target, now), now, fan.Asks ? FanState.Held : FanState.HeldWithChip)
+            ? Hold(fan, track, Still(fan, Fall(track, target, now)), now, fan.Asks ? FanState.Held : FanState.HeldWithChip)
             : Back(fan, track, FanState.Auto, now, fresh);
     }
 
@@ -197,6 +204,9 @@ public sealed partial class FanRules(TimeProvider time)
         track.CheckingSince = now;
         return FanState.Checking;
     }
+
+    private double Still(FanSetup fan, double duty) =>
+        duty < 100 && _still is not null && _still.TryGetValue(fan.Control, out var held) ? Math.Max(held, Least(fan)) : duty;
 
     // A rise applies at once; a fall steps down by at most 5 points a second.
     private double Fall(Track track, double target, long now)
@@ -261,7 +271,7 @@ public sealed partial class FanRules(TimeProvider time)
         var floor = fan.Floor;
         if (!fan.Asks)
         {
-            return fan.Unfollowed ? 100 : Safe(floor, _parts.Ramped.Concat(_parts.Board));
+            return fan.Unfollowed ? 100 : Least(fan);
         }
 
         var choice = fan.Choice;
@@ -273,8 +283,11 @@ public sealed partial class FanRules(TimeProvider time)
             FanMode.Auto => floor,
             _ => floor,
         };
-        return fan.Cooler && asked <= 0 ? null : Math.Min(100, Math.Max(asked, Safe(floor, _parts.Ramped)));
+        return fan.Cooler && asked <= 0 ? null : Math.Min(100, Math.Max(asked, Least(fan)));
     }
+
+    // The least a held fan runs at: its floor and the safety ramp, of the board's temperatures too for a header on Auto.
+    private double Least(FanSetup fan) => Safe(fan.Floor, fan.Asks ? _parts.Ramped : _parts.Ramped.Concat(_parts.Board));
 
     private static double Safe(double floor, IEnumerable<(double Value, double Limit)> parts) =>
         parts.Select(part => FanCurves.Ramp(floor, part.Value, part.Limit)).Append(floor).Max();

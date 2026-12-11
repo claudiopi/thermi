@@ -63,7 +63,7 @@ public sealed partial class RepoRulesTests
             .Concat(table.Except(parsed).Select(command => $"docs/agents/README.md names thermi-cli {command}, which it does not parse")));
     }
 
-    [GeneratedRegex(@"new Command\(""(?<name>[\w-]+)""", RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
+    [GeneratedRegex(@"new Command\(""(?<name>[\w-]+)""", RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: Linear)]
     private static partial Regex CliCommand();
 
     [GeneratedRegex(
@@ -72,6 +72,6 @@ public sealed partial class RepoRulesTests
             + @"|with administrator privileges|AuthorizationExecuteWithPrivileges|SMJobBless|\bkickstart\b"
             + @"|\blaunchctl\s+(?:bootstrap|load)\b|""(?:bootstrap|load)""|""(?:/usr/bin/)?open""",
         RegexOptions.None,
-        matchTimeoutMilliseconds: 1000)]
+        matchTimeoutMilliseconds: Linear)]
     private static partial Regex Elevating();
 }

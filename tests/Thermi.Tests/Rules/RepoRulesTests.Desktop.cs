@@ -87,7 +87,7 @@ public sealed partial class RepoRulesTests
                     file.Text,
                     @"(?<!\w)(Process\.Start\(|ProcessStartInfo|CreateProcess\(|new Process\b|new ThermiClient\((?!\(\)\s*=>))",
                     RegexOptions.ExplicitCapture,
-                    TimeSpan.FromSeconds(1)))
+                    TimeSpan.FromMilliseconds(Linear)))
             .Select(file => $"{file.Path} starts a process: start it through DesktopProcess on Windows, or OwnSession on Linux and macOS");
         var showing = tests
             .Where(file => !OnTheirCallersDesktop.Contains(file.Name)
@@ -128,7 +128,7 @@ public sealed partial class RepoRulesTests
         var gnome = Path.Combine(Root, "src", "Thermi.Gnome");
         var protocol = (int)JsonNode.Parse(File.ReadAllText(Path.Combine(gnome, "metadata.json")))!["thermi-protocol"]!;
         var link = Path.Combine(Root, "src", "Thermi.Linux", "Gnome", "ShellLink.cs");
-        var linked = Regex.Match(File.ReadAllText(link), @"const uint Protocol = (?<n>\d+);", RegexOptions.ExplicitCapture, TimeSpan.FromSeconds(1))
+        var linked = Regex.Match(File.ReadAllText(link), @"const uint Protocol = (?<n>\d+);", RegexOptions.ExplicitCapture, TimeSpan.FromMilliseconds(Linear))
             .Groups["n"].Value;
         var calls = new[] { "extension.js", "desktop.js" }
             .SelectMany(file => GnomeFace(File.ReadAllText(Path.Combine(gnome, file)))).ToHashSet(StringComparer.Ordinal);
@@ -152,9 +152,9 @@ public sealed partial class RepoRulesTests
     // as Shell.Monitors() a(dd), a signal by what it sends, as Shell.Ready!(u), a property by its type.
     private static IEnumerable<string> GnomeFace(string code)
     {
-        var face = Regex.Match(code, @"= 'io\.github\.claudiopi\.thermi\.(?<face>\w+)';", RegexOptions.ExplicitCapture, TimeSpan.FromSeconds(1))
+        var face = Regex.Match(code, @"= 'io\.github\.claudiopi\.thermi\.(?<face>\w+)';", RegexOptions.ExplicitCapture, TimeSpan.FromMilliseconds(Linear))
             .Groups["face"].Value;
-        var xml = Regex.Match(code, "const XML = `(?<xml>[^`]*)`", RegexOptions.ExplicitCapture, TimeSpan.FromSeconds(1)).Groups["xml"].Value;
+        var xml = Regex.Match(code, "const XML = `(?<xml>[^`]*)`", RegexOptions.ExplicitCapture, TimeSpan.FromMilliseconds(Linear)).Groups["xml"].Value;
         var root = XElement.Parse(xml.Replace("${", "", StringComparison.Ordinal).Replace("}\"", "\"", StringComparison.Ordinal));
         static string Types(XElement member, bool? answer)
         {
@@ -199,22 +199,22 @@ public sealed partial class RepoRulesTests
     [GeneratedRegex(
         @"""settings""|MenuEntry\.Settings|\bWindowPage\b|\b(?:WindowShown|EditShown|HotkeyStatus|ExtensionFix)\b|\bBuilt\.App\b",
         RegexOptions.None,
-        matchTimeoutMilliseconds: 1000)]
+        matchTimeoutMilliseconds: Linear)]
     private static partial Regex ShowsWindow();
 
     // A trait on the page, however spelled.
-    [GeneratedRegex(@"Trait\(\s*""Page""", RegexOptions.IgnoreCase, matchTimeoutMilliseconds: 1000)]
+    [GeneratedRegex(@"Trait\(\s*""Page""", RegexOptions.IgnoreCase, matchTimeoutMilliseconds: Linear)]
     private static partial Regex PageTrait();
 
     // The first class a test file declares, the one its tests are in.
-    [GeneratedRegex(@"(?m)^public (sealed |static )?(partial )?class (?<name>\w+)", RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
+    [GeneratedRegex(@"(?m)^public (sealed |static )?(partial )?class (?<name>\w+)", RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: Linear)]
     private static partial Regex TestClass();
 
     // A test's attribute, the rows and comments under it, and its async method's name.
     [GeneratedRegex(
         @"\[(Fact|Theory)(?<args>\([^)\r\n]*\))?\][^\r\n]*\r?\n(\s*(\[|//)[^\r\n]*\r?\n)*\s*public async Task (?<name>\w+)",
         RegexOptions.ExplicitCapture,
-        matchTimeoutMilliseconds: 1000)]
+        matchTimeoutMilliseconds: Linear)]
     private static partial Regex AsyncTest();
 
     private static IEnumerable<string> GirCoreEvents() => Directory.EnumerateDirectories(Path.Combine(Root, "src"), "*.Linux")
@@ -223,6 +223,6 @@ public sealed partial class RepoRulesTests
             .Where(entry => GirCoreEvent().IsMatch(entry.Line))
             .Select(entry => $"{Relative(path)}:{entry.Number} subscribes to a GirCore event: connect it with MainLoopRelease.Handlers.On"));
 
-    [GeneratedRegex(@"\.On[A-Z]\w*\s*\+=", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
+    [GeneratedRegex(@"\.On[A-Z]\w*\s*\+=", RegexOptions.None, matchTimeoutMilliseconds: Linear)]
     private static partial Regex GirCoreEvent();
 }
