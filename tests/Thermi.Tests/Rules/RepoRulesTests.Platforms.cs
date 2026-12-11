@@ -159,15 +159,15 @@ public sealed partial class RepoRulesTests
     };
 
     // A file of a Linux project, or of the Linux tests.
-    [GeneratedRegex(@"^(src|tests)/Thermi(\.\w+)*\.Linux(\.Tests)?/", RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
+    [GeneratedRegex(@"^(src|tests)/Thermi(\.\w+)*\.Linux(\.Tests)?/", RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: Linear)]
     private static partial Regex LinuxProject();
 
     // A file of a macOS project, one of its parts, as Thermi.MacOS.Cli, or of the macOS tests.
-    [GeneratedRegex(@"^(src|tests)/Thermi(\.\w+)*\.MacOS(\.\w+)?/", RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
+    [GeneratedRegex(@"^(src|tests)/Thermi(\.\w+)*\.MacOS(\.\w+)?/", RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: Linear)]
     private static partial Regex MacOSProject();
 
     // A project that runs on one OS alone, though it targets plain .NET: Linux's, and macOS's and their parts.
-    [GeneratedRegex(@"\.(?<os>Linux|MacOS)(\.\w+)?$", RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
+    [GeneratedRegex(@"\.(?<os>Linux|MacOS)(\.\w+)?$", RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: Linear)]
     private static partial Regex OsProjectName();
 
     // What every OS's host shares runs on any OS (docs/adr/0018-shared-and-windows-projects.md): it targets plain net10.0,
@@ -268,7 +268,7 @@ public sealed partial class RepoRulesTests
                 .ToHashSet();
             var more = files.Where(file => !tied.Contains(file.Name) && BaseList().Matches(file.Code).Any(declared => types.Any(type =>
                     type.Project == file.Project
-                    && Regex.IsMatch(declared.Groups["bases"].Value, $@"\b{type.Type}\b", RegexOptions.None, TimeSpan.FromSeconds(1)))))
+                    && Regex.IsMatch(declared.Groups["bases"].Value, $@"\b{type.Type}\b", RegexOptions.None, TimeSpan.FromMilliseconds(Linear)))))
                 .Select(file => file.Name).ToList();
             tied.UnionWith(more);
             grew = more.Count > 0;
@@ -288,7 +288,7 @@ public sealed partial class RepoRulesTests
             + @"|\bSystem\.Security\.(AccessControl|Principal)\b|\bEventLog\w*|\bLibreHardwareMonitor\b|\bThermi\.Trust\b|""runas"""
             + @"|\bSupportedOSPlatform\(""windows|\bdelegate\s*\*\s*unmanaged\b",
         RegexOptions.ExplicitCapture,
-        matchTimeoutMilliseconds: 1000)]
+        matchTimeoutMilliseconds: Linear)]
     private static partial Regex WindowsApi();
 
     // GirCore's namespaces, the kernel's files, a Unix socket and its peer's credentials, the platform's attribute, systemd's
@@ -298,7 +298,7 @@ public sealed partial class RepoRulesTests
             + @"|\bSupportedOSPlatform\(""linux""|""(systemctl|LISTEN_FDS|LISTEN_PID|NOTIFY_SOCKET)"""
             + @"|\b(?i:nvml)\w*|\blibnvidia-ml\b|\bgtk4-layer-shell\b|\bgtk_layer_\w+|""mallopt""",
         RegexOptions.ExplicitCapture,
-        matchTimeoutMilliseconds: 1000)]
+        matchTimeoutMilliseconds: Linear)]
     private static partial Regex LinuxApi();
 
     // .NET's bindings of the Mac's frameworks by their namespaces, thermi's own CoreFoundation calls among them, the
@@ -306,21 +306,21 @@ public sealed partial class RepoRulesTests
     [GeneratedRegex(@"\b(AppKit|Foundation|CoreFoundation|WebKit|CoreGraphics|CoreText|UserNotifications|ObjCRuntime)(\.|\s*;)"
             + @"|\bSupportedOSPlatform\(""macos""|""(/bin/)?launchctl""",
         RegexOptions.ExplicitCapture,
-        matchTimeoutMilliseconds: 1000)]
+        matchTimeoutMilliseconds: Linear)]
     private static partial Regex MacOSApi();
 
     // A type of .NET's bindings by its framework's prefix, as AppKit's NSApplication, which .NET for macOS's implicit usings
     // let go without its namespace in thermi's own project.
-    [GeneratedRegex(@"\b(NS|CG|CT|WK|UN)[A-Z][a-z]\w*", RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
+    [GeneratedRegex(@"\b(NS|CG|CT|WK|UN)[A-Z][a-z]\w*", RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: Linear)]
     private static partial Regex MacOSBindingType();
 
-    [GeneratedRegex(@"\b(class|record|struct|interface|enum)\s+(?<type>\w+)", RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
+    [GeneratedRegex(@"\b(class|record|struct|interface|enum)\s+(?<type>\w+)", RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: Linear)]
     private static partial Regex DeclaredType();
 
     // A type's declaration up to its body: what follows the colon after its name, type parameters and primary constructor.
     [GeneratedRegex(
         @"\b(class|record|struct|interface)\s+\w+\s*(<[^>]*>)?\s*(\((?>[^()]+|\((?<open>)|\)(?<-open>))*\))?\s*:(?<bases>[^{;]+)",
         RegexOptions.ExplicitCapture,
-        matchTimeoutMilliseconds: 1000)]
+        matchTimeoutMilliseconds: Linear)]
     private static partial Regex BaseList();
 }

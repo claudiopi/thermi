@@ -67,9 +67,9 @@ public sealed partial class RepoRulesTests
     private static HashSet<string> Blanks(string text) => [.. Blank().Matches(text).Select(match => match.Value)];
 
     // A blank a text is filled with, like "{0}" or "{1:N0}".
-    [GeneratedRegex(@"\{\d+[^}]*\}", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
+    [GeneratedRegex(@"\{\d+[^}]*\}", RegexOptions.None, matchTimeoutMilliseconds: Linear)]
     private static partial Regex Blank();
 
-    [GeneratedRegex(@"\p{L}", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
+    [GeneratedRegex(@"\p{L}", RegexOptions.None, matchTimeoutMilliseconds: Linear)]
     private static partial Regex Letter();
 }
