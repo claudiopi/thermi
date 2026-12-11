@@ -68,13 +68,6 @@ public static class SensorNames
             : new SensorName(DutyOf(sensor, sensor.Name, texts ?? Texts.English), NameFrom.Library, sensor.Name, chip, input);
     }
 
-    /// <summary>
-    /// The shown name of the sensor <paramref name="shown"/> reads by <paramref name="id"/>, as <see cref="Of"/> names it; one
-    /// it does not read by the person's name for it, else <paramref name="otherwise"/>.
-    /// </summary>
-    public static string Shown(Snapshot? shown, string id, string otherwise, IReadOnlyDictionary<string, string>? own, Texts texts) =>
-        shown is not null && SensorMap.Find(shown, id) is { } sensor ? Of(sensor, id, own, texts).Shown : own?.GetValueOrDefault(id) ?? otherwise;
-
     /// <summary>The probable name of a board's input, or null where the chip's usual wiring does not say it.</summary>
     public static LikelyName? LikelyOf(RawSensor sensor) => InputOf(sensor) is { } input ? Likely(sensor, input) : null;
 
@@ -89,6 +82,13 @@ public static class SensorNames
         { Chip: { } chip, Input: { } input } => texts.Format(numbers, CatalogText.InputNote, chip, input),
         _ => null,
     };
+
+    /// <summary>
+    /// The shown name of the sensor <paramref name="shown"/> reads by <paramref name="id"/>, as <see cref="Of"/> names it; one
+    /// it does not read by the person's name for it, else <paramref name="otherwise"/>.
+    /// </summary>
+    public static string Shown(Snapshot? shown, string id, string otherwise, IReadOnlyDictionary<string, string>? own, Texts texts) =>
+        shown is not null && SensorMap.Find(shown, id) is { } sensor ? Of(sensor, id, own, texts).Shown : own?.GetValueOrDefault(id) ?? otherwise;
 
     // The library names a fan's duty as the fan, so its name says it is the duty, never reading as the fan itself; its
     // "GPU Fan" then reads "GPU fan duty", in thermi's case, as the CPU fan's does.
