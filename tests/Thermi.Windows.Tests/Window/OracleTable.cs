@@ -90,7 +90,10 @@ internal sealed class OracleTable
         }
     }
 
-    /// <summary>Drops the calls and the starts the page's tests no longer use, after a run of all of them.</summary>
+    /// <summary>
+    /// Drops the calls and the starts the page's tests no longer use, after a run of all of them, and each case a longer one on
+    /// its start begins with.
+    /// </summary>
     public void Prune()
     {
         var used = Lines("used").OfType<JsonObject>().ToList();
@@ -139,8 +142,7 @@ internal sealed class OracleTable
     private static bool Begins(JsonObject one, JsonObject other)
     {
         var (calls, longer) = (one["calls"]!.AsArray(), other["calls"]!.AsArray());
-        return calls.Count < longer.Count && JsonNode.DeepEquals(one["start"], other["start"])
-            && calls.Select((call, at) => JsonNode.DeepEquals(call, longer[at])).All(same => same);
+        return calls.Count < longer.Count && JsonNode.DeepEquals(one["start"], other["start"]) && Leads(calls, longer);
     }
 
     /// <summary>Writes the table back, a start or a call to a line, and forgets what the tests asked.</summary>
