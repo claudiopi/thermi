@@ -50,8 +50,11 @@ public enum CalibrationOutcome
 /// </summary>
 public sealed class FanCalibration
 {
-    /// <summary>The least each duty holds before the speeds are read.</summary>
-    private static readonly TimeSpan LeastSettle = TimeSpan.FromSeconds(3);
+    /// <summary>
+    /// The least each duty holds before the speeds are read: past the seconds a board's tachometer takes to show a change, as
+    /// a Gigabyte board's IT8689E read its CPU fan under 25 RPM faster for 3 s after its duty rose from 10 % to 55 %.
+    /// </summary>
+    private static readonly TimeSpan LeastSettle = TimeSpan.FromSeconds(5);
 
     /// <summary>The most each duty holds for the speeds to hold: a fan still moving past it is read as it is.</summary>
     private static readonly TimeSpan MostSettle = TimeSpan.FromSeconds(20);

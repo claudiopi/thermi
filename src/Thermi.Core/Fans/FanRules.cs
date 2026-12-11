@@ -38,6 +38,9 @@ public sealed partial class FanRules(TimeProvider time)
     /// <summary>How far the CPU warms after a give-back, with the fan's duty still, before the board is taken to have never taken it back.</summary>
     public const double Warms = 10;
 
+    /// <summary>The duty a header not yet calibrated is held at with its chip where the board's own reads nothing.</summary>
+    public const double UnreadBoardDuty = 50;
+
     /// <summary>The fan programs that give every fan back while they run, by their processes', services' and units' names.</summary>
     public static IReadOnlyList<string> Programs { get; } =
         ["FanControl", "Argus Monitor", "SpeedFan", "CoolerControl", "coolercontrold", "fan2go", "thinkfan"];
@@ -116,6 +119,10 @@ public sealed partial class FanRules(TimeProvider time)
     private FanDecision Decide(FanSetup fan, long now, bool fresh, bool withChip)
     {
         var track = TrackOf(fan);
+        if (fan.Together is not null && track.Duty is null && track.BoardDuty is null)
+        {
+            track.BoardDuty = Find(fan.Control);
+        }
 
         // A fan missing from the last step, as one calibrating, had its duty written outside the rules: it settles again.
         if (track.SeenAt != _steppedAt)
@@ -141,8 +148,8 @@ public sealed partial class FanRules(TimeProvider time)
             return withChip ? Hold(fan, track, 100, now, given) : Back(fan, track, given, now, fresh);
         }
 
-        return Target(fan) is { } target
-            ? Hold(fan, track, Still(fan, Fall(track, target, now)), now, fan.Asks ? FanState.Held : FanState.HeldWithChip)
+        return Target(fan, track) is { } target
+            ? Hold(fan, track, Still(fan, track, Fall(track, target, now)), now, fan.Asks ? FanState.Held : FanState.HeldWithChip)
             : Back(fan, track, FanState.Auto, now, fresh);
     }
 
@@ -180,6 +187,7 @@ public sealed partial class FanRules(TimeProvider time)
 
             track.CheckingSince = null;
             (track.Stalled, track.StalledWith) = (Speed(fan) is 0d, fan.Calibration);
+
             return track.Stalled ? FanState.Stalled : null;
         }
 
@@ -201,12 +209,23 @@ public sealed partial class FanRules(TimeProvider time)
             return null;
         }
 
+        return Check(fan, track, set, now);
+    }
+
+    // A fan not yet calibrated that stopped at its duty is held higher after its check, should it turn at 100 %.
+    private static FanState Check(FanSetup fan, Track track, double set, long now)
+    {
+        if (fan.Calibration is null)
+        {
+            track.BoardDuty = Math.Min(100, set + FanCurves.AboveStart);
+        }
+
         track.CheckingSince = now;
         return FanState.Checking;
     }
 
-    private double Still(FanSetup fan, double duty) =>
-        duty < 100 && _still is not null && _still.TryGetValue(fan.Control, out var held) ? Math.Max(held, Least(fan)) : duty;
+    private double Still(FanSetup fan, Track track, double duty) =>
+        duty < 100 && _still is not null && _still.TryGetValue(fan.Control, out var held) ? Math.Max(held, Least(fan, track)) : duty;
 
     // A rise applies at once; a fall steps down by at most 5 points a second.
     private double Fall(Track track, double target, long now)
@@ -266,12 +285,12 @@ public sealed partial class FanRules(TimeProvider time)
 
     // What the choice asks, held at the floor and the safety ramp of the CPU's and the GPUs' temperatures; a header left on
     // Auto and held for its chip takes the board's own temperatures too. A cooler's 0 % is its card's own mode: null.
-    private double? Target(FanSetup fan)
+    private double? Target(FanSetup fan, Track track)
     {
         var floor = fan.Floor;
         if (!fan.Asks)
         {
-            return fan.Unfollowed ? 100 : Least(fan);
+            return fan.Unfollowed ? 100 : Least(fan, track);
         }
 
         var choice = fan.Choice;
@@ -283,11 +302,15 @@ public sealed partial class FanRules(TimeProvider time)
             FanMode.Auto => floor,
             _ => floor,
         };
-        return fan.Cooler && asked <= 0 ? null : Math.Min(100, Math.Max(asked, Least(fan)));
+        return fan.Cooler && asked <= 0 ? null : Math.Min(100, Math.Max(asked, Least(fan, track)));
     }
 
     // The least a held fan runs at: its floor and the safety ramp, of the board's temperatures too for a header on Auto.
-    private double Least(FanSetup fan) => Safe(fan.Floor, fan.Asks ? _parts.Ramped : _parts.Ramped.Concat(_parts.Board));
+    private double Least(FanSetup fan, Track track) => Safe(Floor(fan, track), fan.Asks ? _parts.Ramped : _parts.Ramped.Concat(_parts.Board));
+
+    // A header held with its chip and not yet calibrated runs as the board ran it, as thermi does not know where its fan stops.
+    private static double Floor(FanSetup fan, Track track) =>
+        fan.Asks || fan.Calibration is not null ? fan.Floor : Math.Max(FanCurves.LowestFloor, track.BoardDuty ?? UnreadBoardDuty);
 
     private static double Safe(double floor, IEnumerable<(double Value, double Limit)> parts) =>
         parts.Select(part => FanCurves.Ramp(floor, part.Value, part.Limit)).Append(floor).Max();

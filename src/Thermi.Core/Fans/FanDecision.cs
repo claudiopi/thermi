@@ -13,7 +13,8 @@ public enum FanState
 
     /// <summary>
     /// A header left on Auto that thermi holds for the board, as every header of a Gigabyte board's chip is while thermi
-    /// holds any of them: on the ramp of the board's own temperatures too, or at 100 % where no fan follows it.
+    /// holds any of them: on the ramp of the board's own temperatures too, from the board's own duty while not calibrated, or
+    /// at 100 % where no fan follows it.
     /// </summary>
     HeldWithChip,
 
