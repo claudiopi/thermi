@@ -28,6 +28,10 @@ public sealed record FanView(bool On)
     /// <summary>The calibration under way, or null where none runs or waits.</summary>
     public FanCalibrating? Calibrating { get; init; }
 
+    /// <summary>The last calibration stopped as the temperatures never held still for 10 minutes.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Unsettled { get; init; }
+
     /// <summary>
     /// The controls a run of thermi held before it ended that the board no longer shows, after it was opened again three
     /// times: each stays as that run left it until the PC restarts, which the page asks for.

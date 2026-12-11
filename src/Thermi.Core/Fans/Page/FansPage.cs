@@ -51,6 +51,7 @@ public static class FansPage
             Program = answer.Program,
             Uncalibrated = answer.On && WaitsForCalibration(answer),
             Calibrating = Calibrating(answer, Named),
+            Unsettled = answer.On && answer.Unsettled,
             Temperatures = Temperatures(shown),
             GiveBack = answer.Fans.Any(fan => fan.State == FanState.NoWayBack),
             Fans =
@@ -93,7 +94,8 @@ public static class FansPage
             ? new FansCalibrating(
                 answer.Fans.FirstOrDefault(fan => fan.Id == now.Control) is { } fan ? named(fan.Fan, fan.Name) : now.Control,
                 now.At,
-                now.Of)
+                now.Of,
+                now.Waiting)
             : null;
 
     private static IReadOnlyList<FanTemperature> Temperatures(Snapshot? shown)

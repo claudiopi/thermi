@@ -11,7 +11,7 @@ namespace Thermi.Sensors.Windows.Fans;
 /// </summary>
 internal sealed partial class FanControl
 {
-    private readonly FanCalibrations _calibrations = new();
+    private readonly FanCalibrations _calibrations = new(parts.Time);
 
     // A calibration asked before the GPUs' coolers settled, which runs once they do.
     private bool _calibrateSettled;

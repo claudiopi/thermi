@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { FanChoice, FanRow, FanSwitchAsk, FansBlocked, FansPageView } from '../bridge/bridge.g';
+import type { FanChoice, FanRow, FanSwitchAsk, FansBlocked, FansCalibrating, FansPageView } from '../bridge/bridge.g';
 import { bridge } from '../bridge/useWindow';
 import { Button, Card, CardRow, CardStack, InfoBar, LinkButton, Progress, Switch } from '../kit';
 import { useText, type TextKey } from '../texts/Texts';
@@ -40,31 +40,57 @@ function switchKey(view: FansPageView): TextKey {
 interface NoticeProps {
   view: FansPageView;
   said: TextKey | null;
+  onCalibrate: () => void;
 }
 
-/** At most one block under the switch: the calibration under way, what the prompt ended in, a fan program, or the calibration still due. */
-function Notice({ view, said }: NoticeProps) {
+/**
+ * At most one block under the switch: the calibration under way or waiting for the PC to settle, what the prompt ended in, a
+ * fan program, a calibration that stopped as the PC never settled, or the calibration still due.
+ */
+function Notice({ view, said, onCalibrate }: NoticeProps) {
   const t = useText();
   const calibrating = view.calibrating ?? null;
   if (calibrating !== null) {
-    return (
-      <Card>
-        <div role="status">
-          <CardRow label={t('FanText.CalibratingFan', calibrating.name, calibrating.at, calibrating.of)} description={t('FanText.CalibratingText')} />
-        </div>
-        <div className="fans-progress">
-          <Progress label={t('FanText.Calibration')} value={(calibrating.at - 1) / calibrating.of} />
-        </div>
-      </Card>
-    );
+    return <Calibrating calibrating={calibrating} />;
   }
   const program = view.program ?? null;
   const notice =
     said !== null ? <InfoBar intent="warning" message={t(said)} />
     : program !== null ? <InfoBar intent="info" message={t('FanText.ProgramRunning', program)} />
+    : view.unsettled ? <Unsettled onCalibrate={onCalibrate} />
     : view.uncalibrated ? <InfoBar intent="info" title={t('FanText.CalibrateTitle')} message={t('FanText.Uncalibrated')} />
     : null;
   return notice === null ? null : <div role="status">{notice}</div>;
+}
+
+function Calibrating({ calibrating }: { calibrating: FansCalibrating }) {
+  const t = useText();
+  const said = calibrating.waiting ? 'FanText.CalibratingWaits' : 'FanText.CalibratingText';
+  return (
+    <Card>
+      <div role="status">
+        <CardRow label={t('FanText.CalibratingFan', calibrating.name, calibrating.at, calibrating.of)} description={t(said)} />
+      </div>
+      <div className="fans-progress">
+        <Progress label={t('FanText.Calibration')} value={(calibrating.at - 1) / calibrating.of} />
+      </div>
+    </Card>
+  );
+}
+
+function Unsettled({ onCalibrate }: { onCalibrate: () => void }) {
+  const t = useText();
+  return (
+    <InfoBar
+      intent="warning"
+      message={t('FanText.Unsettled')}
+      actions={
+        <Button shield onClick={onCalibrate}>
+          {t('WindowText.TryAgain')}
+        </Button>
+      }
+    />
+  );
 }
 
 /** Why fan control cannot be, with the fix of thermi's own where one lifts it; a Mac's fans listed under it, only shown. */
@@ -243,7 +269,7 @@ export function FansPage({ version, open = null }: FansPageProps) {
               />
             </CardRow>
           </Card>
-          <Notice view={view} said={said} />
+          <Notice view={view} said={said} onCalibrate={() => void ask('calibrate')} />
           {/* Listed while off too, each with its speed, so the person sees what turning it on lets them choose for. */}
           {listed.length > 0 && (
             <Card>
