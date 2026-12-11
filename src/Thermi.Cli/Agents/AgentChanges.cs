@@ -81,7 +81,12 @@ internal sealed partial class AgentCommands
             return new AgentReply(AgentExit.BadArguments, Error: ex.Message);
         }
 
-        return await WriteAsync(edit);
+        // Logged with the settings it changed, while no other change can come between, so the window says what it did.
+        return await WriteAsync(edit, wrote: (before, after) =>
+        {
+            var what = AgentActivity.Edited(json, before, after);
+            AgentRun.Changed(environment.Log, AgentDid.Edit, what);
+        });
     }
 
     private AgentReply Looks() => new(AgentExit.Done, AgentJson.Write(new LooksAnswer(Saved())));
@@ -179,7 +184,7 @@ internal sealed partial class AgentCommands
     }
 
     // Core's edit, tried on the file as read and refused there without a write, then made over the file as it is then.
-    private async Task<AgentReply> WriteAsync(Func<ThermiConfig, EditResult> change, bool keep = true)
+    private async Task<AgentReply> WriteAsync(Func<ThermiConfig, EditResult> change, bool keep = true, Action<ThermiConfig, ThermiConfig>? wrote = null)
     {
         var edit = AgentRules.Guarded(change);
         using var store = new ConfigStore(environment.SettingsPath, time, environment.RunsInstalled);
@@ -212,7 +217,7 @@ internal sealed partial class AgentCommands
 
             if (written.Outcome == WriteOutcome.Written && made is var (before, after))
             {
-                return Wrote(before, after, keep);
+                return Wrote(before, after, keep, wrote);
             }
         }
 
@@ -225,11 +230,16 @@ internal sealed partial class AgentCommands
             ? $"Windows refused to write the settings file; nothing was written: {failed.Message}"
             : "The settings file stayed locked by another program; nothing was written. Try again.");
 
-    private AgentReply Wrote(ThermiConfig before, EditResult after, bool keep)
+    private AgentReply Wrote(ThermiConfig before, EditResult after, bool keep, Action<ThermiConfig, ThermiConfig>? wrote)
     {
         if (keep && after.Refused is null)
         {
             History.Record(before, after.Config);
+        }
+
+        if (after.Refused is null)
+        {
+            wrote?.Invoke(before, after.Config);
         }
 
         // A write that changed nothing keeps the copy from before the last one that did.
@@ -270,7 +280,8 @@ internal sealed partial class AgentCommands
             return new AgentReply(AgentExit.Done, AgentJson.Write(new EditAnswer(Done: false)));
         }
 
-        var said = name() is { } named ? StepTexts.Of(named, new ValueFormat(Texts.English, CultureInfo.InvariantCulture)) : null;
+        var named = name();
+        var said = named is null ? null : StepTexts.Of(named, new ValueFormat(Texts.English, CultureInfo.InvariantCulture));
         // The step is taken once, on the file as read, and what it changed is made again over the file as each write finds it.
         UndoResult? taken = null;
         Func<ThermiConfig, ThermiConfig>? replay = null;
@@ -299,7 +310,8 @@ internal sealed partial class AgentCommands
 
         if (taken is { Applied: > 0 })
         {
-            AgentRun.Changed(environment.Log, what, said ?? "");
+            var stepped = named is null ? "" : AgentActivity.Stepped(named);
+            AgentRun.Changed(environment.Log, what, stepped);
         }
 
         // Done only where something was taken back: a step whose every change someone else has since changed takes nothing.

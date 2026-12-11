@@ -86,6 +86,9 @@ internal static class StepNames
 /// <summary>An item that stores no name, which a step names as the window names it when the step is told.</summary>
 public sealed record UnnamedItem(ItemConfig Item);
 
+/// <summary>A choice by the key of its text, as a step read back from the agents' log holds it.</summary>
+public sealed record ChoiceKey(string Key);
+
 /// <summary>
 /// The texts that tell a step, in the window's language and unit: "Critical 84 → 85 °C" on the Undo and Redo buttons, and
 /// "Undone: Critical back to 84 °C." or "Undone: Separate pill is Off again." after an undo. A switch, a place, or a
@@ -121,7 +124,7 @@ public static class StepTexts
     // An item added or removed is named with its name, which says which of a few it was.
     private static string Field(StepName step, ValueFormat format) =>
         step is { Field: ChangedField.Hidden, After: false } ? format.Texts.Of(UiText.ShowThisOverlay)
-        : step is { Field: ChangedField.Preset, After: OverlayPreset preset } ? format.Texts.Of(preset)
+        : step is { Field: ChangedField.Preset } && Shown(step, step.After, format, units: false) is { } preset ? preset
         : step.Field is ChangedField.ItemAdded or ChangedField.ItemRemoved && Shown(step, step.After ?? step.Before, format, units: false) is { } item
             ? format.Texts.Format(format.Numbers, UndoText.Named, format.Texts.Of(step.Field), item)
         : format.Texts.Of(step.Field);
@@ -136,6 +139,7 @@ public static class StepTexts
         int number => number.ToString(format.Numbers),
         string text => text,
         MetricName name => format.Texts.Of(name),
+        ChoiceKey choice => format.Texts.All.GetValueOrDefault(choice.Key),
         UnnamedItem unnamed => Names.OfUnnamed(unnamed.Item, format.Known, format.Texts),
         Enum choice => format.Texts.OfChoice(choice),
         _ => null,
