@@ -6,7 +6,7 @@ namespace Thermi.Sensors.Windows.Fans;
 /// <summary>
 /// What the fans' pipe asks, each message already parsed and checked by Core: every fan as it stands, a fan's choice, a
 /// pump's mark, every held fan at 100 % for a while, and a Gigabyte board's give-back. The rules hold whatever a message
-/// sets within the limits, whoever sent it.
+/// sets within the limits, whoever sent it; and the switch an administrator writes, read again as its control code asks.
 /// </summary>
 internal sealed partial class FanControl
 {
@@ -70,4 +70,59 @@ internal sealed partial class FanControl
             _offers.GetValueOrDefault(header.Control),
             _shown,
             _crashed.Contains(header.Control) ? FanState.NoWayBack : _states.GetValueOrDefault(header.Control, FanState.Auto));
+
+    /// <summary>
+    /// The switch's control code, which any signed-in user may send: the values are read again, at most once a second, the
+    /// next step reading those asked for sooner; off hands every fan back at once, on opens the board, and a new
+    /// calibration's number calibrates every offered fan.
+    /// </summary>
+    public void SwitchChanged()
+    {
+        lock (_gate)
+        {
+            if (_switchReadAt is { } read && parts.Time.GetElapsedTime(read) < TimeSpan.FromSeconds(1))
+            {
+                _switchAsked = true;
+                return;
+            }
+
+            ReadSwitch();
+        }
+    }
+
+    private void ReadSwitch()
+    {
+        (_switchReadAt, _switchAsked) = (parts.Time.GetTimestamp(), false);
+        var on = FanSwitch.IsOn(parts.Value(FanSwitch.On));
+        if (on != _on)
+        {
+            parts.Log.Switched(on);
+            _on = on;
+            if (on)
+            {
+                // Read now, so the first answer after control is turned on already names a fan program, never a choice.
+                _program = parts.Running().FirstOrDefault();
+            }
+        }
+
+        if (!on)
+        {
+            GiveBackAll("fan control was turned off");
+            return;
+        }
+
+        _wantBoard = true;
+        if (OpenBoard())
+        {
+            AskedToCalibrate();
+        }
+    }
+
+    // Control turned on in this very step read the programs running as it turned on.
+    private IReadOnlyCollection<string> Programs(IReadOnlyCollection<string>? running)
+    {
+        running ??= _on && _program is { } program ? [program] : [];
+        _program = running.FirstOrDefault();
+        return running;
+    }
 }
