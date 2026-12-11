@@ -32,7 +32,7 @@ public sealed class FrontGame
         Game,
     }
 
-    /// <summary>The game picked last, with what the OS says of its program, or null for none.</summary>
+    /// <summary>The game picked last, with what the OS says of its program, or null for none and while frames go unread.</summary>
     public PlayedGame? Played { get; private set; }
 
     /// <summary>

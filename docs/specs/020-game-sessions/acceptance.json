@@ -32,7 +32,7 @@
     {
       "id": "A5",
       "covers": ["R1", "R2"],
-      "description": "Given the overlay's feed and recorder on a folder of the test's own, fed recorded snapshots with frame slots and a stand-in for the desktop whose app fills its monitor in a Steam library, when the app plays two minutes, then the service stops reading frames and its process ends, then its month's file holds one session under its folder's name and program, of the seconds its frames were read, and nothing is appended while no game plays.",
+      "description": "Given the overlay's feed and recorder on a folder of the test's own, fed recorded snapshots with frame slots and a stand-in for the desktop whose app fills its monitor in a Steam library, when the app plays two minutes and the service then stops reading frames and its process ends, then its month's file holds one session under its folder's name and program, of the seconds its frames were read, and nothing is appended while no game plays.",
       "check": "TheOverlayKeepsTheGameItPlayed",
       "passes": true
     },

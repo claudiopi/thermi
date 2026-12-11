@@ -21,12 +21,12 @@ public sealed class AgentGamesTests : IDisposable
     public void Dispose() => _rig.Dispose();
 
     // Sessions of two games over two months, one of them 40 days old and one written twice, as a power cut may leave it: the
-    // last 30 days by default, newest first, each once; a game by part of its program's name, in any case, with the history
-    // turned off since; a span asked; a span that is none; and a Mac, which reads no frames. The MCP tool answers the same.
+    // last 30 days by default, newest first, each once; a game by part of its name, with the history turned off since; by part
+    // of its program's, in any case; a span asked; a span that is none; and a Mac, which reads no frames. The MCP tool answers the same.
     [Theory]
     [InlineData(0, "Zwift,Cyberpunk 2077,Zwift")]
-    [InlineData(0, "Cyberpunk 2077", "CYBERPUNK2077", "--history", "off")]
-    [InlineData(0, "Zwift,Zwift,Zwift", "zwift", "--last", "60d")]
+    [InlineData(0, "Cyberpunk 2077", "punk 2", "--history", "off")]
+    [InlineData(0, "Zwift,Zwift,Zwift", "ZWIFTAPP", "--last", "60d")]
     [InlineData(2, "", "--from", "2026-12-01T12:00", "--to", "2026-12-01T10:00")]
     [InlineData(0, "", "--os", "macOS")]
     public async Task GamesAnswersTheSessions(int exit, string games, params string[] args)

@@ -30,15 +30,22 @@ public sealed partial class GameSessionTests
         var book = new GameBook(_clock);
         var desktop = TestRecordings.Read(TestRecordings.Admin);
         var seconds = new List<Dictionary<string, double>>();
+        var at = 0;
         foreach (var second in Seconds(ride == "a load at 0 FPS"))
         {
+            // The PC warms and draws more as the ride goes on, so its highest and average differ.
+            var warming = at++ % 10;
             var rates = ride == "a service that sends no lows"
                 ? [.. second.Select(rate => rate with { OnePercentLow = null, PointOnePercentLow = null })]
                 : second;
             var front = GameSensors.RateOf(rates, Zwift)?.Process;
             var snapshot = GameSensors.With(desktop with { Sensors = [.. desktop.Sensors, .. FrameSlots.Of(rates)] }, front);
             var readings = MinuteBook.ReadingsOf(snapshot)
-                .Where(reading => ride != "a GPU that reads no power" || reading.Series.Id != Metrics.GpuPower.Id).ToList();
+                .Where(reading => ride != "a GPU that reads no power" || reading.Series.Id != Metrics.GpuPower.Id)
+                .Select(reading => reading.Series.Kind is SensorKind.Temperature or SensorKind.Power
+                    ? reading with { Value = reading.Value + warming }
+                    : reading)
+                .ToList();
             _clock.Advance(TimeSpan.FromSeconds(1));
             book.Add(front is null ? null : Played with { Process = Zwift }, readings, _ => true);
             if (front is not null)
