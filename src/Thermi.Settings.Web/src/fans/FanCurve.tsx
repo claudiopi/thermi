@@ -2,7 +2,7 @@ import { type KeyboardEvent, type MouseEvent, useCallback, useRef, useState } fr
 import type { CurvePoint, FanRow } from '../bridge/bridge.g';
 import { useMeasured } from '../kit';
 import { useText } from '../texts/Texts';
-import { coolest, dutyAt, dutyText, heldDuty, hottest, leastDuty, moved } from './fanWords';
+import { coolest, dutyAt, dutyText, hottest, leastDuty, moved, rampAt, rampFrom, runDuty } from './fanWords';
 
 // Drawn in the page's own pixels, measured, so its text keeps the page's sizes at any width.
 const height = 260;
@@ -38,10 +38,16 @@ function keyed(key: string, shift: boolean): [number, number] | 'remove' | null 
   return key === 'Delete' ? 'remove' : (by[key] ?? null);
 }
 
-/** The chart's grid, its axes, the speed's once calibrated, and the floor's band. */
+/** The chart's grid, its axes, the speed's once calibrated, the floor's band and the safety ramp's over it. */
 function Grid({ row, scale: { x, y }, floor }: { row: FanRow; scale: Scale; floor: number }) {
   const t = useText();
   const rpm = row.rpm ?? null;
+  const from = rampFrom(row);
+  // From where the ramp leaves the floor up to 100 % at the part's limit, and across to the chart's edge.
+  const top = Math.min(hottest, row.ramp ?? hottest);
+  const corners: [number, number][] =
+    from === null || from >= hottest ? [] : [[from, floor], [top, rampAt(row, top)], [hottest, rampAt(row, hottest)], [hottest, floor]];
+  const ramp = corners.length === 0 ? null : corners.map(([at, duty]) => `${x(Math.max(coolest, at))},${y(duty)}`).join(' ');
   return (
     <>
       {temperatures.map((temperature) => (
@@ -63,6 +69,7 @@ function Grid({ row, scale: { x, y }, floor }: { row: FanRow; scale: Scale; floo
         </g>
       ))}
       <rect className="fan-band" x={x(coolest)} y={y(floor)} width={x(hottest) - x(coolest)} height={y(0) - y(floor)} />
+      {ramp !== null && <polygon className="fan-band" points={ramp} />}
     </>
   );
 }
@@ -85,12 +92,28 @@ function withPoint(points: readonly CurvePoint[], temperature: number, most: num
 }
 
 /** The curve as a key leaves it, or null for a key that does nothing; a curve keeps two points at least. */
-function keyedCurve(points: readonly CurvePoint[], index: number, key: string, shift: boolean): CurvePoint[] | null {
+function keyedCurve(points: readonly CurvePoint[], index: number, key: string, shift: boolean, least: number): CurvePoint[] | null {
   const move = keyed(key, shift);
   const point = points[index];
   if (move === null || point === undefined) return null;
-  if (move !== 'remove') return moved(points, index, point.temperature + move[0], point.duty + move[1]);
+  if (move !== 'remove') return moved(points, index, point.temperature + move[0], point.duty + move[1], least);
   return points.length > 2 ? points.filter((_, each) => each !== index) : [...points];
+}
+
+/** A line's points with those added where the safety ramp starts, ends and crosses it, where the line the fan runs bends. */
+function bentByRamp(row: FanRow, line: readonly CurvePoint[]): CurvePoint[] {
+  const [from, limit] = [rampFrom(row), row.ramp ?? null];
+  if (from === null || limit === null) return [...line];
+  const floor = Math.round(row.floor);
+  const rise = (100 - floor) / (limit - from);
+  return line.flatMap((point, index) => {
+    const next = line[index + 1];
+    if (next === undefined || next.temperature === point.temperature) return [point];
+    const slope = (next.duty - point.duty) / (next.temperature - point.temperature);
+    const crossing = slope === rise ? [] : [(point.duty - slope * point.temperature - floor + rise * from) / (rise - slope)];
+    const inside = [from, limit, ...crossing].filter((at) => at > point.temperature && at < next.temperature).sort((a, b) => a - b);
+    return [point, ...inside.map((at) => ({ temperature: at, duty: point.duty + slope * (at - point.temperature) }))];
+  });
 }
 
 const same = (a: readonly CurvePoint[], b: readonly CurvePoint[]): boolean =>
@@ -100,7 +123,7 @@ const same = (a: readonly CurvePoint[], b: readonly CurvePoint[]): boolean =>
  * A point dragged: the curve drawn as it moves and, once let go, sent once, staying where it was let go over the curve it
  * was sent from until C# answers the curve it holds. A point let go where it was sends nothing.
  */
-function useDrag(held: CurvePoint[], onCurve: (points: CurvePoint[]) => void) {
+function useDrag(held: CurvePoint[], least: number, onCurve: (points: CurvePoint[]) => void) {
   const [dragged, setDragged] = useState<{ at: number; points: CurvePoint[]; over?: CurvePoint[] } | null>(null);
   const drawn = dragged !== null && (dragged.over === undefined || dragged.over === held) ? dragged : null;
   const points = drawn?.points ?? held;
@@ -111,7 +134,7 @@ function useDrag(held: CurvePoint[], onCurve: (points: CurvePoint[]) => void) {
     moving: moving?.at ?? null,
     start: (at: number) => setDragged({ at, points }),
     move: (temperature: number, duty: number) => {
-      if (moving !== null) setDragged({ at: moving.at, points: moved(points, moving.at, temperature, duty) });
+      if (moving !== null) setDragged({ at: moving.at, points: moved(points, moving.at, temperature, duty, least) });
     },
     end: () => {
       if (moving === null) return;
@@ -134,10 +157,9 @@ interface PointsProps {
   onRemove: (index: number) => void;
 }
 
-/** The curve's points, each a slider, and the dragged one's temperature and speed beside it. */
+/** The curve's points as chosen, each a slider, and the dragged one's temperature and speed beside it. */
 function Points({ row, scale: { x, y }, points, moving, onKey, onDown, onRemove }: PointsProps) {
   const t = useText();
-  const shown = (duty: number): number => heldDuty(row, duty);
   const tip = moving === null ? undefined : points[moving];
   return (
     <>
@@ -147,15 +169,15 @@ function Points({ row, scale: { x, y }, points, moving, onKey, onDown, onRemove 
           key={index}
           className={moving === index ? 'fan-point fan-dragged' : 'fan-point'}
           cx={x(point.temperature)}
-          cy={y(shown(point.duty))}
+          cy={y(point.duty)}
           r={7}
           role="slider"
           tabIndex={0}
           aria-label={t('FanText.PointSpeed', index + 1)}
           aria-valuemin={leastDuty(row)}
           aria-valuemax={100}
-          aria-valuenow={Math.round(shown(point.duty))}
-          aria-valuetext={`${degrees(point.temperature)}, ${dutyText(row, shown(point.duty), t)}`}
+          aria-valuenow={Math.round(point.duty)}
+          aria-valuetext={`${degrees(point.temperature)}, ${dutyText(row, point.duty, t)}`}
           onKeyDown={(event) => onKey(event, index)}
           onPointerDown={(event) => {
             event.currentTarget.ownerSVGElement?.setPointerCapture(event.pointerId);
@@ -165,8 +187,8 @@ function Points({ row, scale: { x, y }, points, moving, onKey, onDown, onRemove 
         />
       ))}
       {tip !== undefined && (
-        <text className="fan-tip" x={Math.min(x(tip.temperature) + 12, x(hottest) + margin.right - 170)} y={Math.max(margin.top + 18, y(shown(tip.duty)) - 14)}>
-          {[degrees(tip.temperature), dutyText(row, shown(tip.duty), t)].join(' · ')}
+        <text className="fan-tip" x={Math.min(x(tip.temperature) + 12, x(hottest) + margin.right - 170)} y={Math.max(margin.top + 18, y(tip.duty) - 14)}>
+          {[degrees(tip.temperature), dutyText(row, tip.duty, t)].join(' · ')}
         </text>
       )}
     </>
@@ -174,15 +196,15 @@ function Points({ row, scale: { x, y }, points, moving, onKey, onDown, onRemove 
 }
 
 /**
- * A fan's curve as the service holds it: its temperatures in °C and duties in %, with each duty's speed on the other axis
- * once the fan is calibrated, the floor as a band, and the temperature now on the line. Each point is a slider, dragged or
+ * A fan's curve as chosen, its line where the fan runs: its temperatures in °C and duties in %, with each duty's speed on the
+ * other axis once the fan is calibrated, the floor and the safety ramp as bands, and the temperature now on the line. Each point is a slider, dragged or
  * moved by the arrows, Shift for 5, removed by Delete or a double click; a double click on the chart adds one.
  */
 export function FanCurve({ row, most, onCurve }: FanCurveProps) {
   const t = useText();
   const chart = useRef<HTMLDivElement>(null);
   const width = useMeasured(chart, useCallback((element: HTMLElement) => element.clientWidth || null, []), 600);
-  const drag = useDrag(row.curve ?? row.shape, onCurve);
+  const drag = useDrag(row.curve ?? row.shape, leastDuty(row), onCurve);
   const points = drag.points;
   const floor = Math.round(row.floor);
   const scale = scaleOf(width);
@@ -204,13 +226,12 @@ export function FanCurve({ row, most, onCurve }: FanCurveProps) {
       row.card && point.duty > 0 && point.duty < floor ? { ...point, duty: point.duty < (points[at]?.duty ?? 0) ? 0 : floor } : point,
     );
   const key = (event: KeyboardEvent<SVGCircleElement>, index: number): void => {
-    const keyedTo = keyedCurve(points, index, event.key, event.shiftKey);
+    const keyedTo = keyedCurve(points, index, event.key, event.shiftKey, leastDuty(row));
     if (keyedTo === null) return;
     const curve = snapped(keyedTo);
     event.preventDefault();
     if (!same(curve, points)) onCurve(curve);
   };
-  const shown = (duty: number): number => heldDuty(row, duty);
   const ends = [{ temperature: coolest, duty: points[0]?.duty ?? 0 }, ...points, { temperature: hottest, duty: points.at(-1)?.duty ?? 0 }];
   // The fan runs the higher of the line and its floor, so the line is drawn flat at the floor up to where it crosses it; a
   // card's rests in its own mode up to there, and leaves it for its floor at once.
@@ -221,10 +242,11 @@ export function FanCurve({ row, most, onCurve }: FanCurveProps) {
     const crossing = point.temperature + (next.temperature - point.temperature) * share;
     return [point, ...(row.card ? [{ temperature: crossing, duty: 0 }] : []), { temperature: crossing, duty: floor }];
   });
-  const line = edges.map((point) => `${x(point.temperature)},${y(shown(point.duty))}`).join(' ');
+  const line = bentByRamp(row, edges).map((point) => `${x(point.temperature)},${y(runDuty(row, point.temperature, point.duty))}`).join(' ');
   const now = row.temperature ?? null;
+  const from = rampFrom(row);
   // The service's duty now, or while a point is dragged, what the dragged curve gives.
-  const nowDuty = now === null ? null : (drag.drawn ? null : row.duty) ?? shown(dutyAt(points, now));
+  const nowDuty = now === null ? null : (drag.drawn ? null : row.duty) ?? runDuty(row, now, dutyAt(points, now));
   return (
     <div ref={chart} className="fan-chart">
       {/* Said over the chart, where a long language wraps it, rather than beside the dot, where the chart's edge cuts it. */}
@@ -252,6 +274,7 @@ export function FanCurve({ row, most, onCurve }: FanCurveProps) {
       </svg>
       {/* Under the chart, where neither the curve nor the marker of now crosses it. */}
       <p className="fan-hint">{t('FanText.Band', floor)}</p>
+      {from !== null && <p className="fan-hint">{t('FanText.RampBand', Math.round(from))}</p>}
     </div>
   );
 }

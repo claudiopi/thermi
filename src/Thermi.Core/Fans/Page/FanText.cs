@@ -258,6 +258,9 @@ public enum FanText
     /// <summary>What the floor's band on the chart means, said under it, {0} the floor.</summary>
     Band,
 
+    /// <summary>What the safety ramp's band on the chart means, said under the floor's, {0} the temperature it starts at.</summary>
+    RampBand,
+
     /// <summary>The marker of the temperature now: {0} the temperature, {1} its duty.</summary>
     NowAt,
 

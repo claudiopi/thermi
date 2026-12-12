@@ -101,8 +101,8 @@ public sealed record FanTemperature(string Id, string Name)
 }
 
 /// <summary>
-/// A fan as the page shows it: its speed, what it runs and why, and its curve as the service holds it, every point at least
-/// its floor and the safety ramp and never falling as it warms.
+/// A fan as the page shows it: its speed, what it runs and why, and its curve as chosen, with what holds it above that, its
+/// floor and the safety ramp.
 /// </summary>
 public sealed record FanRow(string Id, string Name)
 {
@@ -123,10 +123,10 @@ public sealed record FanRow(string Id, string Name)
 
     public FanMode Mode { get; init; }
 
-    /// <summary>The curve it runs, as held; null on Auto and at a fixed speed.</summary>
+    /// <summary>The curve it runs, as chosen; null on Auto and at a fixed speed.</summary>
     public IReadOnlyList<CurvePoint>? Curve { get; init; }
 
-    /// <summary>What a drag starts from: its curve, or Balanced's where it has none, as held.</summary>
+    /// <summary>What a drag starts from: its curve, or Balanced's where it has none.</summary>
     public IReadOnlyList<CurvePoint> Shape { get; init; } = [];
 
     /// <summary>The temperatures its curve follows, the hottest of them, by their sensors' ids.</summary>
@@ -136,6 +136,12 @@ public sealed record FanRow(string Id, string Name)
     public double? Temperature { get; init; }
 
     public double Floor { get; init; }
+
+    /// <summary>
+    /// The limit of the part its chart's temperatures are, whose safety ramp lifts it from its floor at 15 °C under that limit,
+    /// which the chart draws as a band; null where it follows a temperature the ramp is not of.
+    /// </summary>
+    public double? Ramp { get; init; }
 
     public FanState State { get; init; }
 

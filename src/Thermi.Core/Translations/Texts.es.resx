@@ -3839,6 +3839,9 @@
   <data name="FanText.Band" xml:space="preserve">
     <value>Por debajo de {0} % el ventilador podría detenerse, así que thermi nunca baja de ahí</value>
   </data>
+  <data name="FanText.RampBand" xml:space="preserve">
+    <value>Desde {0} °C thermi lo hace girar al menos así de rápido, para que nada se recaliente</value>
+  </data>
   <data name="FanText.NowAt" xml:space="preserve">
     <value>Ahora {0} °C · {1}</value>
   </data>

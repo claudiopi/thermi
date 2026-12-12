@@ -108,10 +108,10 @@ public sealed partial class FanControlTests
             Assert.Equal(FanChoice.Auto, FanSetup.Of(entry with { Choice = FanChoice.Auto }, on: true, chip, TestBoard, full: true).Choice);
         });
 
-        // The page draws each fan's curve as the rules hold it; the held fan follows the hottest of its temperatures, or the
-        // CPU's, which before any snapshot reads nothing against the limit of a CPU not known.
+        // The page draws each fan's curve as chosen; the held fan follows the hottest of its temperatures, or the CPU's, which
+        // before any snapshot reads nothing against the limit of a CPU not known.
         var page = Page(held.Fans, steps[^1], shown);
-        Assert.All(page.Fans, fan => DrawnAsHeld(fan, held.Fans.Find(each => each.Control == fan.Id)));
+        Assert.All(page.Fans, fan => DrawnAsChosen(fan, held.Fans.Find(each => each.Control == fan.Id), shown));
         var sources = held.Fans[0].Choice.Sources ?? [gigabyte ? RyzenCpu : IntelCpu];
         var hottest = sources.MaxBy(id => Value(shown, id));
         Assert.Equal(sources, page.Fans[0].Sources);
@@ -286,14 +286,18 @@ public sealed partial class FanControlTests
 
     private static (double?, FanState) Rounded(FanDecision decision) => Rounded(decision.Duty, decision.State);
 
-    // Never under its floor nor falling as it warms, but for a card's 0 %, its own mode, where its fan rests.
-    private static void DrawnAsHeld(FanRow fan, FanSetup? setup)
+    // Its points as chosen, and the safety ramp's limit where it follows a part the ramp lifts it by: the CPU or a GPU, a
+    // card's cooler its own card alone; none for the board's temperatures, whose ramp the chart cannot draw.
+    private static void DrawnAsChosen(FanRow fan, FanSetup? setup, Snapshot shown)
     {
-        var duties = (fan.Curve ?? fan.Shape).Select(point => point.Duty).ToList();
-        var own = fan.Card ? setup?.Choice.Points?.Count(point => point.Duty <= 0) ?? 0 : 0;
-        Assert.Equal(duties.Order(), duties);
-        Assert.Equal(own, duties.Count(duty => duty <= 0));
-        Assert.InRange(duties.Skip(own).Min(), fan.Floor, 100);
+        if (setup?.Choice is { Mode: FanMode.Curve, Points: { } points })
+        {
+            Assert.Equal(points, fan.Curve);
+        }
+
+        var gpus = PartLimits.Gpus(shown).Where(part => !fan.Card || part.Id.StartsWith(fan.Device, StringComparison.Ordinal));
+        var ramped = (fan.Card ? gpus : gpus.Append(PartLimits.Cpu(shown)!)).ToDictionary(part => part.Id, part => part.Limit);
+        Assert.Equal(fan.Sources.All(ramped.ContainsKey) ? fan.Sources.Min(id => ramped[id]) : null, fan.Ramp);
     }
 
     private sealed record Held(List<FanSetup> Fans)

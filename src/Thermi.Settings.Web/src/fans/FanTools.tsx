@@ -53,7 +53,7 @@ function Numbers({ row, most, curve }: NumbersProps) {
               min={leastDuty(row)}
               max={100}
               shown={`${Math.round(each.duty)} %`}
-              onCommit={(duty) => curve(moved(points, at, each.temperature, duty))}
+              onCommit={(duty) => curve(moved(points, at, each.temperature, duty, leastDuty(row)))}
             />
             {row.rpm !== undefined && row.rpm !== null && <span className="fan-hint">{dutyText(row, heldDuty(row, each.duty), t)}</span>}
             <Button

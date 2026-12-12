@@ -182,6 +182,7 @@ export interface FanRow {
   sources: string[];
   temperature?: number;
   floor: number;
+  ramp?: number;
   state: FanState;
   pump: boolean;
   stalled: boolean;

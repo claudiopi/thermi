@@ -132,29 +132,11 @@ public static class FansPage
             }),
         ];
 
-    /// <summary>
-    /// A curve as the rules hold it: no point under the floor or the safety ramp at its temperature, nor under the one
-    /// before it, so it never falls as it warms; but a card's 0 %, its own mode, where its fan rests, stays 0.
-    /// </summary>
-    public static IReadOnlyList<CurvePoint> Held(IReadOnlyList<CurvePoint> points, double floor, double limit, bool card)
-    {
-        ArgumentNullException.ThrowIfNull(points);
-        var least = 0d;
-        return
-        [
-            .. points.Select(point =>
-            {
-                least = card && least <= 0 && point.Duty <= 0 ? 0 : Math.Max(least, Math.Max(point.Duty, FanCurves.Ramp(floor, point.Temperature, limit)));
-                return point with { Duty = Math.Round(least, 1) };
-            }),
-        ];
-    }
-
     private static FanRow Row(FanViewFan fan, FanView answer, double limit, PartSensor? cpu, Snapshot? shown)
     {
         var floor = fan.Floor ?? (fan.Pump ? FanCurves.PumpFloor : FanCurves.LowestFloor);
         var card = FanRules.OnCard(fan.Id);
-        var curve = fan.Curve is { Count: > 0 } points ? Held(points, floor, limit, card) : null;
+        var curve = fan.Curve?.Count > 0 ? fan.Curve : null;
         var core = CardCore(fan.Id, shown);
         var sources = fan.Choice is { Mode: FanMode.Curve, Sources: { } chosen } ? chosen : (core ?? cpu) is { } part ? [part.Id] : [];
         var temperature = Hottest(shown, sources);
@@ -165,10 +147,11 @@ public static class FansPage
             Duty = fan.Duty,
             Mode = fan.Choice.Mode,
             Curve = curve,
-            Shape = curve ?? Held(FanCurves.Preset(FanMode.Balanced, limit)!, floor, limit, card),
+            Shape = curve ?? FanCurves.Preset(FanMode.Balanced, limit)!,
             Sources = sources,
             Temperature = temperature,
             Floor = floor,
+            Ramp = RampOf(fan.Id, sources, cpu, shown),
             State = fan.State,
             Pump = fan.Pump,
             Stalled = fan.Stalled,
@@ -180,6 +163,21 @@ public static class FansPage
             Settable = answer.On && answer.Program is null && fan.Floor is not null && !fan.Stalled && fan.State != FanState.NoWayBack,
             Calibrate = answer.On && fan.Floor is null,
         };
+    }
+
+    // The limit of the parts a chart's temperatures are, whose safety ramp lifts the fan: the CPU's and the GPUs', a card's
+    // cooler's its own card's alone; null where one is another, as the board's, whose ramp the chart cannot draw.
+    private static double? RampOf(string control, IReadOnlyList<string> sources, PartSensor? cpu, Snapshot? shown)
+    {
+        if (shown is null || sources.Count == 0)
+        {
+            return null;
+        }
+
+        var card = FanRules.OnCard(control);
+        var gpus = PartLimits.Gpus(shown).Where(part => !card || part.Id.StartsWith(FanRules.DeviceOf(control), StringComparison.Ordinal));
+        var parts = (card ? gpus : gpus.Append(cpu)).OfType<PartSensor>().ToList();
+        return sources.All(id => parts.Exists(part => part.Id == id)) ? sources.Min(id => parts.First(part => part.Id == id).Limit) : null;
     }
 
     // The core of a cooler's own card, which a preset follows, as the rules run it; null for a board's header.
