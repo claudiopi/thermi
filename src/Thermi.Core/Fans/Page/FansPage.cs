@@ -165,9 +165,9 @@ public static class FansPage
         };
     }
 
-    // The limit of the parts a chart's temperatures are, whose safety ramp lifts the fan: the CPU's and the GPUs', a card's
-    // cooler's its own card's alone; null where one is another, as the board's, whose ramp the chart cannot draw.
-    private static double? RampOf(string control, IReadOnlyList<string> sources, PartSensor? cpu, Snapshot? shown)
+    // The ramp of the parts a chart's temperatures are, which lifts the fan: the CPU's and the GPUs', a card's cooler's its own
+    // card's alone; null where one is another, as the board's, or their limits differ, as each ramps on its own.
+    private static FanRamp? RampOf(string control, IReadOnlyList<string> sources, PartSensor? cpu, Snapshot? shown)
     {
         if (shown is null || sources.Count == 0)
         {
@@ -177,7 +177,8 @@ public static class FansPage
         var card = FanRules.OnCard(control);
         var gpus = PartLimits.Gpus(shown).Where(part => !card || part.Id.StartsWith(FanRules.DeviceOf(control), StringComparison.Ordinal));
         var parts = (card ? gpus : gpus.Append(cpu)).OfType<PartSensor>().ToList();
-        return sources.All(id => parts.Exists(part => part.Id == id)) ? sources.Min(id => parts.First(part => part.Id == id).Limit) : null;
+        var limits = sources.Select(id => parts.Find(part => part.Id == id)?.Limit).Distinct().ToList();
+        return limits is [{ } limit] ? new FanRamp(limit - FanCurves.RampFrom, limit - FanCurves.RampTo) : null;
     }
 
     // The core of a cooler's own card, which a preset follows, as the rules run it; null for a board's header.

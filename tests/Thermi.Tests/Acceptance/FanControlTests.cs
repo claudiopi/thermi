@@ -297,7 +297,8 @@ public sealed partial class FanControlTests
 
         var gpus = PartLimits.Gpus(shown).Where(part => !fan.Card || part.Id.StartsWith(fan.Device, StringComparison.Ordinal));
         var ramped = (fan.Card ? gpus : gpus.Append(PartLimits.Cpu(shown)!)).ToDictionary(part => part.Id, part => part.Limit);
-        Assert.Equal(fan.Sources.All(ramped.ContainsKey) ? fan.Sources.Min(id => ramped[id]) : null, fan.Ramp);
+        var limits = fan.Sources.Select(id => ramped.GetValueOrDefault(id)).Distinct().ToList();
+        Assert.Equal(limits is [> 0 and var limit] ? new FanRamp(limit - 15, limit) : null, fan.Ramp);
     }
 
     private sealed record Held(List<FanSetup> Fans)

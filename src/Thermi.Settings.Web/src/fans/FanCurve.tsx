@@ -44,7 +44,7 @@ function Grid({ row, scale: { x, y }, floor }: { row: FanRow; scale: Scale; floo
   const rpm = row.rpm ?? null;
   const from = rampFrom(row);
   // From where the ramp leaves the floor up to 100 % at the part's limit, and across to the chart's edge.
-  const top = Math.min(hottest, row.ramp ?? hottest);
+  const top = Math.min(hottest, row.ramp?.to ?? hottest);
   const corners: [number, number][] =
     from === null || from >= hottest ? [] : [[from, floor], [top, rampAt(row, top)], [hottest, rampAt(row, hottest)], [hottest, floor]];
   const ramp = corners.length === 0 ? null : corners.map(([at, duty]) => `${x(Math.max(coolest, at))},${y(duty)}`).join(' ');
@@ -102,8 +102,9 @@ function keyedCurve(points: readonly CurvePoint[], index: number, key: string, s
 
 /** A line's points with those added where the safety ramp starts, ends and crosses it, where the line the fan runs bends. */
 function bentByRamp(row: FanRow, line: readonly CurvePoint[]): CurvePoint[] {
-  const [from, limit] = [rampFrom(row), row.ramp ?? null];
-  if (from === null || limit === null) return [...line];
+  const ramp = row.ramp ?? null;
+  if (ramp === null) return [...line];
+  const [from, limit] = [ramp.from, ramp.to];
   const floor = Math.round(row.floor);
   const rise = (100 - floor) / (limit - from);
   return line.flatMap((point, index) => {
@@ -174,7 +175,7 @@ function Points({ row, scale: { x, y }, points, moving, onKey, onDown, onRemove 
           role="slider"
           tabIndex={0}
           aria-label={t('FanText.PointSpeed', index + 1)}
-          aria-valuemin={leastDuty(row)}
+          aria-valuemin={Math.min(leastDuty(row), point.duty)}
           aria-valuemax={100}
           aria-valuenow={Math.round(point.duty)}
           aria-valuetext={`${degrees(point.temperature)}, ${dutyText(row, point.duty, t)}`}

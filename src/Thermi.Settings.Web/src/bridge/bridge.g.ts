@@ -169,6 +169,11 @@ export type FanFinderRefusal = 'no-board-fans' | 'driver-may-be-missing';
 
 export type FanMode = 'auto' | 'quiet' | 'balanced' | 'max' | 'fixed' | 'curve';
 
+export interface FanRamp {
+  from: number;
+  to: number;
+}
+
 export interface FanRow {
   id: string;
   name: string;
@@ -182,7 +187,7 @@ export interface FanRow {
   sources: string[];
   temperature?: number;
   floor: number;
-  ramp?: number;
+  ramp?: FanRamp;
   state: FanState;
   pump: boolean;
   stalled: boolean;

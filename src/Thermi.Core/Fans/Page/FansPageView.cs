@@ -138,10 +138,10 @@ public sealed record FanRow(string Id, string Name)
     public double Floor { get; init; }
 
     /// <summary>
-    /// The limit of the part its chart's temperatures are, whose safety ramp lifts it from its floor at 15 °C under that limit,
-    /// which the chart draws as a band; null where it follows a temperature the ramp is not of.
+    /// Where the safety ramp of the parts its chart's temperatures are lifts it, which the chart draws as a band; null where it
+    /// follows a temperature the ramp is not of, or parts of different limits, whose ramps one axis cannot draw.
     /// </summary>
-    public double? Ramp { get; init; }
+    public FanRamp? Ramp { get; init; }
 
     public FanState State { get; init; }
 
@@ -176,3 +176,6 @@ public sealed record FanRow(string Id, string Name)
     /// <summary>The fan of its board or card, by its control's id, whose curve this one was given and still runs.</summary>
     public string? Same { get; init; }
 }
+
+/// <summary>The temperatures, in °C, where a fan's safety ramp leaves its floor and where it reaches 100 %.</summary>
+public sealed record FanRamp(double From, double To);

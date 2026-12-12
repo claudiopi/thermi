@@ -14,20 +14,17 @@ export function heldDuty(row: FanRow, duty: number): number {
   return row.card && duty < Math.round(row.floor) ? 0 : Math.max(Math.round(row.floor), duty);
 }
 
-/** How far under its part's limit the safety ramp starts, from the fan's floor, as C#'s rules run it. */
-const rampSpan = 15;
-
-/** Where the safety ramp starts on the chart, or null where the chart's temperatures are of no part it follows. */
+/** Where the safety ramp starts on the chart, or null where C# draws none along its temperatures. */
 export function rampFrom(row: FanRow): number | null {
-  return row.ramp === undefined || row.ramp === null ? null : row.ramp - rampSpan;
+  return row.ramp?.from ?? null;
 }
 
-/** The least the safety ramp runs the fan at a temperature of its chart: its floor where it starts, 100 % at the limit. */
+/** The least the safety ramp runs the fan at a temperature of its chart: its floor where it starts, 100 % where it ends. */
 export function rampAt(row: FanRow, temperature: number): number {
-  const from = rampFrom(row);
+  const ramp = row.ramp ?? null;
   const floor = Math.round(row.floor);
-  if (from === null || temperature <= from) return 0;
-  return Math.min(100, floor + ((temperature - from) / rampSpan) * (100 - floor));
+  if (ramp === null || temperature <= ramp.from) return 0;
+  return Math.min(100, floor + ((temperature - ramp.from) / (ramp.to - ramp.from)) * (100 - floor));
 }
 
 /** The duty a fan runs at, at a temperature of its chart, for one its curve asks: held, and at least the safety ramp's, but a card resting in its own mode. */
@@ -44,11 +41,12 @@ export function between(points: readonly CurvePoint[], at: number, temperature: 
 }
 
 /**
- * The curve with one point moved, its temperature between its neighbours' and its duty within the least the fan may ask and
- * 100 %: the curve never falls as it warms, so the points after it rise to it and those before it fall to it.
+ * The curve with one point moved, its temperature between its neighbours' and its duty within 100 % and the least the fan may
+ * ask, or the point's own duty under that, so a step down never lifts it: the curve never falls as it warms, so the points
+ * after it rise to it and those before it fall to it.
  */
 export function moved(points: readonly CurvePoint[], at: number, temperature: number, duty: number, least = 0): CurvePoint[] {
-  const held = Math.round(Math.min(100, Math.max(least, duty)));
+  const held = Math.round(Math.min(100, Math.max(Math.min(least, points[at]?.duty ?? least), duty)));
   return points.map((each, index) =>
     index === at ? { temperature: between(points, at, temperature), duty: held }
     : index > at ? { ...each, duty: Math.max(each.duty, held) }
