@@ -22,6 +22,18 @@ If a value cannot be read, thermi shows `–`. Never a zero, and never an old nu
 
 While thermi runs, it keeps each minute's lowest, average and highest of every value it reads, for a week, and each hour's for a year, in your own folder and nowhere else. It is your overlay that writes them, never the sensor service, so they are yours alone, and nothing is kept while thermi is not running. An item's chart in the settings window reaches back through them, and `thermi-cli history` reads them for an agent.
 
+Each game you play leaves a summary beside it: how long you played, its average FPS, its 1 % low, its longest frame and how hot the CPU and GPU got. The FPS item's options list them, and `thermi-cli games` reads them.
+
+## Fan control
+
+thermi can also set the fans, on Windows and Linux, but only once an administrator turns it on: one prompt, then a short calibration that learns where each fan starts and how fast it spins. After that, each fan follows Quiet, Balanced, Max or a curve you draw.
+
+| Who | Does what |
+| --- | --- |
+| **You, in the Fans page** | Pick each fan's choice. The page only asks; it sets nothing. |
+| **The sensor service** | Sets the fans each second, the one program that may. It never runs a fan below its floor, speeds every fan up as the CPU or GPU nears its limit, and gives every fan back to the board or the card when control is turned off, when a reading goes stale, when another fan program runs, or when it stops or crashes. |
+| **An agent** | Reads the fans, and may only run them faster for a few minutes. |
+
 ## The journey of a setting
 
 The settings are a JSON file in your profile. When it changes, the overlay reloads it at once. If it is broken, the overlay keeps the last good settings, says so, and never writes over your file.

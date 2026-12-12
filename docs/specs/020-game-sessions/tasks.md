@@ -26,5 +26,5 @@ Each step's layer: A1 to A4 and A6 in `Thermi.Tests`, on Core's rules and `Therm
 
 ## B6. Checks and docs
 
-- [ ] T6. `docs/RELEASES.md`'s "A game's summary", `docs/PRIVACY.md`'s history naming the games played, and the docs `scripts/doc-impact.ps1` lists (R6, R7, R10).
+- [x] T6. `docs/RELEASES.md`'s "A game's summary", `docs/PRIVACY.md`'s history naming the games played, and the docs `scripts/doc-impact.ps1` lists (R6, R7, R10).
 - [ ] T7. "A game's summary" run on Windows with a real game, and "Costs at rest" while it plays (R6).
