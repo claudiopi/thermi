@@ -94,7 +94,9 @@ public sealed partial class FanControlTests
             "printf '[Service]\\nExecStart=/usr/bin/sleep infinity\\n[Install]\\nWantedBy=multi-user.target\\n' > /etc/systemd/system/fancontrol.service"
             + " && systemctl daemon-reload && systemctl enable --now fancontrol.service",
             cancel);
-        const string State = "systemctl is-enabled fancontrol.service; systemctl is-active fancontrol.service; grep -h FansTaken /etc/thermi/fans || echo none";
+        // systemctl answers a disabled or inactive unit with an exit code of its own, which the container's -e would stop at.
+        const string State = "systemctl is-enabled fancontrol.service || true; systemctl is-active fancontrol.service || true;"
+            + " grep -h FansTaken /etc/thermi/fans || echo none";
         await pc.MustAsync("/usr/lib/thermi/thermi-sensors fans take", cancel);
         var taken = await pc.MustAsync(State, cancel);
         await pc.MustAsync(
