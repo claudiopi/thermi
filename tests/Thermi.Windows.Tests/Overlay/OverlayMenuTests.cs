@@ -227,7 +227,8 @@ public sealed class OverlayMenuTests : IDisposable
     }
 
     // A right-click on a pill opens the overlay's menu on it, where typing an entry's access key chooses it: "Separate" makes
-    // the pill an overlay of its own, and the menu's Undo then takes it back, as one step.
+    // the pill an overlay of its own, and the menu's Undo then takes it back, as one step. The file is scanned meanwhile,
+    // so the write lands only once the scan lets it go.
     [Fact]
     public async Task TheMenuOnAPillSeparatesItByItsKeyAndUndoTakesItBack()
     {
@@ -240,12 +241,15 @@ public sealed class OverlayMenuTests : IDisposable
         {
             cursor = OverlayPresses.PillOf(host.Overlays[0], gpu);
             var key = HostMenus.KeyOf(host, 0, gpu, MenuEntry.Separate);
-            MenuWatcher.Press(host.Overlays[0].Hwnd, key);
+            using (_folder.Scanned(TimeSpan.FromSeconds(1)))
+            {
+                MenuWatcher.Press(host.Overlays[0].Hwnd, key);
+                HostRun.Landed(host, _folder.Clock, () => _folder.WrittenSettings()?.Overlays.Count == 2);
+            }
 
-            HostRun.Until(host, _folder.Clock, () => _folder.Read().Overlays.Count == 2);
             separated.AddRange(_folder.Read().Overlays.Select(overlay => string.Join(',', overlay.Items.Select(item => item.Id))));
             HostMenus.Choose(host, 0, Texts.English.Of(OverlayText.UndoSeparate));
-            HostRun.Until(host, _folder.Clock, () => _folder.Read().Overlays.Count == 1);
+            HostRun.Landed(host, _folder.Clock, () => _folder.WrittenSettings()?.Overlays.Count == 1);
         });
 
         var ids = OverlayConfig.DefaultItems.Select(item => item.Id).ToList();
@@ -284,12 +288,12 @@ public sealed class OverlayMenuTests : IDisposable
                 host.Tray.Choose(sizes.First(row => how == "preset" ? row is { Entry: MenuEntry.Size, Size: 1.5 } : row.Entry == MenuEntry.SizeCustom), 0);
             }
 
-            HostRun.Until(host, _folder.Clock, () => Near(_folder.Read().Overlays[0].Size, size));
+            HostRun.Landed(host, _folder.Clock, () => _folder.WrittenSettings() is { } written && Near(written.Overlays[0].Size, size));
             resized = _folder.Read().Overlays[0].Size;
             if (!Near(resized, 1))
             {
                 HostMenus.Choose(host, 0, Texts.English.Of(OverlayText.UndoResize));
-                HostRun.Until(host, _folder.Clock, () => Near(_folder.Read().Overlays[0].Size, 1));
+                HostRun.Landed(host, _folder.Clock, () => _folder.WrittenSettings() is { } written && Near(written.Overlays[0].Size, 1));
             }
 
             undone = _folder.Read().Overlays[0].Size;

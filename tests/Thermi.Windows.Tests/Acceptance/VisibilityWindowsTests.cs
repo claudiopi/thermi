@@ -115,7 +115,7 @@ public sealed class VisibilityWindowsTests : IDisposable
             Assert.True(_folder.Settled(() => _folder.Store().WriteAsync(config => config with { Hotkeys = First })).IsCompletedSuccessfully);
             settings.Release(new Press(new Position(100, 100), new Position(40, 90)), new Position(300, 260), new DragDistance(4, 4));
             // The drag's write lands on a thread of its own, after the hotkeys may have been trusted.
-            HostRun.Until(
+            HostRun.Landed(
                 host,
                 _folder.Clock,
                 () => Hotkeys.Trusted(OverlayHost.AskHotkeyStatus()!.Value, First) is not null
