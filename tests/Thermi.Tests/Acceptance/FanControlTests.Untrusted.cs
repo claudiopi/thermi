@@ -103,16 +103,16 @@ public sealed partial class FanControlTests
     };
 
     // The CPU's own reads nothing from 10 s, and the board's reading of it stands in until it too reads nothing at 20 s. The
-    // GPU's cooler, at a fixed 60 %, goes back with them, and alone when its card's core reads nothing from 60 s to 64 s.
+    // GPU's cooler, at a fixed 20 %, held at its minimum, goes back with them, and alone when its card's core reads nothing from 60 s to 64 s.
     private static Untrusted CpuTemperatureMissing(Board board, List<FanSetup> fans)
     {
-        fans.Add(new FanSetup(GpuControl, new FanChoice { Mode = FanMode.Fixed, Duty = 60 }) { Minimum = GpuMinimum });
+        fans.Add(new FanSetup(GpuControl, new FanChoice { Mode = FanMode.Fixed, Duty = 20 }) { Minimum = GpuMinimum });
         return new(
             [
-                (15, 0, 50, FanState.Held), (15, 1, 60, FanState.Held), (20, 0, null, FanState.CpuTemperatureLost),
+                (15, 0, 50, FanState.Held), (15, 1, GpuMinimum, FanState.Held), (20, 0, null, FanState.CpuTemperatureLost),
                 (20, 1, null, FanState.CpuTemperatureLost), (54, 0, null, FanState.CpuTemperatureLost), (55, 0, 50, FanState.Held),
-                (55, 1, 60, FanState.Held), (60, 0, 50, FanState.Held), (60, 1, null, FanState.TemperatureLost),
-                (94, 1, null, FanState.TemperatureLost), (95, 1, 60, FanState.Held),
+                (55, 1, GpuMinimum, FanState.Held), (60, 0, 50, FanState.Held), (60, 1, null, FanState.TemperatureLost),
+                (94, 1, null, FanState.TemperatureLost), (95, 1, GpuMinimum, FanState.Held),
             ])
         {
             Timeline = new Timeline
