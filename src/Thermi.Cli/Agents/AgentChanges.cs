@@ -13,7 +13,7 @@ namespace Thermi.Cli.Agents;
 
 /// <summary>
 /// The commands that change something: the settings, through Core's edits written over the file as it is then, under its
-/// mutex; the saved looks' files; the start at sign-in; and the fan finder's pick.
+/// lock; the saved looks' files; the start at sign-in; and the fan finder's pick.
 /// </summary>
 internal sealed partial class AgentCommands
 {

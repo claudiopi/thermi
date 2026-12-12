@@ -28,8 +28,8 @@ internal sealed record ConfigWrite(WriteOutcome Outcome, ThermiConfig? Config = 
 /// The settings file, shared by every process of thermi. A writer holds the lock file beside it from its re-read to its
 /// move into place and applies its own change to what it found there, so no write loses another's. Readers share read,
 /// write and delete, so a read never blocks a move into place. A file found locked, empty, cut short or missing, as while
-/// an editor saves, is tried again for a while before it counts. The waits are on the injected clock. Whether this process
-/// runs the installed version, so a newer file is a rollback to it, only its host knows.
+/// an editor saves, is tried again for a while before it counts. Whether this process runs the installed version, so a
+/// newer file is a rollback to it, only its host knows.
 /// </summary>
 internal sealed class ConfigStore(string path, TimeProvider time, Func<bool> installed)
 {
@@ -68,9 +68,8 @@ internal sealed class ConfigStore(string path, TimeProvider time, Func<bool> ins
     internal static string LockPathOf(string path) => Path.GetFullPath(path) + ".lock";
 
     /// <summary>
-    /// The lock, held until disposed, or null while another holds it. A file's, which the OS lets go with a writer that dies,
-    /// and not a named mutex's: systemd's or launchd's thermi and a terminal's <c>thermi-cli</c> are each in a session of
-    /// their own, which scopes a name without <c>Global\</c> there. Read alone, so one a <c>sudo</c> made is still taken.
+    /// The lock, held until disposed, or null while another holds it. A file, not a named mutex: a service's and a terminal's
+    /// sessions scope a name without <c>Global\</c> apart. Opened read-only, so a lock file a <c>sudo</c> made still works.
     /// </summary>
     internal static FileStream? TakeLock(string lockPath)
     {
