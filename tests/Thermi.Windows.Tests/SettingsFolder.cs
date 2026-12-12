@@ -86,6 +86,17 @@ internal sealed class SettingsFolder : IDisposable
 
     public string Text() => System.IO.File.ReadAllText(File);
 
+    /// <summary>
+    /// The file held open for <paramref name="span"/> of real time, as an antivirus holds a file it scans: no write replaces
+    /// it meanwhile, however far the fake clock steps.
+    /// </summary>
+    public IDisposable Scanned(TimeSpan span)
+    {
+        var scan = new FileStream(File, FileMode.Open, FileAccess.Read, FileShare.Read);
+        var done = TimeProvider.System.CreateTimer(_ => scan.Dispose(), null, span, Timeout.InfiniteTimeSpan);
+        return new Scan(scan, done);
+    }
+
     public ThermiConfig Read() => ThermiConfigJson.Read(Text()).Config;
 
     /// <summary>Starts the work, and steps the clock a poll at a time, past any retry and the mutex's timeout, until it ends.</summary>
@@ -175,6 +186,16 @@ internal sealed class SettingsFolder : IDisposable
         }
 
         Directory.Delete(_folder, recursive: true);
+    }
+
+    // Ends when its time is up, or with the test that asked for it, whichever comes first.
+    private sealed class Scan(FileStream file, ITimer done) : IDisposable
+    {
+        public void Dispose()
+        {
+            done.Dispose();
+            file.Dispose();
+        }
     }
 }
 

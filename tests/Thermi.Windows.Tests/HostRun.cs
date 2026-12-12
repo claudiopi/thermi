@@ -69,10 +69,33 @@ internal static class HostRun
 
     /// <summary>
     /// Pumps, a throttle's interval apart on the fake clock, until <paramref name="done"/>, and fails, saying what it
-    /// waited for, when it never came. Work on another thread can outlast the pumps: <see cref="Reread"/> waits for a read.
+    /// waited for, when it never came. Work on another thread can outlast the pumps: <see cref="Reread"/> waits for a read,
+    /// and <see cref="Landed"/> for a write.
     /// </summary>
     public static void Until(OverlayHost host, FakeTimeProvider clock, Func<bool> done, [CallerArgumentExpression(nameof(done))] string what = "") =>
         Assert.True(Comes(host, clock, done), $"Never came in {MaxPumps} pumps: {what}");
+
+    /// <summary>
+    /// Pumps, the fake clock keeping pace with real time, until the settings file shows <paramref name="done"/>, and fails,
+    /// saying what it waited for, when it never came. Another program may hold the file a moment, as an antivirus scanning
+    /// it: the pumps alone would run the clock past every retry of the write, and past what the write offers for a while,
+    /// as its undo, before the file is let go.
+    /// </summary>
+    public static void Landed(OverlayHost host, FakeTimeProvider clock, Func<bool> done, [CallerArgumentExpression(nameof(done))] string what = "")
+    {
+        using var never = new ManualResetEventSlim();
+        var start = TimeProvider.System.GetTimestamp();
+        var stepped = start;
+        while (!done())
+        {
+            Assert.True(TimeProvider.System.GetElapsedTime(start) < Patience, $"Never came in {Patience.TotalSeconds} s: {what}");
+            never.Wait(TimeSpan.FromMilliseconds(2), TestContext.Current.CancellationToken);
+            var now = TimeProvider.System.GetTimestamp();
+            clock.Advance(TimeProvider.System.GetElapsedTime(stepped, now));
+            stepped = now;
+            Pump(host);
+        }
+    }
 
     /// <summary>As <see cref="Until"/>, saying whether <paramref name="done"/> came, for a test that it never does.</summary>
     public static bool Comes(OverlayHost host, FakeTimeProvider clock, Func<bool> done)

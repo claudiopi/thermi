@@ -31,7 +31,7 @@ public sealed class OverlayDragTests : OverlayPresses, IDisposable
             start = Corner(overlay);
             (nudged, during) = Drag(host, overlay);
             Post(overlay, PInvoke.WM_LBUTTONUP);
-            HostRun.Until(host, Folder.Clock, () => Folder.Written()?.Contains("\"position\"", StringComparison.Ordinal) == true);
+            HostRun.Landed(host, Folder.Clock, () => Folder.Written()?.Contains("\"position\"", StringComparison.Ordinal) == true);
             HostRun.Tick(host);
             after = Corner(overlay);
         });
@@ -212,7 +212,7 @@ public sealed class OverlayDragTests : OverlayPresses, IDisposable
             MoveTo(host, held, DroppedAt(host, drag, pressed));
             during = held.Alpha;
             End(host, held.Hwnd, drag == "alt" ? "alt" : "drop");
-            HostRun.Until(host, Folder.Clock, () => Folder.Text() != before);
+            HostRun.Landed(host, Folder.Clock, () => Folder.Text() != before);
         });
 
         var file = Folder.Read();
