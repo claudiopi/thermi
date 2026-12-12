@@ -6,7 +6,7 @@
 
 thermi shows your PC's temperatures, loads and fans in a small overlay that stays on top of everything, the taskbar and the desktop's panels included, on Windows, on Linux and on macOS.
 
-`thermi-sensors` reads the sensors; it and, on Windows, `thermi-elevated` are all of thermi that may run with admin rights, but for one link on a Mac, which the window makes as root when you press its fix that puts `thermi-cli` on the `PATH` (`docs/adr/0037-macos-second-round.md`). The overlay, the settings window and `thermi-cli` run as you. Every decision that needs no OS (which sensor is which, how a value reads, what the overlay shows) lives in Core and is tested from recordings of real PCs. The story below follows Windows; each step says what Linux and the Mac do instead.
+`thermi-sensors` reads the sensors, and sets the fans once an administrator lets it; it and, on Windows, `thermi-elevated` are all of thermi that may run with admin rights, but for one link on a Mac, which the window makes as root when you press its fix that puts `thermi-cli` on the `PATH` (`docs/adr/0037-macos-second-round.md`). The overlay, the settings window and `thermi-cli` run as you. Every decision that needs no OS (which sensor is which, how a value reads, what the overlay shows) lives in Core and is tested from recordings of real PCs. The story below follows Windows; each step says what Linux and the Mac do instead.
 
 New here? Read [QUICKSTART.md](QUICKSTART.md) first. The reasons behind each choice are in `docs/adr`.
 
@@ -26,6 +26,7 @@ flowchart LR
         wsens -->|"named pipe thermi-sensors"| wover
         wsens -->|"named pipe"| wwin
         wsens -->|"named pipe"| wcli
+        wwin <-->|"named pipe thermi-fans"| wsens
         wover <-->|"window messages"| wwin
         wwin -->|"sc.exe, one UAC prompt"| welev
     end
@@ -41,6 +42,7 @@ flowchart LR
         lsens -->|"Unix socket /run/thermi/sensors.sock"| lover
         lsens -->|"Unix socket"| lwin
         lsens -->|"Unix socket"| lcli
+        lwin <-->|"Unix socket /run/thermi/fans.sock"| lsens
         lover <-->|"D-Bus session bus"| lwin
         lover <-->|"D-Bus session bus"| lgnome
         lcli -->|"D-Bus, the game in front"| lover
@@ -69,8 +71,9 @@ flowchart LR
 | **Sensors** | `thermi-sensors`, a service as SYSTEM, the only program with admin rights, with the CPU and the GPUs each read in a child of its own; in a per-user install `thermi-sensors --user`, as you, on a pipe of yours | `thermi-sensors`, a system service as the user `thermi`, started by its socket; nothing of thermi's runs as root | `thermi-sensors`, your LaunchAgent, started by its socket; no root |
 | **Readings** | Named pipe `thermi-sensors`, one way, one JSON line a second | Unix socket `/run/thermi/sensors.sock`, the same lines | Unix socket `~/Library/Application Support/thermi/sensors.sock`, the same lines |
 | **Frames** | The service traces the presents Windows logs for every process, with no code in the game (`docs/adr/0014-frames-from-etw.md`) | thermi's Vulkan layer, which the loader loads into every program that uses Vulkan, sends each game's presents to the service on the abstract socket `@thermi-frames` (`docs/adr/0032-fps-on-linux-from-a-vulkan-layer.md`). Only the overlay asks the desktop which game is in front; the window and `thermi-cli` ask the overlay | None: macOS lets no program count another's frames (`docs/adr/0021-macos.md`) |
+| **Fans** | The service's pipe `thermi-fans`, one JSON message a line each way, which the window and `thermi-cli` use; a message is untrusted input, and the service keeps every fan within its limits whoever sent it | The socket `/run/thermi/fans.sock`, the same lines | None: a Mac's fans are only read |
 | **Overlay and window** | Messages between hidden windows (`docs/adr/0009-overlay-and-window-messages.md`) | The D-Bus session bus, also to the GNOME Shell extension | Two Unix sockets |
-| **The window's fixes** | `thermi-elevated`, as SYSTEM, started by an administrator behind one UAC prompt: start the sensors, install the driver, or, from General, turn updates on or off or pick their channel | Behind polkit's prompt, `pkexec systemctl start thermi-sensors.socket` to start a stopped service, and, from General, `pkexec thermi-sensors updates` to turn updates on or off or pick their channel | `launchctl kickstart` of the person's own agent, with no prompt, to start a stopped service; Add to PATH, the one link `thermi-cli` needs, made as root behind macOS's prompt for an administrator (`docs/adr/0037-macos-second-round.md`); and "Turn on in System Settings", which opens thermi's notifications there once the person declined them |
+| **The window's fixes** | `thermi-elevated`, as SYSTEM, started by an administrator behind one UAC prompt: start the sensors, install the driver, turn fan control on or off, calibrate the fans or stop another fan program's service, or, from General, turn updates on or off or pick their channel | Behind polkit's prompt, `pkexec systemctl start thermi-sensors.socket` to start a stopped service, `pkexec thermi-sensors fans` for the same fan steps as Windows', and, from General, `pkexec thermi-sensors updates` to turn updates on or off or pick their channel | `launchctl kickstart` of the person's own agent, with no prompt, to start a stopped service; Add to PATH, the one link `thermi-cli` needs, made as root behind macOS's prompt for an administrator (`docs/adr/0037-macos-second-round.md`); and "Turn on in System Settings", which opens thermi's notifications there once the person declined them |
 | **Agents** | `thermi-cli`, or `thermi-cli mcp` on stdio, as you, never elevated | The same | The same |
 
 Every process but the sensors reads and writes the settings file, `config.json`, under its mutex, and the overlay watches it, so an edit from the window or an agent shows at once, with or without the other processes running.
@@ -214,16 +217,56 @@ sequenceDiagram
 
 **The busiest processes.** A click on the CPU or memory pill waits in `BusiestClick` for the OS's double-click time, so a double-click still opens the window on the item, then the overlay asks the window to open on its "Busiest processes" page, as the menus' "Processes…" does at once. For the page, only the window lists processes, and only while it shows, apart from the overlay's own read for a critical value's tooltip: each second the page asks `PageBridge`, whose `WindowProcesses` reads the OS's list through its host's `IProcesses`, counts it with Core's `BusyPrograms` against the list a second before, and answers a `ProcessView`. The overlay, on Windows and a Mac, reads through an `IProcesses` of its own every other second while a value is critical, and names the top row of the same count in the tooltip. An End plans its walk with Core's `ProgramEnd` from a fresh list, never reaching what the OS needs, thermi's own or the asker's ancestors, and checks each process's start before ending it, so an id given again is never ended. Leaving the page, or hiding the window, lets go of every list (`docs/adr/0039-processes-are-measured-and-ended-as-the-person.md`). `thermi-cli top` counts the same way, from two lists the seconds asked apart, and `end` ends through the same `ProgramEnding` as the page's End, from a fresh list, both through `IAgentEnvironment`'s `IProcesses`; an end runs only once the person's `agentsEnd` lets agents end processes, which `AgentRules` checks, and refuses any agent's write that would turn it on.
 
+**Fan control.** Only the sensor service sets a fan, within limits it keeps whoever asks (`docs/adr/0044-fans-are-set-by-the-sensor-service-within-limits-it-keeps.md`). Nothing changes until an administrator turns "thermi controls the fans" on in the Fans page: on Windows, `thermi-elevated` runs `fans-on` behind one UAC prompt, which writes the switch under the install's `SOFTWARE\thermi` (`FanSwitch`) and has the service read it again; on Linux, `pkexec thermi-sensors fans on`. A board's fan is calibrated first, by `FanCalibration`, one fan at a time from 100 % down, to pair each control with its fan and find where it starts. Then each second the service's `FanLoop` steps `FanControl`, and Core's `FanRules` decide every duty:
+
+```mermaid
+sequenceDiagram
+    participant Page as Page (React)
+    participant Window as WindowFans
+    participant Client as FansClient
+    participant Door as FansPipeServer
+    participant Control as FanControl
+    participant Rules as FanRules
+    participant Store as FansStore
+    participant Child as the GPUs' child
+    Page->>Window: a fan's choice, Balanced or a curve
+    Window->>Client: one line of JSON, on a connection of its own
+    Client->>Door: the line, parsed by FanMessage as untrusted input
+    Door->>Control: the fan's new choice
+    Control->>Store: fans.json, written whole
+    Door-->>Client: every fan as it stands now
+    loop each second
+        Control->>Rules: the snapshot and each fan's choice
+        Rules-->>Control: each fan's duty, or give it back
+        Control->>Control: the mark before a first write, then the board's control
+        Control->>Child: each held cooler's duty, on a pipe of its own
+    end
+```
+
+On Linux `FansSocket` is the door and `FanControl` sets `hwmon`'s `pwm` files. What keeps a fan safe:
+
+| Limit | What it does |
+| --- | --- |
+| **Floor** | No duty under the fan's calibrated start plus 10 points, nor under 20 %, or 50 % for a pump. |
+| **Safety ramp** | Every held fan runs at least a line from its floor, 15 °C under the CPU's or GPU's limit, to 100 % at it (`FanCurves`). |
+| **Lost readings** | A fan whose temperature reads missing or older than 5 s goes back to the board, and a fan at 0 RPM to 100 %, then back. |
+| **Another fan program** | While a known one runs (`FanPrograms`), every fan is left to it; the page offers to stop its service, through `fans-take`, and `fans-give-back` starts it again. |
+| **Every way out** | Each fan held is marked in `fans.json` before its first write (`FanMark`), so a stop, a crash or a restart gives it back to the board; a GPU's child given no duty for 5 s hands its coolers back to the card. |
+
+NVIDIA's coolers are set through LibreHardwareMonitor in the GPUs' child, and AMD's through AMD's ADLX library, after the person agrees, or Overdrive 5 (`docs/adr/0047-amd-gpus-fans-are-set-through-adlx.md`). An agent's `thermi-cli fans full` may only run them faster.
+
+**A game's summary.** The `ArchiveRecorder` feeds a `GameBook` each reading with the game in front, so a session lives as long as that game's process. When it ends, `GameFiles` appends its `GameSession`, the game, its time, average FPS, 1 % low, longest frame and the parts' highest temperatures and average power, as a JSON line to the month's file beside the history, and the history's clear drops it too. The window lists them in the FPS item's options through `GameViews`, and `thermi-cli games` answers them through `GameReads`.
+
 ## Projects
 
 | Project | Runs as | Job |
 | --- | --- | --- |
-| `src/Thermi.Core` | a library, any OS | Snapshots, sensor mapping, formatting, thresholds, config and its edits and undo, layout and looks, the tray's texts, translations, the agents' answers, update decisions. Depends on nothing. |
-| `src/Thermi.Sensors.Windows` | `thermi-sensors.exe`, a service as SYSTEM, or a process of the user's in a per-user install | Reads the sensors and the frames games present, serves snapshots, updates thermi in a build given a channel, and lays a version down for the MSI and `scripts/install.ps1`. Also `thermi-elevated`, a service as SYSTEM that runs one of the window's two fixes, or one change of General's updates switch or channel, and stops. |
+| `src/Thermi.Core` | a library, any OS | Snapshots, sensor mapping, formatting, thresholds, config and its edits and undo, layout and looks, the tray's texts, translations, the agents' answers, update decisions, the fan rules and calibration, and the games' sessions. Depends on nothing. |
+| `src/Thermi.Sensors.Windows` | `thermi-sensors.exe`, a service as SYSTEM, or a process of the user's in a per-user install | Reads the sensors and the frames games present, serves snapshots, sets the fans once an administrator turns that on, updates thermi in a build given a channel, and lays a version down for the MSI and `scripts/install.ps1`. Also `thermi-elevated`, a service as SYSTEM that runs one of the window's two fixes, one step of the fans' switch, calibration or another program's service, or one change of General's updates switch or channel, and stops. |
 | `src/Thermi.App` | a library, any OS | What every OS's overlay and window share beyond Core, needing a package or the file system: the settings file under its mutex, the sensor service's client, the settings window's bridge, each end of the overlay and the window's link (`OverlayEnd`, `WindowEnd`), the desktop gestures and value tooltips (`OverlayTips`) that each OS's surface only feeds the pointer and draws, and the ping (`PingReader`). Its `README.md` lists the rest. |
 | `src/Thermi.Cli` | a library, any OS | `thermi-cli`'s commands and its MCP server, over what each OS answers in `IAgentEnvironment`. |
 | `src/Thermi.Windows` | `thermi.exe` and `thermi-cli.exe`, as you | The overlay and tray, `thermi preview`, the settings window that hosts the page, and what an agent's command reaches on Windows. |
-| `src/Thermi.Sensors.Linux` | `thermi-sensors`, a systemd service as the user `thermi`, started by its socket | Reads the kernel's sensors and NVML, and each game's presents from thermi's Vulkan layer, serves snapshots on `/run/thermi/sensors.sock`, and records or replays a tree of the kernel's files. |
+| `src/Thermi.Sensors.Linux` | `thermi-sensors`, a systemd service as the user `thermi`, started by its socket | Reads the kernel's sensors and NVML, and each game's presents from thermi's Vulkan layer, serves snapshots on `/run/thermi/sensors.sock`, sets the fans over `hwmon` once an administrator turns that on, and records or replays a tree of the kernel's files. |
 | `src/Thermi.Linux` | `thermi` and `thermi-cli`, as you, the overlay in the graphical session's user unit | The overlay, painted with Cairo and Pango on one GLib main loop and shown on each desktop's surface: GNOME Shell's extension, a layer surface, or a window kept above on X11. Its tray icons, hotkeys and notices, each the desktop's own way. The game in front, from each desktop that tells it. The settings window, with the page in WebKitGTK. `thermi preview`, and what an agent's command reaches on Linux. |
 | `src/Thermi.Gnome` | an extension inside GNOME Shell | Shows the pictures `thermi` paints above every window and the top bar, its icons in the top bar, the Shell's own menus, takes its hotkeys, and sends back the pointer, the presses, the monitors and the apps' windows. It decides only whether a window fills its monitor. |
 | `src/Thermi.Frames.Layer` | a library the Vulkan loader loads into every program that uses Vulkan | Counts each present and sends the times to the sensor service, never holding the program back; stays out of thermi's own programs, gamescope, browsers' sandboxed processes and the games its list names. |
@@ -265,13 +308,16 @@ Which projects are shared and which are each OS's: `docs/adr/0018-shared-and-win
 | **Bridge** | All the page may read and ask of C#, one interface whose TypeScript the build writes. | `IWindowBridge` |
 | **Archive** | The history on disk: each minute's and hour's summary of every value, the person's alone. The in-memory `ItemHistory` behind the overlay's graphs is another thing. | `ArchiveRecorder`, `ArchiveStore`, `ArchiveFormat` |
 | **Host** | The overlay process's loop, its tick, the hotkeys and the tray: a hidden window's on Windows, one GLib main loop on Linux, AppKit's main thread on macOS. | `OverlayHost` |
+| **Fan rules** | What decides each held fan's duty each second, within its floor and the safety ramp, or gives it back. | `FanRules`, `FanCurves` |
+| **Mark** | A fan's note in `fans.json`, written before thermi first sets it, so any way out gives it back. | `FanMark`, `FansFile` |
+| **Game session** | One game played, from its start to its end, kept beside the history. | `GameSession`, `GameBook` |
 | **Agent door** | `thermi-cli`: commands that print one JSON document, or an MCP server. | `AgentCommands`, `McpTools` |
 
 ## Rules of the road
 
 | Topic | Rule | Why |
 | --- | --- | --- |
-| Trust | The sensors never read from their pipe or socket. The overlay trusts the service's pipe only when SYSTEM or Administrators own it, and the per-user pipe only when its owner, its server's folder and their integrity levels hold. Nothing of thermi's is raised by UAC. On Linux it trusts the socket only when root or the user `thermi` serves it, and nothing of thermi's runs as root. Any process may send the frames' socket presents, so the service checks only their shape and counts them for the process the kernel names; the layer sends only to a server of root or of the user `thermi`, who owns the file beside the library. Inside a user namespace that maps neither, as Steam's container, both show as the overflow user, and there the layer trusts that user; `THERMI_FRAMES_SOCKET` names another socket and makes it trust the person's own user too. On a Mac it trusts the socket only when the kernel says the person serves it, or root, as launchd for them, in folders only they and root change; the overlay and its window take a message only from a process of the person's that runs thermi's own program. | `docs/adr/0003-sensor-service.md`, `docs/adr/0016-admin-on-demand.md`, `docs/adr/0019-linux.md`, `docs/adr/0032-fps-on-linux-from-a-vulkan-layer.md`, `docs/adr/0021-macos.md` |
+| Trust | The sensors never read from their pipe or socket; the fans' door reads each message as untrusted input, keeps every fan within its limits whoever sent it, and only an administrator turns fan control on. The overlay trusts the service's pipe only when SYSTEM or Administrators own it, and the per-user pipe only when its owner, its server's folder and their integrity levels hold. Nothing of thermi's is raised by UAC. On Linux it trusts the socket only when root or the user `thermi` serves it, and nothing of thermi's runs as root. Any process may send the frames' socket presents, so the service checks only their shape and counts them for the process the kernel names; the layer sends only to a server of root or of the user `thermi`, who owns the file beside the library. Inside a user namespace that maps neither, as Steam's container, both show as the overflow user, and there the layer trusts that user; `THERMI_FRAMES_SOCKET` names another socket and makes it trust the person's own user too. On a Mac it trusts the socket only when the kernel says the person serves it, or root, as launchd for them, in folders only they and root change; the overlay and its window take a message only from a process of the person's that runs thermi's own program. | `docs/adr/0003-sensor-service.md`, `docs/adr/0016-admin-on-demand.md`, `docs/adr/0019-linux.md`, `docs/adr/0032-fps-on-linux-from-a-vulkan-layer.md`, `docs/adr/0021-macos.md` |
 | Failure | A stuck read ends the service, and Windows or systemd starts it again. A stalled device holds back none of the others, and on Windows one stuck past the read limit is said and read as missing, ending the service only after 5 minutes. The CPU's pinned update runs above any game's thread, in a process of its own, which the service ends once its CPU reads nothing fresh for 70 s. On Windows a GPU that faults ends only the GPUs' process, which the service starts again after a rest. Nothing the overlay reads can crash it; Windows offers to restart a crashed overlay, and Linux's user unit restarts one that crashes or hangs. On a Mac, launchd starts the service again at its next client, and the overlay's agent's `KeepAlive` starts again an overlay that crashed, or that its watchdog ended after AppKit's main loop answered nothing for 30 s. | `docs/adr/0021-macos.md`, `docs/adr/0015-a-stalled-device-holds-back-none.md`, `docs/adr/0026-the-cpus-update-runs-in-the-games-class.md`, `docs/adr/0029-a-pinned-update-outranks-any-game.md`, `docs/adr/0017-windows-restarts-the-overlay.md`, `docs/adr/0025-a-resetting-gpu-is-left-alone.md`, `docs/adr/0027-the-gpus-are-read-in-a-process-of-their-own.md`, `docs/adr/0030-the-cpu-is-read-in-a-process-of-its-own.md` |
 | Time | Code gets time from an injected `TimeProvider`, so tests run on a fake clock. | `AGENTS.md` |
 | Settings | A broken or newer file is never written over. Every writer holds the file's mutex. | `docs/adr/0005-settings-window-process.md` |
@@ -298,6 +344,8 @@ Which projects are shared and which are each OS's: `docs/adr/0018-shared-and-win
 | How FPS is counted, and for which game | `src/Thermi.Core/Frames`, fed by `src/Thermi.Sensors.Windows/Frames`, and on Linux by `src/Thermi.Frames.Layer` through `src/Thermi.Sensors.Linux/Frames`; the game in front by `src/Thermi.Windows/Win32/FrontApp.cs`, and on Linux by `src/Thermi.Linux/Frames` with each desktop's folder |
 | What the service reads | `src/Thermi.Sensors.Windows/Reading`, the CPU in `src/Thermi.Sensors.Windows/Cpu`, the GPUs in `src/Thermi.Sensors.Windows/Gpus`, the children's host in `src/Thermi.Sensors.Windows/Children`, `src/Thermi.Sensors.Linux/Reading`, `src/Thermi.Sensors.MacOS/Reading` |
 | How updates switch and roll back | `src/Thermi.Core/Updates`, `src/Thermi.Sensors.Windows/Updates`, `src/Thermi.Sensors.MacOS/Updates`; on Linux, `src/Thermi.Sensors.Linux/Updates`, `src/Thermi.Linux/Updates` and the repositories' levers in `scripts/repository.ps1` |
+| How fans are set, and their limits | `src/Thermi.Core/Fans` for the rules, the calibration and `fans.json`, the page's view in `src/Thermi.Core/Fans/Page`; the service's side in `src/Thermi.Sensors.Windows/Fans` and `src/Thermi.Sensors.Linux/Fans`; the window's in `src/Thermi.App/Fans`; the agents' in `src/Thermi.Cli/Fans` |
+| A game's summary | `src/Thermi.Core/Games`, kept by `src/Thermi.App/Archive` |
 | Install and uninstall | `scripts/install.ps1`, `src/Thermi.Installer`; on Linux, `scripts/linux-packages.ps1` with `src/Thermi.Linux/Packaging` and `src/Thermi.Sensors.Linux/Packaging`; on a Mac, `scripts/macos-app.ps1` with `src/Thermi.MacOS/Agents` |
 
 Each project's `README.md` maps its folders.
