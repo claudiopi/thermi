@@ -62,9 +62,12 @@ public sealed class FansFileTests
         Assert.Null(FansFile.Read("""{"fans":"""));
         Assert.Null(FansFile.Read(new string(' ', FansFile.MaxLength + 1)));
 
-        // Beside fans.json, the switch an administrator writes is on only at 1, and a calibration's number reads 0 until one
-        // was asked, whatever else either holds.
-        Assert.Equal((true, false, false, 3, 0), (FanSwitch.IsOn(1), FanSwitch.IsOn(2), FanSwitch.IsOn("1"), FanSwitch.Number(3), FanSwitch.Number("3")));
+        // Beside fans.json, the switch an administrator writes is on only at 1, a calibration's number reads 0 until one was
+        // asked, whatever else either holds, and the programs "Stop" took are known fan programs' names, never a path or an option.
+        Assert.Equal(
+            (true, false, false, 3, 0, "FanControl=Manual"),
+            (FanSwitch.IsOn(1), FanSwitch.IsOn(2), FanSwitch.IsOn("1"), FanSwitch.Number(3), FanSwitch.Number("3"),
+                FanSwitch.TakenText(FanSwitch.TakenOf("FanControl=Manual;/x/FanControl.service=enabled;-FanControl=x;Spooler=Disabled;fan2go="))));
 
         // The fans' answer reads back as it was written.
         var view = new FanView(true) { Fans = [new FanViewFan(Control, "Fan #2") { State = FanState.Held, Stalled = true, Floor = 35 }], Program = "fan2go" };

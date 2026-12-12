@@ -110,14 +110,19 @@ internal sealed class WindowsFanServices : IFanServices
         }
     }
 
-    public bool Exists(string name) =>
-        ServiceController.GetServices().Any(service =>
+    public bool Exists(string name)
+    {
+        using var service = new ServiceController(name);
+        try
         {
-            using (service)
-            {
-                return string.Equals(service.ServiceName, name, StringComparison.OrdinalIgnoreCase);
-            }
-        });
+            _ = service.Status;
+            return true;
+        }
+        catch (InvalidOperationException)
+        {
+            return false;
+        }
+    }
 
     private static void Close(SC_HANDLE handle)
     {
