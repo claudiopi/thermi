@@ -7,9 +7,9 @@ The Linux tests measure coverage with coverlet, which writes each measured proce
 | Step | Scope | How long a process waits |
 | --- | --- | --- |
 | A named mutex | One session: .NET scopes a name without `Global\` by `getsid` | As long as it takes |
-| A lock file beside the hits | Every process | 25 tries, 20 ms apart, then it throws in `ProcessExit` |
+| A lock file beside the hits | Every process | 25 tries, 20 ms apart, then it throws as the process exits |
 
-systemd gives each unit a session of its own, so a thermi the tests' user manager runs (`Desktops/UserUnits.cs`) meets the tests' own processes only at the lock file. One slow write there made a `thermi preview` of a test end with "Failed to acquire lock file", now and then.
+systemd gives each unit a session of its own, so a thermi the tests' user manager runs (`UserUnits`) meets the tests' own processes only at the lock file. One slow write there made a `thermi preview` of a test end with "Failed to acquire lock file", now and then.
 
 The shim answers `getsid` with the tests' session, which `UserUnits` hands every unit in `THERMI_TESTS_SESSION`, so the units' writes queue at the same mutex as the tests'. It changes nothing else.
 
