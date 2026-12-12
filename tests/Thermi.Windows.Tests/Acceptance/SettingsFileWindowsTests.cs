@@ -216,26 +216,18 @@ public sealed class SettingsFileWindowsTests : IDisposable
         _ => throw new ArgumentOutOfRangeException(nameof(block)),
     };
 
-    // A lock that cannot be made, as where the settings' folder is a file, is no writer elsewhere: the write says why,
-    // never waiting out the lock's timeout as for a writer that holds it.
+    // A lock that cannot be made, as where the settings' folder is a file, is no writer elsewhere: the write says why at once.
     [Fact]
     public async Task ALockThatCannotBeMadeIsAFailure()
     {
         var folder = Path.GetDirectoryName(_folder.File)!;
         Directory.Delete(folder, recursive: true);
         await File.WriteAllTextAsync(folder, "", TestContext.Current.CancellationToken);
-        try
-        {
-            var write = await _folder.Settled(() => _folder.Store().WriteAsync(Resize));
+        var write = await _folder.Settled(() => _folder.Store().WriteAsync(Resize));
+        File.Delete(folder);
+        Directory.CreateDirectory(folder);
 
-            Assert.Equal(WriteOutcome.Retry, write.Outcome);
-            Assert.IsType<IOException>(write.Error, exactMatch: false);
-        }
-        finally
-        {
-            File.Delete(folder);
-            Directory.CreateDirectory(folder);
-        }
+        Assert.Equal((WriteOutcome.Retry, true), (write.Outcome, write.Error is IOException));
     }
 
     [Fact]
@@ -253,11 +245,8 @@ public sealed class SettingsFileWindowsTests : IDisposable
         Assert.Equal(WriteOutcome.Written, restored.Outcome);
         Assert.Equal(SettingsFolder.Sized(1.5), _folder.Text());
         Assert.Equal(["config.broken-2026-11-22-153045.json", "config.json"], _folder.Files.Order(StringComparer.Ordinal));
-        Assert.Equal(
-            "{ \"version\": 2, broken }",
-            await File.ReadAllTextAsync(
-                Path.Combine(Path.GetDirectoryName(_folder.File)!, "config.broken-2026-11-22-153045.json"),
-                TestContext.Current.CancellationToken));
+        var kept = Path.Combine(Path.GetDirectoryName(_folder.File)!, "config.broken-2026-11-22-153045.json");
+        Assert.Equal("{ \"version\": 2, broken }", await File.ReadAllTextAsync(kept, TestContext.Current.CancellationToken));
     }
 
     // A read-only file takes no restore, retried once a second: each try that fails takes its copy back, so only the one
