@@ -1,7 +1,7 @@
 #!/bin/sh
 # thermi-sensors' post-install, of the .deb, the .rpm and the AUR's package alike, on an install and on an update: the
-# service's user and rule, its socket listening from the first install on, the service restarted on the new files if it
-# ran, and thermi's repository, so updates come with the system's. The .deb says configure, with no version before on a
+# service's user and rule, its socket listening from the first install on, the service stopped so that it starts on the
+# new files, and thermi's repository, so updates come with the system's. The .deb says configure, with no version before on a
 # first install; the .rpm and the AUR's how many are installed, 1 on a first install.
 # scripts/linux-packages.ps1 writes the repository's address and channel in.
 set -e
@@ -15,15 +15,17 @@ if [ "$1" = 1 ] || { [ "$1" = configure ] && [ -z "$2" ]; }; then
 fi
 if [ -d /run/systemd/system ]; then
     systemctl daemon-reload
-    # Stop, then start, not restart: a service ending by itself (10 s after its last client) may still be giving the fans back, and
-    # a restarted socket then finds it active and systemd refuses ("Socket service already active"). Stopping waits for its end.
-    # An update's socket unit may also listen on a socket the running one does not, as fans.sock.
+    # An update's socket unit may listen on a socket the running one does not, as fans.sock, so the socket starts again
+    # too, its next client starting the service. Stopped first, not restarted: a service ending by itself, 10 s after its
+    # last client, may still be giving the fans back, and a restarted socket finds it active and refuses to listen.
     if systemctl is-enabled --quiet thermi-sensors.socket; then
         systemctl stop thermi-sensors.socket thermi-sensors.service
         systemctl start thermi-sensors.socket
     else
+        # Started by hand, with the socket turned off, it restarts on the new files.
         systemctl try-restart thermi-sensors.service
     fi
+    # One an administrator started at boot to hold the fans starts again at once.
     if systemctl is-enabled --quiet thermi-sensors.service; then
         systemctl start thermi-sensors.service || true
     fi

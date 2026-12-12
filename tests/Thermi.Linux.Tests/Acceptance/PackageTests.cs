@@ -41,7 +41,7 @@ public sealed partial class PackageTests
     private const string SignInEntry = "/etc/xdg/autostart/io.github.claudiopi.thermi-sign-in.desktop";
     private const string SwaySignIn = "/etc/sway/config.d/60-thermi.conf";
 
-    // Holds a connection to the service, so it serves until the package restarts it; it says so once served a line.
+    // Holds a connection to the service, so it serves until the package stops it; it says so once served a line.
     private const string Holder = """
         import signal, socket
         client = socket.socket(socket.AF_UNIX)
@@ -80,7 +80,8 @@ public sealed partial class PackageTests
         mkdir -p /run/systemd/system/thermi-sensors.service.d
         printf '[Service]\nExecStopPost=/usr/bin/sleep 5\n' > /run/systemd/system/thermi-sensors.service.d/ending.conf
         systemctl daemon-reload && systemctl start thermi-sensors.service && systemctl kill --kill-whom=main thermi-sensors.service
-        until [ "$(systemctl show -p SubState --value thermi-sensors.service)" = stop-post ]; do sleep 0.1; done
+        timeout 30 sh -c 'until [ "$(systemctl show -p SubState --value thermi-sensors.service)" = stop-post ]; do sleep 0.1; done' \
+            || { echo 'thermi-sensors.service never reached stop-post' >&2; exit 1; }
         """.ReplaceLineEndings("\n");
 
     // The window's own unit for the overlay, LinuxFixes', and the person's user manager, kept running as at a sign-in.
@@ -153,6 +154,8 @@ public sealed partial class PackageTests
         // Reinstalled as the service ends by itself, whose socket the post-install starts again.
         await pc.MustAsync(Ending, cancel);
         await pc.MustAsync(tool.Reinstall(), cancel);
+        // What a person sees, which pacman, ignoring a failed install script, would not say.
+        var relistens = await pc.RunAsync("systemctl is-active thermi-sensors.socket", cancel);
         await pc.MustAsync("rm -r /run/systemd/system/thermi-sensors.service.d && systemctl daemon-reload", cancel);
         // The Vulkan layer trusts the user that owns the file beside it, which the package gives to the service's on each
         // install, as a reinstall lays the file down as root's again.
@@ -187,6 +190,7 @@ public sealed partial class PackageTests
         // Each file spec.md lists is among the package's; the rest, the libraries it holds and the docs a distribution
         // asks of every package, may be there too.
         Assert.Empty(SensorsFiles.Concat(ThermiFiles).Except(files, StringComparer.Ordinal));
+        Assert.Equal("active", relistens.Out.Trim());
         Assert.Equal("thermi", trusted.Out.Trim());
         // Nothing the packages started runs after their removal: neither unit, nor any process of the service's.
         Assert.Equal(["inactive", "inactive"], left.Out.Split('\n', StringSplitOptions.RemoveEmptyEntries));
