@@ -1,6 +1,6 @@
 # 020. A summary of each game session
 
-**Status**: approved
+**Status**: done
 
 **Budget**: 25 .NET and 2 page cases
 

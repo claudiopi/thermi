@@ -7,9 +7,9 @@ Each step's layer: A1 to A4 in `Thermi.Tests`, on Core's `Fans` over the fans of
 ## B1. Red first
 
 - [x] T1. LibreHardwareMonitor 0.9.7, which gives the NCT668x chips back: a decision of its own, ADR 0045, as ADR 0025 asks, with the sensor ids it renames kept as they were by the service, its PawnIO module checked against the driver ADR 0010 pins, pinned exactly and kept from Renovate; A12's MSI row waits for it (R3).
-- [ ] T2. Gigabyte's way back after a crash, A12's Gigabyte rows: the controller's state and each header's mode kept in the mark and written back into LibreHardwareMonitor's saved values by reflection on the pinned version, both of its controller kinds, checked against its code and the board's chips; and upstream, a public way to read the controller's state and give it back, which replaces the reflection from its first release on nuget.org (R26).
+- [x] T2. Gigabyte's way back after a crash, A12's Gigabyte rows: the controller's state and each header's mode kept in the mark and written back into LibreHardwareMonitor's saved values by reflection on the pinned version, both of its controller kinds, checked against its code and the board's chips; and upstream, a public way to read the controller's state and give it back, which replaces the reflection from its first release on nuget.org (R26).
 
-- [ ] T3. The recordings: each test PC's fans and controls answering `thermi cpu-load`, with the controls' duty as read, no name of a person or PC; and the acceptance tests, skipped until their code lands (R1–R26).
+- [x] T3. The recordings: each test PC's fans and controls answering `thermi cpu-load`, with the controls' duty as read, no name of a person or PC; and the acceptance tests, skipped until their code lands (R1–R26).
 
 ## B2. The rules, in Core
 
@@ -19,7 +19,7 @@ Each step's layer: A1 to A4 in `Thermi.Tests`, on Core's `Fans` over the fans of
 
 ## B3. The service
 
-- [ ] T7. Windows, A5, A6 and A12: `FanControl` over the host's board group, the bus mutex, its thread and the second thread that watches it at the pinned priority, every way out, the mark's path at start, the resume, the known fan programs, the fans' pipe, the elevated mode's `fans-on`, `fans-off` and `fans-calibrate` and their control code, the recovery's third restart at 5 s, and reading each second while control is on (R1, R4, R11–R16, R22).
+- [x] T7. Windows, A5, A6 and A12: `FanControl` over the host's board group, the bus mutex, its thread and the second thread that watches it at the pinned priority, every way out, the mark's path at start, the resume, the known fan programs, the fans' pipe, the elevated mode's `fans-on`, `fans-off` and `fans-calibrate` and their control code, the recovery's third restart at 5 s, and reading each second while control is on (R1, R4, R11–R16, R22).
 - [x] T8. Linux: the same over `hwmon`, with the values found kept by device path and name, the unit's `ExecStopPost`, watchdog, `StateDirectory`, write access to the allowed `pwm` files and start at boot, other fan programs from systemd's units, the fans' socket, the polkit action and the udev rule (R1, R4, R12–R15, R21, R22). A7 runs the unit under systemd in a container with the `.deb` installed, as a user manager cannot apply its bounding set and kernel protections.
 
 ## B4. The page and the agents
@@ -32,9 +32,9 @@ Each step's layer: A1 to A4 in `Thermi.Tests`, on Core's `Fans` over the fans of
 ## B5. The GPUs
 
 - [x] T11. NVIDIA's and AMD's older coolers through the GPUs' child, A11: the second pipe, the driver's minimum, 0 % as the card's own mode, the marks, the child's dead-man switch, one writer at a time on a replacement, and the child that only hands them back after a death (R23, R24). On Linux, `amdgpu`'s `pwm1` with its read-back, which T8 leaves out of the allow list, the udev rule and the unit's `ReadWritePaths` (R3, R23). Two cases cover AMD's two ways back no other row proves: every cooler after a fans.json that cannot be read, and one whose calibration finds no fan.
-- [ ] T12. AMD's cards that ADLX tunes: ADR 0047 first, then A13 and the curves through it, asking before the first, and their way back, across a restart and a sign-out (R13, R25); "Calibrate fans" then leaves the cards ADLX tunes out of Overdrive 5's check, which moves every unpaired AMD card today. Its cases: A13 a table of five, one more for the binding's slots against a fake of ADLX's tables, and the page's ask. The reason "Update AMD's driver", for a driver whose ADLX is older than 1.4, comes with the page's ask.
+- [x] T12. AMD's cards that ADLX tunes: ADR 0047 first, then A13 and the curves through it, asking before the first, and their way back, across a restart and a sign-out (R13, R25); "Calibrate fans" then leaves the cards ADLX tunes out of Overdrive 5's check, which moves every unpaired AMD card today. Its cases: A13 a table of five, one more for the binding's slots against a fake of ADLX's tables, and the page's ask. The reason "Update AMD's driver", for a driver whose ADLX is older than 1.4, comes with the page's ask.
 
 ## B6. Checks and docs
 
 - [ ] T13. `docs/RELEASES.md`'s "Fan control" on both test PCs, the Gigabyte one with FanControl exited and its service stopped, "Fan control on Linux" on the physical Linux PC, and "Costs at rest" with a fan held and no overlay (R1, R4, R17, R21, R22, R27).
-- [ ] T14. The docs the code makes false: `README.md`, which says thermi never changes fan speeds, `SECURITY.md`, whose service reads no input, `docs/agents/README.md`, `docs/ARCHITECTURE.md`, `docs/PRIVACY.md`, ADR 0044 accepted, the projects' READMEs, and `AGENTS.md`'s map and budgets.
+- [x] T14. The docs the code makes false: `README.md`, which says thermi never changes fan speeds, `SECURITY.md`, whose service reads no input, `docs/agents/README.md`, `docs/ARCHITECTURE.md`, `docs/PRIVACY.md`, ADR 0044 accepted, the projects' READMEs, and `AGENTS.md`'s map and budgets.

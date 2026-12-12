@@ -68,10 +68,11 @@ The Mac is new in 0.9.3. The sensors, `thermi-cli`, the overlay and its drags, a
 | --- | --- |
 | **Sensors** | CPU and GPU temperatures, loads, power, clocks, voltages and fan speeds, and memory used. You pick the exact sensor behind each value. |
 | **FPS** | The FPS, frame time, and 1 percent and 0.1 percent lows of the game in front. On Windows, from the frames Windows already traces, with no injection or hook into the game: Direct3D 9 to 12, Vulkan and OpenGL, on any GPU. On Linux, for the games that draw through Vulkan, native ones and Direct3D ones under Proton or Wine, from a small Vulkan layer thermi installs, which only counts their frames and can be kept out of any game, on GNOME, KDE Plasma 6, Hyprland, Sway and X11 desktops. They take no room while no game plays, and you can mark an app, as a video player or a browser, to see its frames too. Not on a Mac. |
+| **Fans** | On Windows and Linux, once an administrator turns it on and a short calibration runs, set each fan of the board and of NVIDIA and AMD cards to Quiet, Balanced, Max or a curve of your own. thermi never lets a fan run too slow for the heat, and gives every fan back to the board when it stops. Fan control on Linux is in beta. |
 | **Ping** | The ping to `1.1.1.1`, or to a host you pick. |
 | **Always on top** | Even over the Windows 11 taskbar when you click it. On the taskbar, in GNOME's top bar, just above KDE Plasma's panel, just below a Mac's menu bar, in a corner or floating, on any monitor, or, on Windows and Linux, on several at once, a copy on each. On a Mac, above the Dock and full-screen apps, on every Space, with values in the menu bar too. |
 | **Calm until it matters** | Past a warning threshold a value gets an amber ring; past a critical one it turns red. A sensor thermi cannot read shows `–`, never `0`. |
-| **History** | Each minute's lowest, average and highest for a week, and each hour's for a year: zoom through it on any item's chart, or export it as CSV. |
+| **History** | Each minute's lowest, average and highest for a week, and each hour's for a year: zoom through it on any item's chart, or export it as CSV. Each game you play keeps a summary: time played, average FPS, 1 percent low, longest frame and peak temperatures. |
 | **Processes** | Click the CPU or memory pill, or pick Processes… in thermi's menu, to see every program by what it uses, live, and end one, with what it started, after a confirmation. The system's, other users' and thermi's own sit on a tab of their own and are never ended, and a button opens Task Manager, Activity Monitor or the desktop's own monitor. On a Mac it lists your own processes. |
 | **Live settings** | Pick what to show, the colors and the size: every change shows at once on the overlay, and Ctrl+Z, or ⌘Z on a Mac, takes it back. In English and Spanish. |
 
@@ -112,7 +113,7 @@ Vote on what comes next in [GitHub Discussions](https://github.com/claudiopi/the
 ## Privacy
 
 - No telemetry, no analytics, no account, no ads. Your readings and settings stay on your PC.
-- It only reads sensors, and never changes clocks, voltages or fan speeds. For a bug report, `thermi-cli report` also reads the names of the Wi-Fi networks your PC knows, only to replace them in the report.
+- It never changes clocks or voltages, and sets fan speeds only after an administrator turns fan control on. For a bug report, `thermi-cli report` also reads the names of the Wi-Fi networks your PC knows, only to replace them in the report.
 - On Windows and Linux, the overlay and the settings window run as you; only the sensor service, `thermi-sensors`, has the rights to read the hardware.
 - On Linux, thermi's Vulkan layer runs inside every program that uses Vulkan, to count its frames, and sends their times and its process id to whoever serves thermi's frames' socket as the service's user or root; [docs/PRIVACY.md](docs/PRIVACY.md) says where that can be another account, and how to keep the layer out.
 - On a Mac, everything runs as you, the sensor service too, which needs no driver and no root. thermi asks for no privacy permission but notifications, and runs one thing as root only when you ask: Add to PATH's link of `thermi-cli` into `/usr/local/bin`, behind macOS's own password prompt.
