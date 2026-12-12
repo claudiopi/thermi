@@ -97,7 +97,7 @@ public sealed partial class FanRules(TimeProvider time)
     /// <summary>Why a fan in a state went back, for the log.</summary>
     public static string Why(FanState state) => state switch
     {
-        FanState.Auto => "set to Auto",
+        FanState.Auto => "set to Auto, or a card's curve under its minimum",
         FanState.TemperatureLost => "a temperature it follows reads nothing",
         FanState.CpuTemperatureLost => "the CPU's temperature reads nothing",
         FanState.SpeedLost => "its speed reads nothing",
@@ -339,7 +339,7 @@ public sealed partial class FanRules(TimeProvider time)
     private double Least(FanSetup fan, Track track) => Safe(Floor(fan, track), Ramped(fan));
 
     private IEnumerable<(double Value, double Limit)> Ramped(FanSetup fan) =>
-        fan.Cooler ? Card(fan).Where(part => Value(part.Id) is not null).Select(part => (Value(part.Id)!.Value, part.Limit))
+        fan.Cooler ? Card(fan).Select(part => (Value(part.Id) ?? double.NegativeInfinity, part.Limit))
         : fan.Asks ? _parts.Ramped : _parts.Ramped.Concat(_parts.Board);
 
     // A header held with its chip and not yet calibrated runs as the board ran it, as thermi does not know where its fan stops.

@@ -53,8 +53,9 @@ public sealed partial class FanControlTests
         {
             var page = Page(fans, steps[each.Second], shown);
             Assert.Equal(
-                (each.State is not (FanState.FanProgram or FanState.NoWayBack or FanState.Stalled) && !fans[0].Stalled, each.State == FanState.NoWayBack),
-                (page.Fans[0].Settable, page.GiveBack));
+                (each.State is not (FanState.FanProgram or FanState.NoWayBack or FanState.Stalled) && !fans[0].Stalled, each.State == FanState.NoWayBack,
+                    each.State == FanState.FanProgram ? "FanControl" : null),
+                (page.Fans[0].Settable, page.GiveBack, page.Program));
         });
     }
 
