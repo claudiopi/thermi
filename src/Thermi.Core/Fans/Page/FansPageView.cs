@@ -101,8 +101,8 @@ public sealed record FanTemperature(string Id, string Name)
 }
 
 /// <summary>
-/// A fan as the page shows it: its speed, what it runs and why, and its curve as the service holds it, every point at least
-/// its floor and the safety ramp and never falling as it warms.
+/// A fan as the page shows it: its speed, what it runs and why, and its curve as chosen, with what holds it above that, its
+/// floor and the safety ramp.
 /// </summary>
 public sealed record FanRow(string Id, string Name)
 {
@@ -123,10 +123,10 @@ public sealed record FanRow(string Id, string Name)
 
     public FanMode Mode { get; init; }
 
-    /// <summary>The curve it runs, as held; null on Auto and at a fixed speed.</summary>
+    /// <summary>The curve it runs, as chosen; null on Auto and at a fixed speed.</summary>
     public IReadOnlyList<CurvePoint>? Curve { get; init; }
 
-    /// <summary>What a drag starts from: its curve, or Balanced's where it has none, as held.</summary>
+    /// <summary>What a drag starts from: its curve, or Balanced's where it has none.</summary>
     public IReadOnlyList<CurvePoint> Shape { get; init; } = [];
 
     /// <summary>The temperatures its curve follows, the hottest of them, by their sensors' ids.</summary>
@@ -136,6 +136,12 @@ public sealed record FanRow(string Id, string Name)
     public double? Temperature { get; init; }
 
     public double Floor { get; init; }
+
+    /// <summary>
+    /// Where the safety ramp of the parts its chart's temperatures are lifts it, which the chart draws as a band; null where it
+    /// follows a temperature the ramp is not of, or parts of different limits, whose ramps one axis cannot draw.
+    /// </summary>
+    public FanRamp? Ramp { get; init; }
 
     public FanState State { get; init; }
 
@@ -170,3 +176,6 @@ public sealed record FanRow(string Id, string Name)
     /// <summary>The fan of its board or card, by its control's id, whose curve this one was given and still runs.</summary>
     public string? Same { get; init; }
 }
+
+/// <summary>The temperatures, in °C, where a fan's safety ramp leaves its floor and where it reaches 100 %.</summary>
+public sealed record FanRamp(double From, double To);

@@ -3,7 +3,7 @@ import type { CurvePoint, FanChoice, FanRow, FansPageView } from '../bridge/brid
 import { Button, Checkbox, Dropdown, Icon, LinkButton, NumberField } from '../kit';
 import { useText } from '../texts/Texts';
 import { Dropping } from './Dropping';
-import { choices, chosenOf, coolest, dutyText, heldDuty, hottest, leastDuty, moved } from './fanWords';
+import { choices, chosenOf, coolest, dutyText, hottest, leastDuty, moved } from './fanWords';
 import { FanCurve } from './FanCurve';
 
 /**
@@ -50,12 +50,12 @@ function Numbers({ row, most, curve }: NumbersProps) {
             <NumberField
               label={t('FanText.PointSpeed', at + 1)}
               value={Math.round(each.duty)}
-              min={leastDuty(row)}
+              min={Math.min(leastDuty(row), each.duty)}
               max={100}
               shown={`${Math.round(each.duty)} %`}
-              onCommit={(duty) => curve(moved(points, at, each.temperature, duty))}
+              onCommit={(duty) => curve(moved(points, at, each.temperature, duty, leastDuty(row)))}
             />
-            {row.rpm !== undefined && row.rpm !== null && <span className="fan-hint">{dutyText(row, heldDuty(row, each.duty), t)}</span>}
+            {row.rpm !== undefined && row.rpm !== null && <span className="fan-hint">{dutyText(row, each.duty, t)}</span>}
             <Button
               kind="subtle"
               icon={<Icon name="delete" />}

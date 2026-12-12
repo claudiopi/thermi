@@ -91,13 +91,15 @@ const shows: { name: string; fans: FansScene; then: (main: Locator, page: Page) 
       const curve = main.getByRole('group', { name: text('FanText.Curve', fan1) });
       const point = curve.getByRole('slider').first();
       await expect(point).toHaveAttribute('aria-valuetext', new RegExp(text('FanText.Rpm')));
+      // Its CPU's safety ramp, from 15 °C under the 95 °C it may reach, is said under the chart.
+      await expect(main.getByText(text('FanText.RampBand', 80)).first()).toBeVisible();
       const box = await point.boundingBox();
       expect(box).not.toBeNull();
       await page.mouse.move(box!.x + box!.width / 2, box!.y + box!.height / 2);
       await page.mouse.down();
       await page.mouse.move(box!.x + box!.width / 2, box!.y + 400, { steps: 4 });
       await page.mouse.up();
-      // C# holds it at its floor, the least the slider says it may be.
+      // The page stops it at its floor, the least the slider says it may be.
       await expect(point).toHaveAttribute('aria-valuenow', (await point.getAttribute('aria-valuemin')) ?? '');
       expect((await fakeOf(page)).fansSet).toBe(2);
 

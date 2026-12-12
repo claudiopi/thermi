@@ -3780,6 +3780,9 @@
   <data name="FanText.Band" xml:space="preserve">
     <value>Under {0} % the fan could stop, so thermi never goes lower</value>
   </data>
+  <data name="FanText.RampBand" xml:space="preserve">
+    <value>From {0} °C thermi runs it at least this fast, so nothing overheats</value>
+  </data>
   <data name="FanText.NowAt" xml:space="preserve">
     <value>Now {0} °C · {1}</value>
   </data>
