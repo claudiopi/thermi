@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
 using Thermi.Linux.Tests.Acceptance;
+using Thermi.Linux.Tests.Coverage;
 
 namespace Thermi.Linux.Tests.Desktops;
 
@@ -95,7 +96,7 @@ internal sealed partial class UserUnits
         // A manager sets its units' PATH itself; a desktop's session hands it its own, as here, and a unit finds a program as
         // a person's does.
         var userUnits = new UserUnits(session, trace.Out);
-        string[] variables = [$"PATH={Environment.GetEnvironmentVariable("PATH")}", .. SameSession()];
+        string[] variables = [$"PATH={Environment.GetEnvironmentVariable("PATH")}", .. SameSession.Variables.Select(pair => $"{pair.Key}={pair.Value}")];
         await userUnits.SystemctlAsync(["set-environment", .. variables], cancel).ConfigureAwait(false);
         // A manager joins the session's bus once its bus units run, as a person's does with the bus's own: the tests' stand
         // for them, the session's bus being the test's. On the bus, it tells systemctl --wait when a unit ends.
@@ -106,14 +107,6 @@ internal sealed partial class UserUnits
         var joined = await session.RunAsync("gdbus", wait, cancel: cancel).ConfigureAwait(false);
         _ = joined.Exit == 0 ? 0 : throw new InvalidOperationException($"The tests' user manager never joined the bus: {joined.Error}");
         return userUnits;
-    }
-
-    // The tests' session and temporary folder for every unit, where coverage's lock is the tests' own: Coverage/README.md.
-    private static string[] SameSession()
-    {
-        var stat = File.ReadAllText("/proc/self/stat");
-        var session = stat[(stat.LastIndexOf(')') + 2)..].Split(' ')[3];
-        return [$"LD_PRELOAD={Path.Combine(AppContext.BaseDirectory, "libsamesession.so")}", $"THERMI_TESTS_SESSION={session}", $"TMPDIR={Path.GetTempPath()}"];
     }
 
     /// <summary>What <c>systemctl --user</c> says, with <paramref name="args"/>.</summary>
