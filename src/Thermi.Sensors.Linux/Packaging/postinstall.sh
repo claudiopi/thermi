@@ -15,10 +15,9 @@ if [ "$1" = 1 ] || { [ "$1" = configure ] && [ -z "$2" ]; }; then
 fi
 if [ -d /run/systemd/system ]; then
     systemctl daemon-reload
-    # Started again, as an update's socket unit may listen on a socket the running one does not, as fans.sock, after the
-    # service, which waits for it to end: one ending by itself, 10 s after its last client, may still be giving the fans
-    # back, and a socket started then finds it active and refuses to listen, which a restart of the socket does not wait
-    # for. Its next client starts it again. One an administrator started at boot to hold the fans starts again.
+    # Stop, then start, not restart: a service ending by itself (10 s after its last client) may still be giving the fans back, and
+    # a restarted socket then finds it active and systemd refuses ("Socket service already active"). Stopping waits for its end.
+    # An update's socket unit may also listen on a socket the running one does not, as fans.sock.
     if systemctl is-enabled --quiet thermi-sensors.socket; then
         systemctl stop thermi-sensors.socket thermi-sensors.service
         systemctl start thermi-sensors.socket
