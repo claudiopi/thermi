@@ -51,7 +51,7 @@ internal sealed class WindowViews(WindowEditor editor, ISensorFeed sensors, Read
                 texts,
                 config.Temperature,
                 history,
-                windowOpen: true);
+                WindowSight.Edits);
             var runs = OverlayLayout.Runs(overlay, texts);
             var labels = runs.Select(run => LabelOf(ItemsOf(overlay, run), run, shown)).ToList();
             pills.Add([.. runs.Select((run, at) => new PillView(labels[at] ?? "", [.. ItemsOf(overlay, run).Select(item => item.Id)]))]);
@@ -123,6 +123,7 @@ internal sealed class WindowViews(WindowEditor editor, ISensorFeed sensors, Read
         new(snapshot, sensors.State, CultureInfo.CurrentCulture, texts, LightTaskbar: false, ExePath: "")
         {
             WindowOpen = true,
+            Edited = true,
             Driver = host.Desktop.OffersDriver ? DriverOffer.Driver : null,
             Os = host.Desktop.Os,
         };

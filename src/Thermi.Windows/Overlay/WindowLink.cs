@@ -190,7 +190,7 @@ internal sealed class WindowLink : IWindowChannel
     public EditMarks Marks(int overlay, int? editing, OverlayConfig config, bool lightTaskbar, Rgb accent) =>
         _end.Marks(overlay, editing, config, lightTaskbar) is var marks && marks == WindowMarks.None
             ? EditMarks.None
-            : new EditMarks(marks.Fade, marks.Selected, marks.Pointed, accent);
+            : new EditMarks(marks.Fade, marks.Selected, marks.Pointed, accent, marks.Edited);
 
     bool IWindowChannel.WindowOpen() => _parts.Environment.WindowOpen();
 

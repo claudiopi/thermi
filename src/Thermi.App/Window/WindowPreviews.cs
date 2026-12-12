@@ -137,6 +137,7 @@ internal sealed class WindowPreviews(WindowEditor editor, ISensorFeed sensors, W
             Os = host.Desktop.Os,
             History = charts.Own,
             WindowOpen = true,
+            Edited = true,
             BaseClock = _baseClock.Value,
             Driver = host.Desktop.OffersDriver ? DriverOffer.Driver : null,
         };

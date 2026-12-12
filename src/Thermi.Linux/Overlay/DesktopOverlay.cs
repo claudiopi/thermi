@@ -96,10 +96,11 @@ internal sealed class DesktopOverlay : IDisposable
         var overlay = Pointer.Drag?.Shown(Placed) ?? Placed;
         var screens = scene.Screens.Screens;
         var monitor = Snaps.ScreenOf(overlay, screens)?.Scale ?? scene.Screens.Scale;
-        var drawn = ThermiMark.Overlay(config, _index, scene.Input);
-        var texts = scene.Input.Texts;
+        var input = InputOf(scene);
+        var drawn = ThermiMark.Overlay(config, _index, input);
+        var texts = input.Texts;
         var items = drawn.WithProblem(scene.Problem, texts);
-        var marks = _parts.Window.Marks(Shown.Overlay, _parts.Window.Editing(scene.View.Shown.Count(window => !window.Copy)), overlay, _parts.Look.LightPanels);
+        var marks = _parts.Window.Marks(Shown.Overlay, Editing(scene), overlay, _parts.Look.LightPanels);
         var plain = OverlayLook.Of(overlay.Style, _parts.Look.LightPanels, scene.HighContrast);
         var look = EditLooks.Applied(plain, marks.Fade, Pointer.HeldAt is not null);
         var toThermi = scene.Screens.Scale / monitor;
@@ -122,7 +123,7 @@ internal sealed class DesktopOverlay : IDisposable
         _last = Pointer.HeldAt is null ? (config.Overlays[_index].Snapped, Box.Value) : null;
         _fadeScale = scale * toThermi;
         Next();
-        Tips.Update(config, _index, scene.Input, drawn, Places);
+        Tips.Update(config, _index, input, drawn, Places);
         var sent = Send(picture, scene.Screens.Stage(at), Clicks(overlay, picture, scale));
         _ = Fade(overlay);
         Tips.After(_parts.Quiet);
@@ -149,6 +150,11 @@ internal sealed class DesktopOverlay : IDisposable
         var closed = scene.Input.WindowOpen ? Closed(scene, drawn.Look, at) : ((int Width, int Height)?)null;
         return Fit(drawn, at, TaskbarRow.RoomOf(overlays, _index, screens, shown, closed), Snaps.Most(overlay, screens));
     }
+
+    // A copy of an overlay counts as the overlay it copies.
+    private TrayInput InputOf(OverlayPaint scene) => scene.Input with { Edited = Editing(scene) == Shown.Overlay };
+
+    private int? Editing(OverlayPaint scene) => _parts.Window.Editing(scene.View.Shown.Count(window => !window.Copy));
 
     // Its size as it shows with the window closed, without the items only the open window shows, in thermi's pixels.
     private (int Width, int Height) Closed(OverlayPaint scene, OverlayLook look, (double Scale, double ToThermi) at)
@@ -287,7 +293,7 @@ internal sealed class DesktopOverlay : IDisposable
     {
         var screens = scene.Screens.Screens;
         var monitor = Snaps.ScreenOf(overlay, screens)?.Scale ?? scene.Screens.Scale;
-        var drawn = ThermiMark.Overlay(scene.Config, _index, scene.Input);
+        var drawn = ThermiMark.Overlay(scene.Config, _index, InputOf(scene));
         var look = OverlayLook.Of(overlay.Style, _parts.Look.LightPanels, scene.HighContrast);
         (double Scale, double ToThermi) at = (monitor * Snaps.SizeShown(overlay, screens), scene.Screens.Scale / monitor);
         var size = _measure.Measure(drawn.Items, look, Fit((drawn.Items, look), at, room, Snaps.Most(overlay, screens)));

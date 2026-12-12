@@ -104,7 +104,7 @@ public static class ThermiMark
             : GameSensors.Unread(input.Snapshot) ? all with { Items = [.. all.Items.Where(item => !OverlayLayout.ReadsFrames(item))] }
             : all;
         var readings = ReadingsOf(shown, input, snapshot);
-        var built = OverlayLayout.Build(shown, readings, input.Numbers, input.Texts, config.Temperature, input.History, input.WindowOpen);
+        var built = OverlayLayout.Build(shown, readings, input.Numbers, input.Texts, config.Temperature, input.History, SightOf(input));
         var driver = snapshot is not null && input.Driver is not null && SensorMap.DriverMayBeMissing(snapshot);
         var throttled = snapshot is not null && Throttling.Of(snapshot, shown, input.BaseClock) is not null;
         var configs = built.Select(drawn => shown.Items.First(item => item.Id == drawn.Id)).ToList();
@@ -122,6 +122,9 @@ public static class ThermiMark
         var standsIn = stopped && (all.Items.Count == 0 || shown.Items.Count < all.Items.Count);
         return new OverlayScene([.. items], standsIn, standsIn ? [new ValueTooltip(null, Level.Normal, ValueHint.SensorsStopped), .. tips] : tips);
     }
+
+    private static WindowSight SightOf(TrayInput input) =>
+        !input.WindowOpen ? WindowSight.Closed : input.Edited ? WindowSight.Edits : WindowSight.Open;
 
     /// <summary>
     /// An overlay's readings as they can show now: all of them while the service's are fresh, else only what Windows

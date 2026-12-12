@@ -67,7 +67,7 @@ public sealed partial class OverlayEditTests
 
         var after = edit.Length == 0 ? before : Done(Edit(before, edit.Split(' ')));
         var runs = OverlayLayout.Runs(after.Overlays[0], Texts.English);
-        var drawn = OverlayLayout.Build(after.Overlays[0], TrayTextTests.Quiet, CultureInfo.InvariantCulture, Texts.English, windowOpen: true);
+        var drawn = OverlayLayout.Build(after.Overlays[0], TrayTextTests.Quiet, CultureInfo.InvariantCulture, Texts.English, window: WindowSight.Open);
 
         Assert.Equal(expected, string.Join(' ', runs.Select(run => $"{run.Label}:{run.Last - run.First + 1}")));
         Assert.Equal(runs.Select(run => run.Label), drawn.Select(item => item.Label).OfType<string>());

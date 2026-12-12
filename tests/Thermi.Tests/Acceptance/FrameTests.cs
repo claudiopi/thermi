@@ -110,7 +110,7 @@ public sealed partial class FrameTests
         foreach (var (snapshot, why) in cases)
         {
             Assert.Null(Fps(OverlayConfig.First, snapshot, null, Game));
-            Assert.Equal(ReadingFormatter.Missing, Fps(OverlayConfig.First, snapshot, null, Game, windowOpen: true));
+            Assert.Equal(ReadingFormatter.Missing, Fps(OverlayConfig.First, snapshot, null, Game, edited: true));
             Assert.All([FpsSensor, .. LowSensors], sensor => Assert.Equal(why, Why(GameSensors.With(snapshot, Game), sensor)));
         }
 
@@ -125,6 +125,7 @@ public sealed partial class FrameTests
             var input = new TrayInput(snapshot, ServiceState.Running, English, Texts.English, LightTaskbar: false, "")
             {
                 WindowOpen = true,
+                Edited = true,
                 Os = HostOs.Windows,
             };
             var scene = ThermiMark.Overlay(new ThermiConfig { Overlays = [withLows] }, 0, input);
@@ -135,7 +136,7 @@ public sealed partial class FrameTests
         var older = Desktop with { Sensors = [.. Desktop.Sensors, .. slots] };
         string[][] shown =
         [
-            .. new[] { false, true }.Select(open => Shown(withLows, older, null, Game, open))
+            .. new[] { false, true }.Select(edited => Shown(withLows, older, null, Game, edited))
                 .Select(items => FramesAndLows.Select(items.GetValueOrDefault).OfType<string>().ToArray()),
         ];
         Assert.Equal([["60"], ["60", $"{ReadingFormatter.Missing} 1%", $"{ReadingFormatter.Missing} 0.1%"]], shown);
@@ -344,20 +345,21 @@ public sealed partial class FrameTests
         new() { Id = Metrics.FrameTime.Id, Metric = Metrics.FrameTime.Id, Threshold = new Threshold(50, 100) };
 
     // What the overlay shows for FPS, or null when it keeps no room for it.
-    private static string? Fps(OverlayConfig overlay, Snapshot snapshot, IReadOnlyList<FrameRate>? rates, int? front, bool windowOpen = false) =>
-        Shown(overlay, snapshot, rates, front, windowOpen).GetValueOrDefault(Metrics.Fps.Id);
+    private static string? Fps(OverlayConfig overlay, Snapshot snapshot, IReadOnlyList<FrameRate>? rates, int? front, bool edited = false) =>
+        Shown(overlay, snapshot, rates, front, edited).GetValueOrDefault(Metrics.Fps.Id);
 
-    // Each item the overlay keeps room for, with what it shows, its tag after.
+    // Each item the overlay keeps room for, with what it shows, its tag after, while the open window edits it when
+    // edited.
     private static Dictionary<string, string> Shown(
         OverlayConfig overlay,
         Snapshot snapshot,
         IReadOnlyList<FrameRate>? rates,
         int? front,
-        bool windowOpen = false)
+        bool edited = false)
     {
         var withSlots = rates is null ? snapshot : snapshot with { Sensors = [.. snapshot.Sensors, .. FrameSlots.Of(rates)] };
         var read = GameSensors.With(withSlots, front);
-        return OverlayLayout.Build(overlay, SensorMap.Read(read, overlay), English, windowOpen: windowOpen)
+        return OverlayLayout.Build(overlay, SensorMap.Read(read, overlay), English, window: edited ? WindowSight.Edits : WindowSight.Closed)
             .ToDictionary(item => item.Id, item => item.Tag is null ? item.Value : $"{item.Value} {item.Tag}");
     }
 }

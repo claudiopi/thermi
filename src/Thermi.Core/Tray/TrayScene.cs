@@ -82,6 +82,12 @@ public sealed record TrayInput(Snapshot? Snapshot, ServiceState Service, IFormat
     /// <summary>Whether the window is open, while which an overlay shows its alert-only items too, so each can be selected.</summary>
     public bool WindowOpen { get; init; }
 
+    /// <summary>
+    /// Whether the open window edits this overlay, which alone then shows its frames items while no game plays: on any other
+    /// they would only stand as missing values.
+    /// </summary>
+    public bool Edited { get; init; }
+
     /// <summary>The CPU's base clock in MHz, as Windows gives it, below which a hot CPU throttles; null when unknown.</summary>
     public double? BaseClock { get; init; }
 

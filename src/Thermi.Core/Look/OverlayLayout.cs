@@ -51,6 +51,18 @@ public readonly record struct Run(string? Label, int First, int Last);
 /// <summary>One second of a line: its fill, 0 to 1, and the level the item's lines give it.</summary>
 public readonly record struct GraphPoint(double Fill, Level Level);
 
+/// <summary>How the settings window sees an overlay, which shows more of its items while it is open, so each can be selected.</summary>
+public enum WindowSight
+{
+    Closed,
+
+    /// <summary>The window is open on another overlay: an item shown only on alert shows at any level.</summary>
+    Open,
+
+    /// <summary>The window edits this overlay: an item of frames shows while no game plays too, as a missing value.</summary>
+    Edits,
+}
+
 /// <summary>Turns an overlay's settings and the current readings into what it shows. Pixels are the painter's job.</summary>
 public static class OverlayLayout
 {
@@ -61,7 +73,7 @@ public static class OverlayLayout
     /// <paramref name="texts"/>, English when there are none, and temperatures in the chosen unit. With a
     /// <paramref name="history"/>, items show their minimum, maximum, average or smoothed value and graphs their last
     /// minute; without one, the value now. An item shown only on alert is left out while its meter is normal, and one of
-    /// frames while there are none, unless the window is open, so every item can be selected.
+    /// frames while there are none, unless the <paramref name="window"/> shows them.
     /// </summary>
     public static IReadOnlyList<OverlayItem> Build(
         OverlayConfig overlay,
@@ -70,7 +82,7 @@ public static class OverlayLayout
         Texts? texts = null,
         TemperatureUnit temperature = TemperatureUnit.Celsius,
         ItemHistory? history = null,
-        bool windowOpen = false)
+        WindowSight window = WindowSight.Closed)
     {
         var items = new List<OverlayItem>();
         var labels = RunLabels(overlay.Items, texts);
@@ -88,7 +100,8 @@ public static class OverlayLayout
             var meter = MeterOf(item, readings);
             var level = LevelOf(item, meter);
             var label = labels[index];
-            if (LeftOut(reading) || (!windowOpen && ((item.AlertOnly && level == Level.Normal) || NoFrames(item, reading))))
+            if (LeftOut(reading) || (window == WindowSight.Closed && item.AlertOnly && level == Level.Normal)
+                || (window != WindowSight.Edits && NoFrames(item, reading)))
             {
                 continue;
             }
