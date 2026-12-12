@@ -49,15 +49,17 @@ public sealed class SessionStartTests
         Assert.NotEqual("0", first);
     }
 
+    // The sign-in finds thermi on the session's PATH, unmeasured, as it starts it in a unit of its own (UserUnits says why).
     private static async Task StartSessionAsync(TestDesktop desktop, CancellationToken cancel)
     {
         var session = desktop.Session;
+        var path = $"{Path.GetDirectoryName(Built.Unmeasured)}:{session.Variables["PATH"]}";
         if (desktop.Kind == DesktopKind.X11)
         {
             var script = Path.Combine(session.Home, "autostart.py");
             await File.WriteAllTextAsync(script, Autostart, cancel);
             var entry = Path.Combine(Packaging, "io.github.claudiopi.thermi-sign-in.desktop");
-            var ran = await session.RunAsync("python3", [script, entry, "XFCE"], cancel: cancel);
+            var ran = await session.RunAsync("python3", [script, entry, "XFCE"], new Dictionary<string, string> { ["PATH"] = path }, cancel);
             Assert.True(ran.Exit == 0, ran.Error);
             return;
         }
@@ -67,7 +69,7 @@ public sealed class SessionStartTests
         {
             if (line.Length > 0 && !line.StartsWith('#'))
             {
-                await session.SwayAsync(line, cancel);
+                await session.SwayAsync(line.Replace("exec ", $"exec env PATH={path} ", StringComparison.Ordinal), cancel);
             }
         }
     }
