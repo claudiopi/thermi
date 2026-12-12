@@ -247,8 +247,8 @@ public sealed partial class PackageTests
         var updated = await pc.MustAsync(tool.Update(), cancel);
         var newer = (await pc.MustAsync(tool.Version("thermi-sensors"), cancel)).Trim();
         var catalog = await pc.RunAsync(tool.Catalog(), cancel);
-        // The old service is gone, though a client held it, and the process that serves now is the new version's.
-        var serving = (await pc.MustAsync($"[ ! -e /proc/{before} ] && systemctl start thermi-sensors.service && {Serving}", cancel)).Trim();
+        // The old service is gone, though a client held it, and the one the next client starts, served once, is the new version's.
+        var serving = (await pc.MustAsync($"[ ! -e /proc/{before} ] && {InBackground("hold.py", "/tmp/held-again")} && {Serving}", cancel)).Trim();
         var serves = await pc.MustAsync($"/proc/{serving}/exe --version", cancel);
         // Rolled back on beta, then promoted, as a bad version found on beta first leaves stable too: stable offers beta's
         // packages of the version before, under the number they were packed again with.
