@@ -216,6 +216,28 @@ public sealed class SettingsFileWindowsTests : IDisposable
         _ => throw new ArgumentOutOfRangeException(nameof(block)),
     };
 
+    // A lock that cannot be made, as where the settings' folder is a file, is no writer elsewhere: the write says why,
+    // never waiting out the lock's timeout as for a writer that holds it.
+    [Fact]
+    public async Task ALockThatCannotBeMadeIsAFailure()
+    {
+        var folder = Path.GetDirectoryName(_folder.File)!;
+        Directory.Delete(folder, recursive: true);
+        await File.WriteAllTextAsync(folder, "", TestContext.Current.CancellationToken);
+        try
+        {
+            var write = await _folder.Settled(() => _folder.Store().WriteAsync(Resize));
+
+            Assert.Equal(WriteOutcome.Retry, write.Outcome);
+            Assert.IsType<IOException>(write.Error, exactMatch: false);
+        }
+        finally
+        {
+            File.Delete(folder);
+            Directory.CreateDirectory(folder);
+        }
+    }
+
     [Fact]
     public async Task RestoringKeepsTheBrokenFile()
     {
