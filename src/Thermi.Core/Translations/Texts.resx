@@ -3529,7 +3529,7 @@
     <value>thermi controls the fans</value>
   </data>
   <data name="FanText.SwitchOff" xml:space="preserve">
-    <value>Turn on to choose how fast each fan runs. thermi never lets a fan run too slow for the heat, and gives every fan back to the board when it stops or you turn this off.</value>
+    <value>Turn on to choose how fast each fan runs. thermi never lets a fan run too slow for the heat, and gives every fan back to its board or card when you turn this off or the sensor service stops.</value>
   </data>
   <data name="FanText.SwitchOnAuto" xml:space="preserve">
     <value>On. Every fan is on Auto, the board's or the card's own, until you choose for it.</value>

@@ -3586,7 +3586,7 @@
     <value>thermi controla los ventiladores</value>
   </data>
   <data name="FanText.SwitchOff" xml:space="preserve">
-    <value>Actívalo para elegir qué tan rápido gira cada ventilador. thermi nunca deja que uno gire demasiado lento para el calor, y se los devuelve todos a la placa cuando se detiene o lo apagas.</value>
+    <value>Actívalo para elegir qué tan rápido gira cada ventilador. thermi nunca deja que uno gire demasiado lento para el calor, y se los devuelve todos a su placa o tarjeta cuando lo apagas o se detiene el servicio de sensores.</value>
   </data>
   <data name="FanText.SwitchOnAuto" xml:space="preserve">
     <value>Activado. Cada ventilador está en Auto, el de la placa o la tarjeta, hasta que elijas por él.</value>
