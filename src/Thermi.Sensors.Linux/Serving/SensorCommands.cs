@@ -40,7 +40,7 @@ internal sealed record SensorUpdates(string Verb) : ISensorRequest;
 /// <summary><c>thermi-sensors</c>' command line on Linux, parsed before the sensors are opened.</summary>
 internal static class SensorCommands
 {
-    private static readonly string[] FanVerbs = ["on", "off", "calibrate"];
+    private static readonly string[] FanVerbs = ["on", "off", "calibrate", "take", "give-back"];
 
     /// <summary>The request, or null with <paramref name="errors"/> saying why the arguments make no sense.</summary>
     public static ISensorRequest? Parse(IReadOnlyList<string> args, out IReadOnlyList<string> errors)

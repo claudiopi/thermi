@@ -19,7 +19,8 @@ public sealed partial class FanControlTests
 
     private static readonly TimeSpan Second = TimeSpan.FromSeconds(1);
 
-    // EveryWayOutGivesTheFansBack's turns on while a fan program runs.
+    // EveryWayOutGivesTheFansBack's turns on while a fan program runs, then stops its service for thermi, as a person's
+    // "Stop FanControl" does, and gives it back, which starts it as it started before.
     private static void ProgramRuns(Pc pc)
     {
         pc.Programs = ["FanControl.Service"];
@@ -39,6 +40,15 @@ public sealed partial class FanControlTests
         pc.End();
         pc.Run();
         Assert.Equal(("FanControl.Service", null), (Program(), pc.Duty(1)));
+
+        Assert.Equal(0, FanVerbs.Run(FanVerbs.Take, pc.Elevated));
+        pc.Seconds(1);
+        var taken = pc.Service.Answer(new FanMessage(FanMessageKind.Read));
+        Assert.Equal((null, "FanControl.Service", "Manual", true), (taken.Program, taken.Taken, pc.Starts["FanControl.Service"], pc.Duty(1) is not null));
+        Assert.Equal(0, FanVerbs.Run(FanVerbs.GiveBack, pc.Elevated));
+        pc.Seconds(1);
+        var given = pc.Service.Answer(new FanMessage(FanMessageKind.Read));
+        Assert.Equal(("FanControl.Service", null, "Automatic", null), (given.Program, given.Taken, pc.Starts["FanControl.Service"], pc.Duty(1)));
     }
 
     /// <summary>
@@ -107,8 +117,11 @@ public sealed partial class FanControlTests
 
         public ManualResetEventSlim Blocked { get; } = new();
 
-        /// <summary>The known fan programs running, by name.</summary>
+        /// <summary>The known fan programs running, by name: a process's by its file, a service's by its own.</summary>
         public string[] Programs { get; set; } = [];
+
+        /// <summary>How each known fan program's service starts, as Windows names its start types.</summary>
+        public Dictionary<string, string> Starts { get; } = new(StringComparer.Ordinal) { ["FanControl.Service"] = "Automatic" };
 
         /// <summary>The GPUs' coolers each next run reaches, through its GPUs' child.</summary>
         public IGpuCoolers? Coolers { get; set; }
@@ -122,7 +135,11 @@ public sealed partial class FanControlTests
         public FanControl Service { get; private set; } = null!;
 
         /// <summary>The elevated mode's reach: the values it writes, and the control code, which the running service takes.</summary>
-        public FanValues Elevated => new(name => Values.GetValueOrDefault(name), (name, value) => Values[name] = value, Service.SwitchChanged);
+        public FanValues Elevated => new(name => Values.GetValueOrDefault(name), (name, value) => Values[name] = value, Service.SwitchChanged)
+        {
+            Text = (name, value) => Values[name] = value,
+            Services = new PcServices(this),
+        };
 
         /// <summary>Whether a run's library was closed, which restores what it saved at each header's first write.</summary>
         public bool Closed => _library?.Closed == true;
@@ -298,5 +315,22 @@ public sealed partial class FanControlTests
         }
 
         private double? Recorded(string id) => _recorded.Sensors.FirstOrDefault(sensor => sensor.Id == id)?.Value;
+    }
+
+    /// <summary>The test PC's known fan programs' services, as Windows answers for them: those running are in its programs.</summary>
+    private sealed class PcServices(Pc pc) : IFanServices
+    {
+        public IReadOnlyList<(string Name, string Start)> Running() =>
+            [.. pc.Programs.Where(pc.Starts.ContainsKey).Select(name => (name, pc.Starts[name]))];
+
+        public void Starts(string name, string start) => pc.Starts[name] = start;
+
+        public bool Stop(string name)
+        {
+            pc.Programs = [.. pc.Programs.Where(each => each != name)];
+            return true;
+        }
+
+        public void Start(string name) => pc.Programs = [.. pc.Programs, name];
     }
 }

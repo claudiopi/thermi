@@ -18,6 +18,9 @@ public sealed record FanView(bool On)
     /// <summary>The known fan program running, by its name, while every fan is given back to it.</summary>
     public string? Program { get; init; }
 
+    /// <summary>The known fan program whose service "Stop" stopped for thermi, which "Give back" starts again.</summary>
+    public string? Taken { get; init; }
+
     /// <summary>
     /// Whether the board's fans are still to be found, and only the GPUs' are listed: with control off, the service opens the
     /// board only once a client asks, at its next step, and while another program holds the bus, it tries again each step.

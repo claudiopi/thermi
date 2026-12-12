@@ -165,9 +165,9 @@ public sealed partial class FanControlTests
         Assert.Matches(Calibrating, run.Modes());
     }
 
-    // fancontrol's unit runs, then ends; then an administrator turns control off, and on again, then off, and on while it
-    // runs: a service that held nothing and a step turns on, and one started with control on, name it in their first answer
-    // and hold no fan.
+    // fancontrol's unit runs, then ends, and the service names it as the unit "Stop" stopped once the switch's file does;
+    // then an administrator turns control off, and on again, then off, and on while it runs: a service that held nothing and
+    // a step turns on, and one started with control on, name it in their first answer and hold no fan.
     private static void ProgramAndSwitch(Steps run, FanControl fans)
     {
         var unit = Path.Combine(run.Units, "invocation:fancontrol.service");
@@ -176,6 +176,9 @@ public sealed partial class FanControlTests
         Assert.Equal("fancontrol.service", fans.Answer(new FanMessage(FanMessageKind.Read)).Program);
         File.Delete(unit);
         run.Until(fans, Held);
+        run.Switch(on: true, taken: "fancontrol.service=enabled");
+        run.Seconds(fans, 1);
+        Assert.Equal("fancontrol.service", fans.Answer(new FanMessage(FanMessageKind.Read)).Taken);
 
         run.Switch(on: false);
         run.Seconds(fans, 1);
@@ -328,9 +331,9 @@ public sealed partial class FanControlTests
             .SelectMany(index => new[] { $"pwm{index}_enable", $"pwm{index}" })
             .Select(file => File.ReadAllText(Path.Combine(Chip, file)).Trim()));
 
-        public void Switch(bool on, int calibration = 0)
+        public void Switch(bool on, int calibration = 0, string taken = "")
         {
-            File.WriteAllText(_switch, FanSwitchFile.Text(new FanSwitchValues(on, calibration)));
+            File.WriteAllText(_switch, FanSwitchFile.Text(new FanSwitchValues(on, calibration, taken)));
             File.SetUnixFileMode(_switch, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.GroupRead | UnixFileMode.OtherRead);
         }
 

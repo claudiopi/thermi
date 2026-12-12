@@ -41,6 +41,8 @@ internal sealed class LinuxFans(TimeProvider time) : IFans
         FanSwitchAsk.On => "on",
         FanSwitchAsk.Off => "off",
         FanSwitchAsk.Calibrate => "calibrate",
+        FanSwitchAsk.Take => "take",
+        FanSwitchAsk.GiveBack => "give-back",
         _ => throw new ArgumentOutOfRangeException(nameof(ask), ask, "No such change of the fans' switch."),
     };
 

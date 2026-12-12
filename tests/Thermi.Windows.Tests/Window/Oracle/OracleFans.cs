@@ -29,7 +29,8 @@ internal sealed class OracleFans : IFans
 
     private readonly Func<Snapshot?> _shown;
     private readonly bool _card;
-    private readonly string? _program;
+    private string? _program;
+    private string? _taken;
     private readonly bool _none;
 
     // A header the crashed run held that the board no longer shows, which stays so until the PC restarts.
@@ -115,6 +116,12 @@ internal sealed class OracleFans : IFans
             (_on, _unsettled) = (true, false);
             _calibrating = new FanCalibrating(Headers[0].Control, 1, Headers.Length);
         }
+        else if (ask is FanSwitchAsk.Take or FanSwitchAsk.GiveBack)
+        {
+            // "Stop" stops the program and turns control on; "Give back" starts it again, which then holds the fans.
+            (_program, _taken) = (_taken, _program);
+            _on |= ask == FanSwitchAsk.Take;
+        }
         else
         {
             _on = ask == FanSwitchAsk.On;
@@ -145,6 +152,7 @@ internal sealed class OracleFans : IFans
     {
         All = _file.All,
         Program = _on ? _program : null,
+        Taken = _taken,
         Calibrating = _calibrating,
         Unsettled = _unsettled,
         Lost = _lost,

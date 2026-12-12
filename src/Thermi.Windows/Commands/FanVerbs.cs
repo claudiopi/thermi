@@ -6,10 +6,11 @@ using Thermi.Core.Updates;
 namespace Thermi.Windows.Commands;
 
 /// <summary>
-/// "thermi controls the fans" and "Calibrate fans" in a machine install: the elevated mode's verbs, run as SYSTEM behind one
-/// UAC prompt, write the switch's value under the install's key, which only administrators write, and send the sensor
-/// service its control code, which has it read them again
-/// (docs/adr/0044-fans-are-set-by-the-sensor-service-within-limits-it-keeps.md).
+/// "thermi controls the fans", "Calibrate fans", "Stop FanControl" and "Give back to FanControl" in a machine install: the
+/// elevated mode's verbs, run as SYSTEM behind one UAC prompt, write the switch's values under the install's key, which only
+/// administrators write, and send the sensor service its control code, which has it read them again
+/// (docs/adr/0044-fans-are-set-by-the-sensor-service-within-limits-it-keeps.md). Stopping and giving back reach only the
+/// known fan programs' services, so whoever starts them cannot stop another.
 /// </summary>
 internal static class FanVerbs
 {
@@ -19,17 +20,31 @@ internal static class FanVerbs
 
     public const string Calibrate = "fans-calibrate";
 
-    public static IReadOnlyList<string> All { get; } = [On, Off, Calibrate];
+    public const string Take = "fans-take";
+
+    public const string GiveBack = "fans-give-back";
+
+    /// <summary>The start type a service "Stop" stopped is left with, so it starts again only when asked.</summary>
+    public const string Manual = "Manual";
+
+    public static IReadOnlyList<string> All { get; } = [On, Off, Calibrate, Take, GiveBack];
 
     /// <summary>Writes what the verb says and tells the service; a service that is not running reads it as it starts.</summary>
     public static int Run(string verb, FanValues values)
     {
+        var done = true;
         try
         {
             switch (verb)
             {
                 case On or Off:
                     values.Write(FanSwitch.On, verb == On ? 1 : 0);
+                    break;
+                case Take:
+                    done = Took(values);
+                    break;
+                case GiveBack:
+                    GaveBack(values);
                     break;
                 default:
                     // Calibrating turns fan control on too, so the page's one prompt does both.
@@ -38,7 +53,8 @@ internal static class FanVerbs
                     break;
             }
         }
-        catch (Exception ex) when (ex is UnauthorizedAccessException or IOException or System.Security.SecurityException)
+        catch (Exception ex) when (ex is UnauthorizedAccessException or IOException or System.Security.SecurityException
+            or InvalidOperationException or System.ComponentModel.Win32Exception)
         {
             return StartSensors.Failed;
         }
@@ -52,13 +68,63 @@ internal static class FanVerbs
             // Not running: it reads the values as it starts.
         }
 
-        return 0;
+        return done ? 0 : StartSensors.Failed;
+    }
+
+    // Each is kept with how it started before it stops, so a stop cut short still gives it back; control turns on, as the
+    // page's one prompt asks for both.
+    private static bool Took(FanValues values)
+    {
+        var taken = FanSwitch.TakenOf(values.Read(FanSwitch.Taken)).ToList();
+        var running = values.Services.Running();
+        taken.AddRange(running.Where(service => !taken.Exists(each => each.Name == service.Name)));
+        values.Text(FanSwitch.Taken, FanSwitch.TakenText(taken));
+        var stopped = true;
+        foreach (var (name, _) in running)
+        {
+            values.Services.Starts(name, Manual);
+            stopped &= values.Services.Stop(name);
+        }
+
+        values.Write(FanSwitch.On, 1);
+        return stopped;
+    }
+
+    // The switch stays as it is: a program running has every fan given back to it anyway.
+    private static void GaveBack(FanValues values)
+    {
+        foreach (var (name, start) in FanSwitch.TakenOf(values.Read(FanSwitch.Taken)))
+        {
+            values.Services.Starts(name, start);
+            values.Services.Start(name);
+        }
+
+        values.Text(FanSwitch.Taken, null);
     }
 }
 
-/// <summary>What the fans' verbs reach, which tests replace: the install's values, and the service's control code.</summary>
+/// <summary>
+/// What the fans' verbs reach, which tests replace: the install's values, a number or a text, the service's control code, and
+/// the known fan programs' services.
+/// </summary>
 internal sealed record FanValues(Func<string, object?> Read, Action<string, int> Write, Action Tell)
 {
+    /// <summary>Writes a text value, or deletes it where null.</summary>
+    public Action<string, string?> Text { get; init; } = (name, value) =>
+    {
+        using var key = Registry.LocalMachine.CreateSubKey(UpdatePolicy.InstallKey);
+        if (value is null)
+        {
+            key.DeleteValue(name, throwOnMissingValue: false);
+        }
+        else
+        {
+            key.SetValue(name, value, RegistryValueKind.String);
+        }
+    };
+
+    public IFanServices Services { get; init; } = new WindowsFanServices();
+
     public static FanValues Machine { get; } = new(
         name =>
         {

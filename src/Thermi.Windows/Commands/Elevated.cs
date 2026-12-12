@@ -77,7 +77,7 @@ internal static class Elevated
             StartSensors.Verb => StartSensors.RunAsync(parts.Services, time),
             InstallDriver.Verb => InstallDriver.RunAsync(parts.Driver(parts.Services), time),
             InstallChoice.On or InstallChoice.Off or InstallChoice.Beta or InstallChoice.Stable => Task.FromResult(WriteChoice(verb, parts)),
-            FanVerbs.On or FanVerbs.Off or FanVerbs.Calibrate => Task.FromResult(FanVerbs.Run(verb, parts.Fans)),
+            FanVerbs.On or FanVerbs.Off or FanVerbs.Calibrate or FanVerbs.Take or FanVerbs.GiveBack => Task.FromResult(FanVerbs.Run(verb, parts.Fans)),
             _ => Task.FromResult(Unknown),
         }).ConfigureAwait(false);
         parts.Log.ElevatedModeEnded(verb, code);

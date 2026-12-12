@@ -3612,6 +3612,15 @@
   <data name="FanText.Failed" xml:space="preserve">
     <value>thermi no pudo hacer el cambio. El registro de thermi dice por qué.</value>
   </data>
+  <data name="FanText.TakeProgram" xml:space="preserve">
+    <value>Detener {0} y dejar que thermi maneje los ventiladores</value>
+  </data>
+  <data name="FanText.ProgramTaken" xml:space="preserve">
+    <value>thermi detuvo {0} y maneja los ventiladores. {0} vuelve a arrancar cuando le devuelvas los ventiladores.</value>
+  </data>
+  <data name="FanText.GiveBackProgram" xml:space="preserve">
+    <value>Devolvérselos a {0}</value>
+  </data>
   <data name="FanText.ProgramRunning" xml:space="preserve">
     <value>{0} está abierto, así que thermi le dejó los ventiladores. thermi los retoma cuando se cierre, o apaga esto.</value>
   </data>

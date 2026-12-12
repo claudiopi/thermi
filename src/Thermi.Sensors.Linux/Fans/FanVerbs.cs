@@ -5,13 +5,17 @@ using Thermi.Sensors.Linux.Serving;
 
 namespace Thermi.Sensors.Linux.Fans;
 
-/// <summary>"thermi controls the fans" on Linux, as an administrator last set it, and the number of the last "Calibrate fans" asked.</summary>
-internal sealed record FanSwitchValues(bool On, int Calibration);
+/// <summary>
+/// "thermi controls the fans" on Linux, as an administrator last set it, the number of the last "Calibrate fans" asked, and
+/// the fan programs' units "Stop" stopped, as <see cref="FanSwitch.Taken"/> holds them.
+/// </summary>
+internal sealed record FanSwitchValues(bool On, int Calibration, string Taken = "");
 
 /// <summary>
 /// <c>/etc/thermi/fans</c>, which only root writes and the service only reads
 /// (docs/adr/0044-fans-are-set-by-the-sensor-service-within-limits-it-keeps.md): Windows' values of the same names, one a
-/// line, <c>Fans=1</c> while control is on and <c>FansCalibration=n</c>. A file anyone but root may change is read as off.
+/// line, <c>Fans=1</c> while control is on, <c>FansCalibration=n</c> and <c>FansTaken=unit=enabled</c>. A file anyone but
+/// root may change is read as off.
 /// </summary>
 internal static class FanSwitchFile
 {
@@ -30,9 +34,11 @@ internal static class FanSwitchFile
 
             var values = File.ReadLines(path).Select(line => line.Split('=', 2)).Where(pair => pair.Length == 2)
                 .GroupBy(pair => pair[0].Trim(), StringComparer.Ordinal)
-                .ToDictionary(group => group.Key, group => Number(group.Last()[1]), StringComparer.Ordinal);
+                .ToDictionary(group => group.Key, group => group.Last()[1].Trim(), StringComparer.Ordinal);
             return new FanSwitchValues(
-                FanSwitch.IsOn(values.GetValueOrDefault(FanSwitch.On)), FanSwitch.Number(values.GetValueOrDefault(FanSwitch.Calibration)));
+                FanSwitch.IsOn(Number(values.GetValueOrDefault(FanSwitch.On))),
+                FanSwitch.Number(Number(values.GetValueOrDefault(FanSwitch.Calibration))),
+                values.GetValueOrDefault(FanSwitch.Taken) ?? "");
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -41,23 +47,28 @@ internal static class FanSwitchFile
     }
 
     public static string Text(FanSwitchValues values) =>
-        string.Create(CultureInfo.InvariantCulture, $"{FanSwitch.On}={(values.On ? 1 : 0)}\n{FanSwitch.Calibration}={values.Calibration}\n");
+        string.Create(CultureInfo.InvariantCulture, $"{FanSwitch.On}={(values.On ? 1 : 0)}\n{FanSwitch.Calibration}={values.Calibration}\n")
+        + (values.Taken.Length > 0 ? $"{FanSwitch.Taken}={values.Taken}\n" : "");
 
-    private static int? Number(string text) =>
-        int.TryParse(text.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var number) ? number : null;
+    private static int? Number(string? text) =>
+        int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var number) ? number : null;
 }
 
 /// <summary>
-/// <c>thermi-sensors fans on|off|calibrate</c>, which polkit's action <c>io.github.claudiopi.thermi.fans</c> lets pkexec run
-/// as root behind an administrator's password, as ADR 0042's verb runs: each writes <see cref="FanSwitchFile"/>, and on
-/// enables the service's start at boot and starts it, off disables that start, and the running service, which reads the
-/// file each second, holds or gives back the fans. Each takes nothing else.
+/// <c>thermi-sensors fans on|off|calibrate|take|give-back</c>, which polkit's action <c>io.github.claudiopi.thermi.fans</c>
+/// lets pkexec run as root behind an administrator's password, as ADR 0042's verb runs: each writes
+/// <see cref="FanSwitchFile"/>, and on enables the service's start at boot and starts it, off disables that start, and the
+/// running service, which reads the file each second, holds or gives back the fans. Take stops every known fan program's
+/// unit that runs, disabling one that was enabled, and turns control on; give-back starts each again as it was. Each takes
+/// nothing else, and only the known programs' units are ever stopped.
 /// </summary>
 internal static class FanVerbs
 {
     public const string Systemctl = "/usr/bin/systemctl";
 
     public const string Unit = "thermi-sensors.service";
+
+    private const string Enabled = "enabled";
 
     public static async Task<int> RunAsync(string verb, TextWriter error, CancellationToken stop)
     {
@@ -67,12 +78,16 @@ internal static class FanVerbs
             return 2;
         }
 
-        // Calibrating turns fan control on too, so the page's one prompt does both.
+        // Calibrating turns fan control on too, so the page's one prompt does both, as taking does.
         var now = FanSwitchFile.Read(FanSwitchFile.Path);
+        var taken = FanSwitch.TakenOf(now.Taken);
+        var running = verb == "take" ? await RunningAsync(error, stop) : [];
         var next = verb switch
         {
             "on" => now with { On = true },
             "off" => now with { On = false },
+            "take" => now with { On = true, Taken = FanSwitch.TakenText(taken.Concat(running.Where(unit => !taken.Any(each => each.Name == unit.Name)))) },
+            "give-back" => now with { Taken = "" },
             _ => now with { On = true, Calibration = now.Calibration + 1 },
         };
         if (!Write(next))
@@ -81,12 +96,34 @@ internal static class FanVerbs
             return 1;
         }
 
-        string[] systemctl = verb switch
+        var code = 0;
+        foreach (var args in Calls(verb, taken, running))
         {
-            "off" => ["disable", Unit],
-            _ => ["enable", "--now", Unit],
-        };
-        return await SystemctlAsync(systemctl, error, stop);
+            code = Math.Max(code, await SystemctlAsync(args, error, stop));
+        }
+
+        return code;
+    }
+
+    // A unit that was enabled is disabled as it stops, so it never starts at boot while thermi runs the fans, and enabled again.
+    private static string[][] Calls(string verb, IReadOnlyList<(string Name, string Start)> taken, List<(string Name, string Start)> running) => verb switch
+    {
+        "off" => [["disable", Unit]],
+        "give-back" => [.. taken.Select(unit => unit.Start == Enabled ? new[] { "enable", "--now", unit.Name } : ["start", unit.Name])],
+        "take" => [.. running.Select(unit => unit.Start == Enabled ? new[] { "disable", "--now", unit.Name } : ["stop", unit.Name]), ["enable", "--now", Unit]],
+        _ => [["enable", "--now", Unit]],
+    };
+
+    // Each known fan program's unit running, with whether it starts at boot, as "Give back" restores it.
+    private static async Task<List<(string Name, string Start)>> RunningAsync(TextWriter error, CancellationToken stop)
+    {
+        var running = new List<(string Name, string Start)>();
+        foreach (var unit in FanPrograms.Running())
+        {
+            running.Add((unit, await SystemctlAsync(["--quiet", "is-enabled", unit], error, stop) == 0 ? Enabled : "disabled"));
+        }
+
+        return running;
     }
 
     private static bool Write(FanSwitchValues values)

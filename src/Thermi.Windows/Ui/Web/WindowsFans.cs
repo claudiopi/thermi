@@ -31,6 +31,8 @@ internal sealed class WindowsFans(Func<string, Task<int?>> elevate, TimeProvider
             FanSwitchAsk.On => FanVerbs.On,
             FanSwitchAsk.Off => FanVerbs.Off,
             FanSwitchAsk.Calibrate => FanVerbs.Calibrate,
+            FanSwitchAsk.Take => FanVerbs.Take,
+            FanSwitchAsk.GiveBack => FanVerbs.GiveBack,
             _ => throw new ArgumentOutOfRangeException(nameof(ask), ask, "No such change of the fans' switch."),
         };
 

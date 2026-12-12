@@ -57,6 +57,7 @@ internal sealed partial class FanControl
             All = _file.All,
             Fans = [.. (_board?.Headers ?? []).Select(Viewed), .. (parts.Coolers?.Coolers ?? []).Select(ViewedCooler)],
             Program = program,
+            Taken = _taken,
             Opening = _board is null && !_stopped && !_failed,
             Calibrating = _calibrations.Progress,
             Unsettled = _calibrations.Unsettled,
@@ -108,11 +109,13 @@ internal sealed partial class FanControl
     // A step is a second apart already; one that turns control on lists the programs under its lock, as seldom.
     private void SwitchAsked(IReadOnlyCollection<string>? running) => ReadSwitch(running ?? (TurningOn() ? parts.Running() : []));
 
+    private string? Taken() => FanSwitch.TakenOf(parts.Value(FanSwitch.Taken)).Select(each => each.Name).FirstOrDefault();
+
     private bool TurningOn() => !_on && FanSwitch.IsOn(parts.Value(FanSwitch.On));
 
     private void ReadSwitch(IReadOnlyCollection<string> running)
     {
-        (_switchReadAt, _switchAsked) = (parts.Time.GetTimestamp(), false);
+        (_switchReadAt, _switchAsked, _taken) = (parts.Time.GetTimestamp(), false, Taken());
         var on = FanSwitch.IsOn(parts.Value(FanSwitch.On));
         if (on != _on)
         {

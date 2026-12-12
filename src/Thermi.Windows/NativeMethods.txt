@@ -211,6 +211,11 @@ SERVICE_QUERY_STATUS
 SERVICE_STOP
 SERVICE_CONTROL_STOP
 ControlService
+// The elevated mode's "Stop <program>" and "Give back", which set a fan program's start (docs/adr/0044-fans-are-set-by-the-sensor-service-within-limits-it-keeps.md)
+ChangeServiceConfig
+CloseServiceHandle
+SERVICE_CHANGE_CONFIG
+SERVICE_NO_CHANGE
 WIN32_ERROR
 // The sender of a message, checked as the same thermi.exe as the receiver (docs/adr/0009-overlay-and-window-messages.md)
 OpenProcess

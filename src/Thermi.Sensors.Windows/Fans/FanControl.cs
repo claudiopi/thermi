@@ -52,6 +52,7 @@ internal sealed partial class FanControl(FanParts parts) : IDisposable
     private Snapshot? _latest;
     private Snapshot? _shown;
     private string? _program;
+    private string? _taken;
     private long? _switchReadAt;
     private bool _switchAsked;
 
@@ -87,7 +88,7 @@ internal sealed partial class FanControl(FanParts parts) : IDisposable
         var running = on ? parts.Running() : [];
         lock (_gate)
         {
-            (_on, _program) = (on, running.FirstOrDefault());
+            (_on, _program, _taken) = (on, running.FirstOrDefault(), Taken());
             _boot = parts.Boot();
             // A folder anyone may change holds a file no one can trust, read as a broken one: its marks may be gone.
             var held = parts.Store.Held();
