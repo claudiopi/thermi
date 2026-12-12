@@ -88,12 +88,12 @@ public sealed class AgentMcpTests : IDisposable
     {
         _rig.Folder.Write(ThermiConfigJson.Write(new ThermiConfig()));
 
-        // Changes go one at a time: an undo called while a look is being worn, the file's mutex held, waits for it and takes it back.
+        // Changes go one at a time: an undo called while a look is being worn, the file's lock held, waits for it and takes it back.
         Assert.Null(new SavedStyles(ConfigStore.StylesFolder(_rig.Folder.File)).Save(new StyleConfig(Gap: 12), "Calm"));
         using (var commands = new AgentCommands(_rig.Environment, _rig.Folder.Clock))
         {
             Task<AgentReply> wear, undo;
-            using (MutexHolder.Holding(_rig.Folder.MutexName))
+            using (LockHolder.Holding(_rig.Folder.LockPath))
             {
                 wear = commands.RunAsync(new AgentRequest(AgentVerb.Look) { Look = LookAction.Wear, Text = "Calm" }, TestContext.Current.CancellationToken);
                 undo = commands.UndoAsync(TestContext.Current.CancellationToken);
@@ -142,7 +142,7 @@ public sealed class AgentMcpTests : IDisposable
             _rig.Folder.Write(ThermiConfigJson.Write(ItemEdits.Rename(_rig.Folder.Read(), "cpu.load", "By hand").Config));
 
             // An undo the file's lock kept from being written is still the next one.
-            using (MutexHolder.Holding(_rig.Folder.MutexName))
+            using (LockHolder.Holding(_rig.Folder.LockPath))
             {
                 Assert.True((await session.CallAsync("undo")).Error);
             }

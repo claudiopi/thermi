@@ -138,10 +138,8 @@ internal static class Program
         }
 
         // Where none runs, show and a start from thermi's icon, Start's entry or a button pinned from it, show every overlay.
-        using (var store = new ConfigStore(ConfigStore.DefaultPath, time, ThermiPaths.RunsInstalled))
-        {
-            await Launches.ShowAtStartAsync(store, request.Ask, request.FromIcon || JumpTasks.StartedFromShortcut());
-        }
+        var store = new ConfigStore(ConfigStore.DefaultPath, time, ThermiPaths.RunsInstalled);
+        await Launches.ShowAtStartAsync(store, request.Ask, request.FromIcon || JumpTasks.StartedFromShortcut());
 
         var trace = request.Trace;
 
@@ -265,7 +263,7 @@ internal static class Program
     private static async Task RunHostOnceAsync(
         ILoggerFactory logs, TimeProvider time, SensorClient sensors, PingFeed feed, OverlayUpdates updates, bool firstStart, Action<OverlayHost?> running)
     {
-        using var store = new ConfigStore(ConfigStore.DefaultPath, time, ThermiPaths.RunsInstalled);
+        var store = new ConfigStore(ConfigStore.DefaultPath, time, ThermiPaths.RunsInstalled);
         await TaskbarButtons.WriteFirstPlaceAsync(store, time, logs.CreateLogger("Thermi.FirstPlace"));
 
         await using var settings = new Settings(store, time, logs.CreateLogger<Settings>());

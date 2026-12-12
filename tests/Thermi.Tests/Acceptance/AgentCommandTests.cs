@@ -361,10 +361,10 @@ public sealed partial class AgentCommandTests : IDisposable
         _rig.SensorsOnly = false;
         Assert.NotEqual((string?)full["fix"], (string?)alone["fix"]);
 
-        // A file whose mutex another thermi process holds through every try is the same: nothing written, and 4.
+        // A file whose lock another thermi process holds through every try is the same: nothing written, and 4.
         _rig.Folder.Write(ThermiConfigJson.Write(new ThermiConfig()));
         var written = _rig.Folder.Text();
-        using (MutexHolder.Holding(_rig.Folder.MutexName))
+        using (LockHolder.Holding(_rig.Folder.LockPath))
         {
             Assert.Equal(4, (await _rig.RunAsync("edit", """{"kind":"threshold","item":"cpu.temperature","warning":70}""")).Exit);
         }

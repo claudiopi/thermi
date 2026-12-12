@@ -24,7 +24,7 @@ public sealed class SettingsRollbackTests : IDisposable
         var cancel = TestContext.Current.CancellationToken;
         _folder.Write(newer);
         await File.WriteAllTextAsync(Path.Combine(folder, $"config.v{ThermiConfig.CurrentVersion}-2026-11-20-101010.json"), mine, cancel);
-        using var store = new ConfigStore(_folder.File, _folder.Clock, installed: () => rolledBack);
+        var store = new ConfigStore(_folder.File, _folder.Clock, installed: () => rolledBack);
 
         var read = await store.ReadAsync();
 

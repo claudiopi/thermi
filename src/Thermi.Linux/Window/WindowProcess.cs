@@ -75,7 +75,7 @@ internal static class WindowProcess
         ILogger log)
     {
         WebKit.Module.Initialize();
-        using var store = new ConfigStore(ConfigStore.DefaultPath, time, DesktopLooks.RunsInstalled);
+        var store = new ConfigStore(ConfigStore.DefaultPath, time, DesktopLooks.RunsInstalled);
         await using var settings = new Settings(store, time, log);
         await settings.SyncAsync();
         var sensors = feeds.All;

@@ -20,7 +20,7 @@ internal static class SnapshotPreview
     /// <summary>The settings, the user's unless another file is named, so a preview can show any style without touching theirs.</summary>
     public static async Task<ThermiConfig> SettingsAsync(string? path, TimeProvider time, Func<bool> installed)
     {
-        using var store = new ConfigStore(path ?? ConfigStore.DefaultPath, time, installed);
+        var store = new ConfigStore(path ?? ConfigStore.DefaultPath, time, installed);
         return (await store.ReadOnlyAsync()).Config;
     }
 

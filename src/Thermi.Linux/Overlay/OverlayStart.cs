@@ -102,7 +102,7 @@ internal static class OverlayStart
             var reading = Task.Run(() => sensors.RunAsync(stop.Token), stop.Token);
             ReleaseWatch.Start(channel: LinuxAbout.Read().Updates is not null, LinuxAbout.NoticeOff, time, logs, stop.Token);
             var start = new ThermiStart(kind, FirstStart(kind), unit, request.Ask);
-            using var store = new ConfigStore(ConfigStore.DefaultPath, time, DesktopLooks.RunsInstalled);
+            var store = new ConfigStore(ConfigStore.DefaultPath, time, DesktopLooks.RunsInstalled);
             await PrepareAsync(store, kind, request, time, log);
             var trace = new TraceEvents(time, request.Trace ? Console.Error : null);
             var code = await RunHostAsync(bus, store, (sensors, games), start, trace, logs, log);

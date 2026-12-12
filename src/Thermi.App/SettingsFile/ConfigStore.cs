@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Security.Cryptography;
 using System.Text;
 using Thermi.Core.Settings;
 
@@ -15,7 +14,7 @@ internal enum WriteOutcome
     /// <summary>The file is broken: nothing was written over it.</summary>
     Broken,
 
-    /// <summary>The mutex was not free in time, the file stayed locked, or writing or moving into place failed: try again.</summary>
+    /// <summary>The lock was not free in time, the file stayed locked, or writing or moving into place failed: try again.</summary>
     Retry,
 
     /// <summary>A restore found the file reading well, as once fixed by hand or no longer locked: nothing was written over it.</summary>
@@ -26,39 +25,26 @@ internal enum WriteOutcome
 internal sealed record ConfigWrite(WriteOutcome Outcome, ThermiConfig? Config = null, ConfigProblem? Problem = null, Exception? Error = null);
 
 /// <summary>
-/// The settings file, shared by every process of thermi. A writer holds the file's named mutex from its re-read to its
-/// move into place and applies its own change to what it found there, so no write loses another's; the work under the
-/// mutex is synchronous, so the thread that takes it releases it. Readers share read, write and delete, so a read never
-/// blocks a move into place. A file found locked, empty, cut short or missing, as while an editor saves, is tried again
-/// for a while before it counts. The waits are on the injected clock.
+/// The settings file, shared by every process of thermi. A writer holds the lock file beside it from its re-read to its
+/// move into place and applies its own change to what it found there, so no write loses another's. Readers share read,
+/// write and delete, so a read never blocks a move into place. A file found locked, empty, cut short or missing, as while
+/// an editor saves, is tried again for a while before it counts. The waits are on the injected clock. Whether this process
+/// runs the installed version, so a newer file is a rollback to it, only its host knows.
 /// </summary>
-internal sealed class ConfigStore : IDisposable
+internal sealed class ConfigStore(string path, TimeProvider time, Func<bool> installed)
 {
     public static readonly TimeSpan Poll = TimeSpan.FromMilliseconds(50);
     public static readonly TimeSpan Settle = TimeSpan.FromMilliseconds(500);
-    public static readonly TimeSpan MutexTimeout = TimeSpan.FromSeconds(2);
+    public static readonly TimeSpan LockTimeout = TimeSpan.FromSeconds(2);
 
     private const string Temporary = ".tmp";
 
     private static readonly ConfigWrite Again = new(WriteOutcome.Retry);
     private static readonly ConfigWrite Left = new(WriteOutcome.Good);
 
-    private readonly TimeProvider _time;
-    private readonly Mutex _mutex;
-    private readonly Func<bool> _installed;
-
     // The text this store last wrote or read, so its own write is no outside change and the same text coming back after
     // another is one.
     private volatile string? _known;
-
-    // Whether this process runs the installed version, so a newer file is a rollback to it, which only its host knows.
-    public ConfigStore(string path, TimeProvider time, Func<bool> installed)
-    {
-        FilePath = Path.GetFullPath(path);
-        _time = time;
-        _installed = installed;
-        _mutex = new Mutex(initiallyOwned: false, MutexNameOf(FilePath));
-    }
 
     private enum Found
     {
@@ -72,16 +58,32 @@ internal sealed class ConfigStore : IDisposable
 
     public static string PathIn(string settingsFolder) => Path.Combine(settingsFolder, "thermi", "config.json");
 
-    public string FilePath { get; }
+    public string FilePath { get; } = Path.GetFullPath(path);
 
     /// <summary>The saved styles' folder, <c>styles</c> beside the settings file, which the next-style hotkey and the window both read.</summary>
     public static string StylesFolder(string settingsPath) => Path.Combine(Path.GetDirectoryName(settingsPath)!, "styles");
 
     private string Folder => Path.GetDirectoryName(FilePath)!;
 
-    /// <summary>Named after the file, so a test on a file of its own never waits on the user's.</summary>
-    internal static string MutexNameOf(string path) =>
-        @"Local\thermi-settings-" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(Path.GetFullPath(path).ToUpperInvariant())))[..16];
+    internal static string LockPathOf(string path) => Path.GetFullPath(path) + ".lock";
+
+    /// <summary>
+    /// The lock, held until disposed, or null while another holds it. A file's, which the OS lets go with a writer that dies,
+    /// and not a named mutex's: systemd's or launchd's thermi and a terminal's <c>thermi-cli</c> are each in a session of
+    /// their own, which scopes a name without <c>Global\</c> there. Read alone, so one a <c>sudo</c> made is still taken.
+    /// </summary>
+    internal static FileStream? TakeLock(string lockPath)
+    {
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(lockPath)!);
+            return new FileStream(lockPath, FileMode.OpenOrCreate, FileAccess.Read, FileShare.None);
+        }
+        catch (IOException)
+        {
+            return null;
+        }
+    }
 
     /// <summary>How a reader opens the file: sharing everything, so a writer's move into place never fails on it.</summary>
     internal static FileStream OpenShared(string path) => new(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
@@ -100,7 +102,7 @@ internal sealed class ConfigStore : IDisposable
         }
 
         var read = ReadOf(found.Kind == Found.Missing ? Peek() : found);
-        if (read.Problem?.Kind == ConfigProblemKind.Newer && _installed() && (await WriteAsync(Back, settled: false).ConfigureAwait(false)).Config is { } back)
+        if (read.Problem?.Kind == ConfigProblemKind.Newer && installed() && (await WriteAsync(Back, settled: false).ConfigureAwait(false)).Config is { } back)
         {
             return new ConfigRead(back, null, Outside: false);
         }
@@ -123,8 +125,6 @@ internal sealed class ConfigStore : IDisposable
     /// reads well by then is left as it is, since whoever fixed or unlocked it meant what it holds.
     /// </summary>
     public Task<ConfigWrite> RestoreAsync(ThermiConfig good) => WriteAsync(found => Restored(found, good), settled: false);
-
-    public void Dispose() => _mutex.Dispose();
 
     /// <summary>Writes <paramref name="first"/> of the defaults where no file is once a missing one has settled, and leaves one found by then.</summary>
     public Task<ConfigWrite> CreateAsync(Func<ThermiConfig, ThermiConfig> first, bool settled = false) =>
@@ -190,25 +190,25 @@ internal sealed class ConfigStore : IDisposable
 
     private async Task<Look> SettledAsync()
     {
-        var started = _time.GetTimestamp();
+        var started = time.GetTimestamp();
         var found = Peek();
-        while (found.Kind != Found.Whole && _time.GetElapsedTime(started) < Settle)
+        while (found.Kind != Found.Whole && time.GetElapsedTime(started) < Settle)
         {
-            await Task.Delay(Poll, _time).ConfigureAwait(false);
+            await Task.Delay(Poll, time).ConfigureAwait(false);
             found = Peek();
         }
 
         return found;
     }
 
-    // Waiting for the mutex gives up after its timeout; a file found unsettled under it is let go and waited out first.
+    // Waiting for the lock gives up after its timeout; a file found unsettled under it is let go and waited out first.
     private async Task<ConfigWrite> WriteAsync(Func<Look, Plan> plan, bool settled)
     {
-        var started = _time.GetTimestamp();
+        var started = time.GetTimestamp();
         long? unsettled = null;
         while (true)
         {
-            var (done, busy) = TryWrite(plan, settled || (unsettled is { } since && _time.GetElapsedTime(since) >= Settle));
+            var (done, busy) = TryWrite(plan, settled || (unsettled is { } since && time.GetElapsedTime(since) >= Settle));
             if (done is not null)
             {
                 return done;
@@ -216,27 +216,29 @@ internal sealed class ConfigStore : IDisposable
 
             if (!busy)
             {
-                unsettled ??= _time.GetTimestamp();
+                unsettled ??= time.GetTimestamp();
             }
-            else if (_time.GetElapsedTime(started) >= MutexTimeout)
+            else if (time.GetElapsedTime(started) >= LockTimeout)
             {
                 return Again;
             }
 
-            await Task.Delay(Poll, _time).ConfigureAwait(false);
+            await Task.Delay(Poll, time).ConfigureAwait(false);
         }
     }
 
-    // Null and busy when the mutex is taken, null and not busy when the file is unsettled and not yet waited out.
+    // Null and busy when the lock is taken, null and not busy when the file is unsettled and not yet waited out.
     private (ConfigWrite? Done, bool Busy) TryWrite(Func<Look, Plan> plan, bool settled)
     {
-        if (!Acquire())
-        {
-            return (null, true);
-        }
-
+        FileStream? held = null;
         try
         {
+            held = TakeLock(LockPathOf(FilePath));
+            if (held is null)
+            {
+                return (null, true);
+            }
+
             DeleteTemporaries();
             var found = Peek();
             if (found.Kind != Found.Whole && !settled)
@@ -247,22 +249,13 @@ internal sealed class ConfigStore : IDisposable
             var decided = plan(found);
             return (decided.Next is { } next ? Commit(next, decided.Aside) : decided.Instead ?? Again, false);
         }
+        catch (UnauthorizedAccessException ex) when (held is null)
+        {
+            return (new ConfigWrite(WriteOutcome.Retry, Error: ex), false);
+        }
         finally
         {
-            _mutex.ReleaseMutex();
-        }
-    }
-
-    // A writer that died holding the mutex leaves it abandoned, and the one that finds it owns it.
-    private bool Acquire()
-    {
-        try
-        {
-            return _mutex.WaitOne(0);
-        }
-        catch (AbandonedMutexException)
-        {
-            return true;
+            held?.Dispose();
         }
     }
 
@@ -274,7 +267,6 @@ internal sealed class ConfigStore : IDisposable
         string? kept = null;
         try
         {
-            Directory.CreateDirectory(Folder);
             if (aside is not null)
             {
                 kept = CopyAside(aside);
@@ -300,7 +292,7 @@ internal sealed class ConfigStore : IDisposable
     // The copy is thermi's own, so a read-only file's is made writable, or a failed write could not take it back.
     private string CopyAside(string aside)
     {
-        var kept = KeptCopies.Name(FilePath, aside, _time.GetLocalNow(), File.Exists);
+        var kept = KeptCopies.Name(FilePath, aside, time.GetLocalNow(), File.Exists);
         File.Copy(FilePath, kept);
         File.SetAttributes(kept, File.GetAttributes(kept) & ~FileAttributes.ReadOnly);
         return kept;
@@ -328,7 +320,7 @@ internal sealed class ConfigStore : IDisposable
         }
     }
 
-    // Under the mutex no live writer is midway through a write, so a writer's file left beside this one is a dead writer's.
+    // Under the lock no live writer is midway through a write, so a writer's file left beside this one is a dead writer's.
     private void DeleteTemporaries()
     {
         try

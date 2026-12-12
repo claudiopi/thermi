@@ -17,7 +17,7 @@ namespace Thermi.Cli.Agents;
 /// </summary>
 internal sealed partial class AgentCommands
 {
-    // A write that finds the file's mutex taken waits out its timeout; three of them are a file someone keeps locked.
+    // A write that finds the file's lock taken waits out its timeout; three of them are a file someone keeps locked.
     private const int Tries = 3;
 
     /// <summary>Takes back the last edit this session made, where what it wrote is still there.</summary>
@@ -187,7 +187,7 @@ internal sealed partial class AgentCommands
     private async Task<AgentReply> WriteAsync(Func<ThermiConfig, EditResult> change, bool keep = true, Action<ThermiConfig, ThermiConfig>? wrote = null)
     {
         var edit = AgentRules.Guarded(change);
-        using var store = new ConfigStore(environment.SettingsPath, time, environment.RunsInstalled);
+        var store = new ConfigStore(environment.SettingsPath, time, environment.RunsInstalled);
         var read = await store.ReadAsync();
         if (read.Problem is { } problem)
         {

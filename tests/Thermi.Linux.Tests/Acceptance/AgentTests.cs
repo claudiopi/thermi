@@ -294,7 +294,7 @@ public sealed class AgentTests
         var cancel = TestContext.Current.CancellationToken;
         await using var session = new OwnSession();
         await Settings.WriteAsync(session, ThermiConfig.New, cancel);
-        using var store = new ConfigStore(Settings.PathOf(session), TimeProvider.System, () => false);
+        var store = new ConfigStore(Settings.PathOf(session), TimeProvider.System, () => false);
         var held = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         using var release = new ManualResetEventSlim();
         var mine = Task.Run(() => store.WriteAsync(config =>

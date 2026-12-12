@@ -179,7 +179,7 @@ internal static class WindowProcess
     private static async Task<bool> ShowAsync(
         int overlay, (string? Item, SelectHow How, bool Welcome) on, WindowEnvironment environment, bool pseudo, TimeProvider time)
     {
-        using var store = new ConfigStore(environment.SettingsPath, time, ThermiPaths.RunsInstalled);
+        var store = new ConfigStore(environment.SettingsPath, time, ThermiPaths.RunsInstalled);
         await using var settings = new Settings(store, time, environment.Log);
         await settings.SyncAsync();
         environment.Ping?.Follow(() => settings.Config);
