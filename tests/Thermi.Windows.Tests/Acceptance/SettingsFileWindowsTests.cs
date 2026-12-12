@@ -99,7 +99,7 @@ public sealed class SettingsFileWindowsTests : IDisposable
     }
 
     [Fact]
-    public async Task ALockLeftByADeadWriterIsTaken()
+    public async Task ADeadWritersFileAndALockFileLeftBehindBlockNothing()
     {
         _folder.Write(SettingsFolder.Sized(1));
         await File.WriteAllTextAsync(_folder.File + ".dead-writer.tmp", "half a config", TestContext.Current.CancellationToken);

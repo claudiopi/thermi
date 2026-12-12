@@ -286,8 +286,8 @@ public sealed class AgentTests
     }
 
     // thermi's unit, which systemd starts in a session of its own, and an agent in a terminal's write the same file: an
-    // edit made while the other writes is either kept or said to be unwritten, never said written and lost. The test's
-    // own write holds the file from its read to its move into place while thermi-cli, out of the tests' session, edits.
+    // edit made while the other writes waits for it, and here, held through every try, says it wrote nothing, never that it
+    // wrote an edit then lost. The test's own write holds the file while thermi-cli, out of the tests' session, edits.
     [Fact(Timeout = Bound.Test)]
     public async Task AnEditFromAnotherSessionIsNeverLost()
     {
@@ -313,8 +313,7 @@ public sealed class AgentTests
         var kept = await Settings.ReadAsync(session, cancel);
         Assert.Equal(WriteOutcome.Written, written.Outcome);
         Assert.True(kept.TipsSeen);
-        var landed = Math.Abs(kept.Overlays[0].Size - 1.25) < 0.001;
-        Assert.True(edit.Exit != 0 || landed, $"thermi-cli said it wrote the edit, which was lost:\n{edit.Out}{edit.Error}");
+        Assert.Equal((4, 1.0), (edit.Exit, kept.Overlays[0].Size));
     }
 
     // The monitors as the running overlay places the overlays on them, in thermi's pixels, on GNOME at 150 % with the top

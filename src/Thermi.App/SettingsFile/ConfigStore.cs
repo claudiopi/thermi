@@ -65,24 +65,11 @@ internal sealed class ConfigStore(string path, TimeProvider time, Func<bool> ins
 
     private string Folder => Path.GetDirectoryName(FilePath)!;
 
-    internal static string LockPathOf(string path) => Path.GetFullPath(path) + ".lock";
-
     /// <summary>
-    /// The lock, held until disposed, or null while another holds it. A file, not a named mutex: a service's and a terminal's
-    /// sessions scope a name without <c>Global\</c> apart. Opened read-only, so a lock file a <c>sudo</c> made still works.
+    /// The lock beside the file, a file's and not a named mutex's: a service's session and a terminal's scope a name without
+    /// <c>Global\</c> apart.
     /// </summary>
-    internal static FileStream? TakeLock(string lockPath)
-    {
-        try
-        {
-            Directory.CreateDirectory(Path.GetDirectoryName(lockPath)!);
-            return new FileStream(lockPath, FileMode.OpenOrCreate, FileAccess.Read, FileShare.None);
-        }
-        catch (IOException)
-        {
-            return null;
-        }
-    }
+    internal static string LockPathOf(string path) => Path.GetFullPath(path) + ".lock";
 
     /// <summary>How a reader opens the file: sharing everything, so a writer's move into place never fails on it.</summary>
     internal static FileStream OpenShared(string path) => new(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
@@ -232,7 +219,7 @@ internal sealed class ConfigStore(string path, TimeProvider time, Func<bool> ins
         FileStream? held = null;
         try
         {
-            held = TakeLock(LockPathOf(FilePath));
+            held = LockFile.TryTake(LockPathOf(FilePath));
             if (held is null)
             {
                 return (null, true);
@@ -248,7 +235,7 @@ internal sealed class ConfigStore(string path, TimeProvider time, Func<bool> ins
             var decided = plan(found);
             return (decided.Next is { } next ? Commit(next, decided.Aside) : decided.Instead ?? Again, false);
         }
-        catch (UnauthorizedAccessException ex) when (held is null)
+        catch (Exception ex) when (held is null && ex is IOException or UnauthorizedAccessException)
         {
             return (new ConfigWrite(WriteOutcome.Retry, Error: ex), false);
         }

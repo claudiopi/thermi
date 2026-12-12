@@ -16,6 +16,8 @@ ADR 0001 planned the settings window as WPF loaded inside the overlay's process,
 - Window writes and overlay reloads both pass through one throttle: at most one every 100 ms, and the last value always goes out. A trailing-only debounce would hold the overlay back for as long as a slider moves.
 - The overlay opens the window by starting that process, from its menu or a double-click.
 
+Amended on 2026-12-12: the writers hold a lock file beside the settings, `config.json.lock`, in place of the named mutex. On Linux and macOS, .NET scopes a name without `Global\` to the session, and systemd's and launchd's thermi each run in a session of their own, apart from a terminal's `thermi-cli`. The OS lets the lock go with a writer that dies.
+
 ## What it replaces in earlier ADRs
 
 - `docs/adr/0001-architecture.md` says the settings window is WPF loaded only when it opens, inside the overlay's process. Instead, it is WPF in a process of its own.

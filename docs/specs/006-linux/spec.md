@@ -98,7 +98,7 @@ thermi runs on Linux, all of it but FPS, which spec 007 adds: a service reads th
 | `.github/workflows/ci.yml` | Jobs on Ubuntu, required by `CI gate`: Core's tests and the Linux tests, the extension's lint, the page on WebKit, and the packages built for both architectures and installed in clean containers of each distribution, from a repository the levers wrote. |
 | `docs/RELEASES.md` | The Linux checks, run on the physical Ubuntu PC and on the test machines: one per package, on GNOME, KDE Plasma and Hyprland, and one with no screen. Sway and the X11 desktops have no machine of their own: the CI's headless runs alone try them. |
 
-Logs go to `~/.local/state/thermi`, and the service's to the journal. The settings file is the same file, under `~/.config/thermi`, under the same mutex.
+Logs go to `~/.local/state/thermi`, and the service's to the journal. The settings file is the same file, under `~/.config/thermi`, under the same lock.
 
 **Rejected** here: FPS on Linux, from a Vulkan layer loaded into each game, as MangoHud does: it reaches only the games that load it, and few people play on Linux; spec 005's items already take no room where frames are not read. Spec 007 adds it since, as every Direct3D game under Proton or Wine presents through Vulkan too (`docs/adr/0032-fps-on-linux-from-a-vulkan-layer.md`).
 

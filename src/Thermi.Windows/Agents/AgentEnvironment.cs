@@ -25,7 +25,6 @@ using Thermi.Windows.Ui;
 using Thermi.Windows.Updates;
 using Thermi.Windows.Win32;
 using Thermi.Windows.Win32.Games;
-using Windows.Win32.Foundation;
 
 namespace Thermi.Windows.Agents;
 
@@ -153,9 +152,7 @@ internal sealed record AgentEnvironment(string SettingsPath, Func<ISensorFeed> S
 
     IReadOnlyList<string>? IAgentEnvironment.Events(DateTimeOffset since) => WindowsReport.Events(since);
 
-    // Only a share or a lock another process holds: any other failure is no run under way elsewhere.
-    bool IAgentEnvironment.HeldElsewhere(IOException error) =>
-        (WIN32_ERROR)(error.HResult & 0xFFFF) is WIN32_ERROR.ERROR_SHARING_VIOLATION or WIN32_ERROR.ERROR_LOCK_VIOLATION;
+    bool IAgentEnvironment.HeldElsewhere(IOException error) => LockFile.HeldElsewhere(error);
 
     /// <summary>Whether the installer put the sensors and thermi-cli alone, leaving the overlay out.</summary>
     public static bool InstalledSensorsOnly()
