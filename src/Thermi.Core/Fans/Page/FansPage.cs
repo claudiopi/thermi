@@ -48,11 +48,11 @@ public static class FansPage
         var cpu = shown is null ? null : PartLimits.Cpu(shown) ?? PartLimits.BoardCpu(shown);
         return new FansPageView(answer.On)
         {
-            Program = answer.Program,
+            Program = Stem(answer.Program),
 
             // A process is listed by its file, and a service or a unit by its own name.
             Stoppable = answer.Program is { } program && !program.EndsWith(".exe", StringComparison.OrdinalIgnoreCase),
-            Taken = answer.Program is null ? answer.Taken : null,
+            Taken = answer.Program is null ? Stem(answer.Taken) : null,
             Uncalibrated = answer.On && WaitsForCalibration(answer),
             Calibrating = Calibrating(answer, Named),
             Unsettled = answer.On && answer.Unsettled,
@@ -196,4 +196,7 @@ public static class FansPage
     // The hottest of a curve's temperatures that reads.
     private static double? Hottest(Snapshot? shown, IReadOnlyList<string> sources) =>
         shown is null ? null : sources.Select(id => SensorMap.Find(shown, id)).OfType<RawSensor>().Max(sensor => SensorMap.ReadingOf(sensor)?.Usable);
+
+    // A program by its name alone, as FanControl for its service FanControl.Service or its file FanControl.exe.
+    private static string? Stem(string? program) => program is null ? null : Path.GetFileNameWithoutExtension(program);
 }

@@ -312,7 +312,8 @@ public sealed partial class FanRules(TimeProvider time)
     }
 
     // What the choice asks, held at the floor and the safety ramp of the CPU's and the GPUs' temperatures; a header left on
-    // Auto and held for its chip takes the board's own temperatures too. A cooler's 0 % is its card's own mode: null.
+    // Auto and held for its chip takes the board's own temperatures too. A cooler asked 0 %, or under its floor by a curve, rests
+    // in its card's own mode, null, as a card's firmware runs its fan from 0 RPM, where its floor would spin it.
     private double? Target(FanSetup fan, Track track)
     {
         var floor = fan.Floor;
@@ -330,11 +331,16 @@ public sealed partial class FanRules(TimeProvider time)
             FanMode.Auto => floor,
             _ => floor,
         };
-        return fan.Cooler && asked <= 0 ? null : Math.Min(100, Math.Max(asked, Least(fan, track)));
+        return fan.Cooler && (asked <= 0 || (choice.Mode != FanMode.Fixed && asked < floor)) ? null : Math.Min(100, Math.Max(asked, Least(fan, track)));
     }
 
-    // The least a held fan runs at: its floor and the safety ramp, of the board's temperatures too for a header on Auto.
-    private double Least(FanSetup fan, Track track) => Safe(Floor(fan, track), fan.Asks ? _parts.Ramped : _parts.Ramped.Concat(_parts.Board));
+    // The least a held fan runs at: its floor and the safety ramp, of the board's temperatures too for a header on Auto, and of
+    // its own card's alone for a cooler, which the CPU's heat does not reach.
+    private double Least(FanSetup fan, Track track) => Safe(Floor(fan, track), Ramped(fan));
+
+    private IEnumerable<(double Value, double Limit)> Ramped(FanSetup fan) =>
+        fan.Cooler ? Card(fan).Where(part => Value(part.Id) is not null).Select(part => (Value(part.Id)!.Value, part.Limit))
+        : fan.Asks ? _parts.Ramped : _parts.Ramped.Concat(_parts.Board);
 
     // A header held with its chip and not yet calibrated runs as the board ran it, as thermi does not know where its fan stops.
     private static double Floor(FanSetup fan, Track track) =>

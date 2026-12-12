@@ -219,7 +219,8 @@ public sealed partial class FanControlTests
     // The board's curve, from 0 % at 20 °C, which a board's fan never runs, follows the hottest of two of its temperatures,
     // at 34 and 32 °C: it asks 14 %, under the floor, then 55 % once the second reads 75 °C, and the ramp lifts it to 74 %
     // at 94 °C, though the CPU's first core reads no number.
-    // The GPU's cooler asks 0 % at 35 °C, its card's own mode, then 22.5 % at 55 °C, under its driver's minimum.
+    // The GPU's cooler asks 0 % at 35 °C and 22.5 % at 55 °C, under its driver's minimum, both its card's own mode, then 37.5 % at
+    // 65 °C, which the CPU's ramp does not lift, as a cooler follows its own card's alone.
     private static Held CurveUnderFloor(Board board, CalibratedFan? calibration)
     {
         board.Values[IntelFirstCore] = double.NaN;
@@ -234,10 +235,10 @@ public sealed partial class FanControlTests
         return new Held([Kept(board, IntelControl, curve, calibration), held])
         {
             Cpu = [(1, 50), (10, 94)],
-            Duties = [(4, 0, 35), (5, 0, 55), (10, 0, 74), (4, 1, null), (5, 1, GpuMinimum), (10, 1, 72)],
+            Duties = [(4, 0, 35), (5, 0, 55), (10, 0, 74), (4, 1, null), (5, 1, null), (10, 1, 37.5)],
             Change = second =>
             {
-                board.Values[GpuCore] = second < 5 ? 35 : 55;
+                board.Values[GpuCore] = second < 5 ? 35 : second < 10 ? 55 : 65;
                 board.Values[IntelOtherBoardTemperature] = second < 5 ? 32 : 75;
             },
         };
