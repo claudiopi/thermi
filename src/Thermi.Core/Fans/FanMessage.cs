@@ -161,11 +161,17 @@ public static class FanSwitch
 
     public static bool IsOn(object? value) => value is int on && on == 1;
 
-    /// <summary>What <see cref="Taken"/> holds, each known fan program's service with its start; none for anything else.</summary>
+    /// <summary>
+    /// What <see cref="Taken"/> holds, each known fan program's service with its start; none for anything else, nor for a
+    /// path or an option, which the OS's service manager would take as more than a name.
+    /// </summary>
     public static IReadOnlyList<(string Name, string Start)> TakenOf(object? value) =>
         value is not string text ? []
         : [.. text.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(pair => pair.Split('=', 2))
-            .Where(pair => pair.Length == 2 && pair[1].Length > 0 && FanRules.IsFanProgram(pair[0])).Select(pair => (pair[0], pair[1]))];
+            .Where(pair => pair.Length == 2 && pair[1].Length > 0 && IsName(pair[0]) && FanRules.IsFanProgram(pair[0]))
+            .Select(pair => (pair[0], pair[1]))];
+
+    private static bool IsName(string name) => !name.StartsWith('-') && name.IndexOfAny(['/', '\\']) < 0;
 
     public static string TakenText(IEnumerable<(string Name, string Start)> taken) =>
         string.Join(';', taken.Select(each => $"{each.Name}={each.Start}"));

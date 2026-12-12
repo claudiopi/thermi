@@ -99,7 +99,8 @@ public sealed partial class RepoRulesTests
         ["Thermi.Sensors.Linux/Fans/FanControl.Hold.cs"] = "FanControl's holds and give-backs of hwmon's pwm files, beside it",
         ["Thermi.Sensors.Linux/Fans/FanLoop.cs"] = "the Linux service's fans' thread, which tells systemd's watchdog each second",
         ["Thermi.Sensors.Linux/Fans/FanPrograms.cs"] = "the fan programs running as systemd's units, from the invocations systemd keeps under /run",
-        ["Thermi.Sensors.Linux/Fans/FanVerbs.cs"] = "fans on, off and calibrate: /etc/thermi/fans and the unit's start at boot, through systemctl",
+        ["Thermi.Sensors.Linux/Fans/FanVerbs.cs"] = "fans on, off, calibrate, take and give-back: /etc/thermi/fans, the unit's start at boot"
+            + " and a fan program's unit, through systemctl",
         ["Thermi.Sensors.Linux/Fans/FansSocket.cs"] = "the fans' Unix socket systemd hands the service, and logind's session of each client",
         ["Thermi.Sensors.Linux/Fans/FansStore.cs"] = "fans.json in the state folder systemd makes the Linux service, with Unix modes only its user reads",
         ["Thermi.Sensors.Linux/Updates/UpdatesVerbs.cs"] = "the updates verbs: apt's or dnf's repository file and unattended-upgrades' drop-in, as root",

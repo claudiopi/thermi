@@ -3559,7 +3559,7 @@
     <value>Stop {0} and let thermi run the fans</value>
   </data>
   <data name="FanText.ProgramTaken" xml:space="preserve">
-    <value>thermi stopped {0} and runs the fans. {0} starts again when you give the fans back.</value>
+    <value>thermi stopped {0}. {0} starts again when you give the fans back.</value>
   </data>
   <data name="FanText.GiveBackProgram" xml:space="preserve">
     <value>Give back to {0}</value>

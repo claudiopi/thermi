@@ -16,14 +16,20 @@ internal interface IFanServices
     /// <summary>Has the service start as <paramref name="start"/> says, a start type as <see cref="Running"/> names it.</summary>
     void Starts(string name, string start);
 
-    /// <summary>Stops the service and waits until it stopped; false when it did not.</summary>
+    /// <summary>Stops the service and waits until it stopped; false when it did not, or another running service depends on it.</summary>
     bool Stop(string name);
 
     /// <summary>Starts the service, where it stopped.</summary>
     void Start(string name);
+
+    /// <summary>Whether Windows still has the service.</summary>
+    bool Exists(string name);
 }
 
-/// <summary>Windows' own, by the service control manager: the elevated mode runs as SYSTEM, which may change any service.</summary>
+/// <summary>
+/// Windows' own, by the service control manager: the elevated mode runs as SYSTEM, which may change any service, so each
+/// is matched by its service name alone, the name <see cref="FanSwitch.TakenOf"/> takes back, and none stops what depends on it.
+/// </summary>
 internal sealed class WindowsFanServices : IFanServices
 {
     private static readonly TimeSpan Wait = TimeSpan.FromSeconds(30);
@@ -35,8 +41,7 @@ internal sealed class WindowsFanServices : IFanServices
         {
             using (service)
             {
-                if (service.Status != ServiceControllerStatus.Stopped
-                    && (FanRules.IsFanProgram(service.ServiceName) || FanRules.IsFanProgram(service.DisplayName)))
+                if (service.Status != ServiceControllerStatus.Stopped && FanRules.IsFanProgram(service.ServiceName))
                 {
                     running.Add((service.ServiceName, service.StartType.ToString()));
                 }
@@ -84,13 +89,13 @@ internal sealed class WindowsFanServices : IFanServices
         {
             if (service.Status != ServiceControllerStatus.Stopped)
             {
-                service.Stop();
+                service.Stop(stopDependentServices: false);
                 service.WaitForStatus(ServiceControllerStatus.Stopped, Wait);
             }
 
             return true;
         }
-        catch (System.ServiceProcess.TimeoutException)
+        catch (Exception ex) when (ex is System.ServiceProcess.TimeoutException or InvalidOperationException)
         {
             return false;
         }
@@ -104,6 +109,15 @@ internal sealed class WindowsFanServices : IFanServices
             service.Start();
         }
     }
+
+    public bool Exists(string name) =>
+        ServiceController.GetServices().Any(service =>
+        {
+            using (service)
+            {
+                return string.Equals(service.ServiceName, name, StringComparison.OrdinalIgnoreCase);
+            }
+        });
 
     private static void Close(SC_HANDLE handle)
     {

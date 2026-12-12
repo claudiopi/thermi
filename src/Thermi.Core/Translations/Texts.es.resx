@@ -3616,7 +3616,7 @@
     <value>Detener {0} y dejar que thermi maneje los ventiladores</value>
   </data>
   <data name="FanText.ProgramTaken" xml:space="preserve">
-    <value>thermi detuvo {0} y maneja los ventiladores. {0} vuelve a arrancar cuando le devuelvas los ventiladores.</value>
+    <value>thermi detuvo {0}. {0} vuelve a arrancar cuando le devuelvas los ventiladores.</value>
   </data>
   <data name="FanText.GiveBackProgram" xml:space="preserve">
     <value>Devolvérselos a {0}</value>

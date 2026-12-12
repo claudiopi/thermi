@@ -45,7 +45,12 @@ public sealed partial class FanControlTests
         pc.Seconds(1);
         var taken = pc.Service.Answer(new FanMessage(FanMessageKind.Read));
         Assert.Equal((null, "FanControl.Service", "Manual", true), (taken.Program, taken.Taken, pc.Starts["FanControl.Service"], pc.Duty(1) is not null));
+
+        // A taken service since uninstalled leaves the list, and one no fan program's is never started, whoever wrote it.
+        pc.Starts["Spooler"] = "Automatic";
+        pc.Values[FanSwitch.Taken] = $"{pc.Values[FanSwitch.Taken]};ArgusMonitor=Automatic;Spooler=Disabled";
         Assert.Equal(0, FanVerbs.Run(FanVerbs.GiveBack, pc.Elevated));
+        Assert.Equal(("Automatic", null), (pc.Starts["Spooler"], pc.Values[FanSwitch.Taken]));
         pc.Seconds(1);
         var given = pc.Service.Answer(new FanMessage(FanMessageKind.Read));
         Assert.Equal(("FanControl.Service", null, "Automatic", null), (given.Program, given.Taken, pc.Starts["FanControl.Service"], pc.Duty(1)));
@@ -323,7 +328,8 @@ public sealed partial class FanControlTests
         public IReadOnlyList<(string Name, string Start)> Running() =>
             [.. pc.Programs.Where(pc.Starts.ContainsKey).Select(name => (name, pc.Starts[name]))];
 
-        public void Starts(string name, string start) => pc.Starts[name] = start;
+        // As Windows', a service it no longer has throws.
+        public void Starts(string name, string start) => pc.Starts[Known(name)] = start;
 
         public bool Stop(string name)
         {
@@ -331,6 +337,10 @@ public sealed partial class FanControlTests
             return true;
         }
 
-        public void Start(string name) => pc.Programs = [.. pc.Programs, name];
+        public void Start(string name) => pc.Programs = [.. pc.Programs, Known(name)];
+
+        public bool Exists(string name) => pc.Starts.ContainsKey(name);
+
+        private string Known(string name) => Exists(name) ? name : throw new InvalidOperationException($"No service {name}.");
     }
 }

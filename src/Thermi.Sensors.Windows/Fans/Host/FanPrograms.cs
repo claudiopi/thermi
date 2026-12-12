@@ -6,7 +6,8 @@ namespace Thermi.Sensors.Windows.Fans.Host;
 
 /// <summary>
 /// The known fan programs running, as processes or as services, each by its name, which the fan rules match: while one
-/// runs, every fan is given back to it, never fought over.
+/// runs, every fan is given back to it, never fought over. A service by its service name, as the elevated mode's "Stop"
+/// stops it.
 /// </summary>
 internal static class FanPrograms
 {
@@ -18,8 +19,7 @@ internal static class FanPrograms
         {
             using (service)
             {
-                if (service.Status != ServiceControllerStatus.Stopped
-                    && (FanRules.IsFanProgram(service.ServiceName) || FanRules.IsFanProgram(service.DisplayName)))
+                if (service.Status != ServiceControllerStatus.Stopped && FanRules.IsFanProgram(service.ServiceName))
                 {
                     running.Add(service.ServiceName);
                 }

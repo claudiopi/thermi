@@ -87,7 +87,7 @@ public sealed partial class FanControlTests
     }
 
     // A fan program's unit, enabled and running, which "Stop" stops and disables for thermi, keeping that it was enabled,
-    // and "Give back" enables and starts again.
+    // and "Give back" enables and starts again, dropping a taken unit systemd no longer has.
     private static async Task TakenAndGivenBackAsync(Container pc, CancellationToken cancel)
     {
         await pc.MustAsync(
@@ -97,7 +97,8 @@ public sealed partial class FanControlTests
         const string State = "systemctl is-enabled fancontrol.service; systemctl is-active fancontrol.service; grep -h FansTaken /etc/thermi/fans || echo none";
         await pc.MustAsync("/usr/lib/thermi/thermi-sensors fans take", cancel);
         var taken = await pc.MustAsync(State, cancel);
-        await pc.MustAsync("/usr/lib/thermi/thermi-sensors fans give-back", cancel);
+        await pc.MustAsync(
+            "sed -i 's/^FansTaken=.*/&;coolercontrold.service=enabled/' /etc/thermi/fans && /usr/lib/thermi/thermi-sensors fans give-back", cancel);
         var given = await pc.MustAsync(State, cancel);
         Assert.Equal(("disabled\ninactive\nFansTaken=fancontrol.service=enabled", "enabled\nactive\nnone"), (taken.Trim(), given.Trim()));
     }

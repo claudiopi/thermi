@@ -78,8 +78,13 @@ internal static class FanVerbs
             return 2;
         }
 
-        // Calibrating turns fan control on too, so the page's one prompt does both, as taking does.
         var now = FanSwitchFile.Read(FanSwitchFile.Path);
+        if (verb == "give-back")
+        {
+            return await GiveBackAsync(now, error, stop);
+        }
+
+        // Calibrating turns fan control on too, so the page's one prompt does both, as taking does.
         var taken = FanSwitch.TakenOf(now.Taken);
         var running = verb == "take" ? await RunningAsync(error, stop) : [];
         var next = verb switch
@@ -87,7 +92,6 @@ internal static class FanVerbs
             "on" => now with { On = true },
             "off" => now with { On = false },
             "take" => now with { On = true, Taken = FanSwitch.TakenText(taken.Concat(running.Where(unit => !taken.Any(each => each.Name == unit.Name)))) },
-            "give-back" => now with { Taken = "" },
             _ => now with { On = true, Calibration = now.Calibration + 1 },
         };
         if (!Write(next))
@@ -97,7 +101,7 @@ internal static class FanVerbs
         }
 
         var code = 0;
-        foreach (var args in Calls(verb, taken, running))
+        foreach (var args in Calls(verb, running))
         {
             code = Math.Max(code, await SystemctlAsync(args, error, stop));
         }
@@ -105,14 +109,37 @@ internal static class FanVerbs
         return code;
     }
 
-    // A unit that was enabled is disabled as it stops, so it never starts at boot while thermi runs the fans, and enabled again.
-    private static string[][] Calls(string verb, IReadOnlyList<(string Name, string Start)> taken, List<(string Name, string Start)> running) => verb switch
+    // A unit that was enabled is disabled as it stops, so it never starts at boot while thermi runs the fans.
+    private static string[][] Calls(string verb, List<(string Name, string Start)> running) => verb switch
     {
         "off" => [["disable", Unit]],
-        "give-back" => [.. taken.Select(unit => unit.Start == Enabled ? new[] { "enable", "--now", unit.Name } : ["start", unit.Name])],
-        "take" => [.. running.Select(unit => unit.Start == Enabled ? new[] { "disable", "--now", unit.Name } : ["stop", unit.Name]), ["enable", "--now", Unit]],
+        "take" => [
+            .. running.Select(unit => unit.Start == Enabled ? new[] { "disable", "--now", "--", unit.Name } : ["stop", "--", unit.Name]),
+            ["enable", "--now", Unit]],
         _ => [["enable", "--now", Unit]],
     };
+
+    // Each unit leaves the list once it started, or once systemd no longer has it, so one that fails keeps its way back.
+    private static async Task<int> GiveBackAsync(FanSwitchValues now, TextWriter error, CancellationToken stop)
+    {
+        var kept = new List<(string Name, string Start)>();
+        foreach (var unit in FanSwitch.TakenOf(now.Taken))
+        {
+            string[] args = unit.Start == Enabled ? ["enable", "--now", "--", unit.Name] : ["start", "--", unit.Name];
+            if (await SystemctlAsync(args, error, stop) != 0 && await SystemctlAsync(["cat", "--", unit.Name], error, stop) == 0)
+            {
+                kept.Add(unit);
+            }
+        }
+
+        if (!Write(now with { Taken = FanSwitch.TakenText(kept) }))
+        {
+            await error.WriteLineAsync($"{FanSwitchFile.Path} could not be written.");
+            return 1;
+        }
+
+        return kept.Count == 0 ? 0 : 1;
+    }
 
     // Each known fan program's unit running, with whether it starts at boot, as "Give back" restores it.
     private static async Task<List<(string Name, string Start)>> RunningAsync(TextWriter error, CancellationToken stop)
@@ -120,7 +147,7 @@ internal static class FanVerbs
         var running = new List<(string Name, string Start)>();
         foreach (var unit in FanPrograms.Running())
         {
-            running.Add((unit, await SystemctlAsync(["--quiet", "is-enabled", unit], error, stop) == 0 ? Enabled : "disabled"));
+            running.Add((unit, await SystemctlAsync(["--quiet", "is-enabled", "--", unit], error, stop) == 0 ? Enabled : "disabled"));
         }
 
         return running;

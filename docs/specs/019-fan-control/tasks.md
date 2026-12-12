@@ -35,5 +35,6 @@ Each step's layer: A1 to A4 in `Thermi.Tests`, on Core's `Fans` over the fans of
 
 ## B6. Checks and docs
 
-- [ ] T13. `docs/RELEASES.md`'s "Fan control" on both test PCs, the Gigabyte one with FanControl exited and its service stopped, "Fan control on Linux" on the physical Linux PC, and "Costs at rest" with a fan held and no overlay (R1, R4, R17, R21, R22).
+- [x] T15. "Stop <program>" and "Give back to <program>": the elevated mode's `fans-take` and `fans-give-back`, `thermi-sensors fans take|give-back` on Linux, the service's answer of the program taken, and the page's two buttons, in A5, A7 and A9 (R27).
+- [ ] T13. `docs/RELEASES.md`'s "Fan control" on both test PCs, the Gigabyte one with FanControl exited and its service stopped, "Fan control on Linux" on the physical Linux PC, and "Costs at rest" with a fan held and no overlay (R1, R4, R17, R21, R22, R27).
 - [ ] T14. The docs the code makes false: `README.md`, which says thermi never changes fan speeds, `SECURITY.md`, whose service reads no input, `docs/agents/README.md`, `docs/ARCHITECTURE.md`, `docs/PRIVACY.md`, ADR 0044 accepted, the projects' READMEs, and `AGENTS.md`'s map and budgets.

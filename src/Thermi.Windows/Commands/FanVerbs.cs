@@ -44,7 +44,7 @@ internal static class FanVerbs
                     done = Took(values);
                     break;
                 case GiveBack:
-                    GaveBack(values);
+                    done = GaveBack(values);
                     break;
                 default:
                     // Calibrating turns fan control on too, so the page's one prompt does both.
@@ -90,16 +90,29 @@ internal static class FanVerbs
         return stopped;
     }
 
-    // The switch stays as it is: a program running has every fan given back to it anyway.
-    private static void GaveBack(FanValues values)
+    // Each leaves the list once it started, or once Windows no longer has it, so one that fails keeps its way back and
+    // none stops the others. The switch stays as it is: a program running has every fan given back to it anyway.
+    private static bool GaveBack(FanValues values)
     {
+        var kept = new List<(string Name, string Start)>();
         foreach (var (name, start) in FanSwitch.TakenOf(values.Read(FanSwitch.Taken)))
         {
-            values.Services.Starts(name, start);
-            values.Services.Start(name);
+            try
+            {
+                values.Services.Starts(name, start);
+                values.Services.Start(name);
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception)
+            {
+                if (values.Services.Exists(name))
+                {
+                    kept.Add((name, start));
+                }
+            }
         }
 
-        values.Text(FanSwitch.Taken, null);
+        values.Text(FanSwitch.Taken, kept.Count == 0 ? null : FanSwitch.TakenText(kept));
+        return kept.Count == 0;
     }
 }
 
