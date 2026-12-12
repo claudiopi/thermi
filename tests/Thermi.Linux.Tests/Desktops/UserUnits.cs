@@ -60,8 +60,7 @@ internal sealed partial class UserUnits
     {
         var units = Directory.CreateDirectory(Path.Combine(session.Variables["XDG_CONFIG_HOME"], "systemd", "user")).FullName;
         await Settings.AfterTheFirstAsync(session, cancel).ConfigureAwait(false);
-        // Unmeasured: coverage's hits of a program are written as each process ends, those of one session one at a time, and
-        // a unit runs in a session of its own, whose writing a process of the tests' waits for only half a second, then fails.
+        // Unmeasured: coverage's exit-time write is serialised only within a session, and a unit's session meets the others at a lock tried 0.5 s.
         var fifo = await WriteUnitsAsync(session, units, program ?? Built.Unmeasured, cancel).ConfigureAwait(false);
         // Each start of the unit opens the pipe again, and each end closes it: cat reads it from each open to that close.
         var trace = await session.StartAsync("sh", ["-c", "while :; do cat \"$0\"; done", fifo], cancel: cancel).ConfigureAwait(false);

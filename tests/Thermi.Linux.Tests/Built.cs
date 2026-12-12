@@ -10,8 +10,8 @@ internal static class Built
     public static string Program(string name) => Path.Combine(AppContext.BaseDirectory, name);
 
     /// <summary>
-    /// <c>thermi</c> as its own project's build put it, where coverage, which measures the programs beside the tests, never
-    /// writes its hits: what runs in a session of its own, as a unit of the tests' systemd does.
+    /// <c>thermi</c> as its own project's build put it, which coverage never measures (it measures the copy beside the tests):
+    /// for what runs in a session of its own, where coverage's exit-time write fails.
     /// </summary>
     public static string Unmeasured { get; } =
         Path.Combine(Root, "src", "Thermi.Linux", Path.GetRelativePath(Path.Combine(Root, "tests", "Thermi.Linux.Tests"), AppContext.BaseDirectory), "thermi");
