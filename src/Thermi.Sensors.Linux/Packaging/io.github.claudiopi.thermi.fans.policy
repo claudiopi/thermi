@@ -2,13 +2,14 @@
 <!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
  "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
 <!-- "thermi controls the fans" (docs/adr/0044-fans-are-set-by-the-sensor-service-within-limits-it-keeps.md): pkexec runs
-     thermi-sensors fans on, off or calibrate as root behind an administrator's password, every time, as nothing else may
-     turn fan control on or off. Each verb writes /etc/thermi/fans and takes nothing else. -->
+     thermi-sensors fans on, off, calibrate, take or give-back as root behind an administrator's password, every time, as
+     nothing else may turn fan control on or off, or stop a fan program's unit for it. Each verb writes /etc/thermi/fans and
+     takes nothing else. -->
 <policyconfig>
   <vendor>thermi</vendor>
   <vendor_url>https://github.com/claudiopi/thermi</vendor_url>
   <action id="io.github.claudiopi.thermi.fans">
-    <description>Turn thermi's control of the fans on or off, or calibrate them</description>
+    <description>Turn thermi's control of the fans on or off, calibrate them, or stop a fan program for thermi</description>
     <message>thermi needs an administrator to change who controls this PC's fans</message>
     <defaults>
       <allow_any>auth_admin</allow_any>

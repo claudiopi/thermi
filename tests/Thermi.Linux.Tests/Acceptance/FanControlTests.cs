@@ -80,6 +80,29 @@ public sealed partial class FanControlTests
         var died = await ModesAsync(pc, chip, cancel);
 
         Assert.True(died == GivenBack, $"The unit's stop after the service died gave back {died}");
+        if (way == Way.Restarted)
+        {
+            await TakenAndGivenBackAsync(pc, cancel);
+        }
+    }
+
+    // A fan program's unit, enabled and running, which "Stop" stops and disables for thermi, keeping that it was enabled,
+    // and "Give back" enables and starts again, dropping a taken unit systemd no longer has.
+    private static async Task TakenAndGivenBackAsync(Container pc, CancellationToken cancel)
+    {
+        await pc.MustAsync(
+            "printf '[Service]\\nExecStart=/usr/bin/sleep infinity\\n[Install]\\nWantedBy=multi-user.target\\n' > /etc/systemd/system/fancontrol.service"
+            + " && systemctl daemon-reload && systemctl enable --now fancontrol.service",
+            cancel);
+        // systemctl answers a disabled or inactive unit with an exit code of its own, which the container's -e would stop at.
+        const string State = "systemctl is-enabled fancontrol.service || true; systemctl is-active fancontrol.service || true;"
+            + " grep -h FansTaken /etc/thermi/fans || echo none";
+        await pc.MustAsync("/usr/lib/thermi/thermi-sensors fans take", cancel);
+        var taken = await pc.MustAsync(State, cancel);
+        await pc.MustAsync(
+            "sed -i 's/^FansTaken=.*/&;coolercontrold.service=enabled/' /etc/thermi/fans && /usr/lib/thermi/thermi-sensors fans give-back", cancel);
+        var given = await pc.MustAsync(State, cancel);
+        Assert.Equal(("disabled\ninactive\nFansTaken=fancontrol.service=enabled", "enabled\nactive\nnone"), (taken.Trim(), given.Trim()));
     }
 
     // The automatic mode as found, the manual duty above the floor as found, and the one under it at full.

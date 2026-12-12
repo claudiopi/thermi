@@ -49,6 +49,10 @@ public static class FansPage
         return new FansPageView(answer.On)
         {
             Program = answer.Program,
+
+            // A process is listed by its file, and a service or a unit by its own name.
+            Stoppable = answer.Program is { } program && !program.EndsWith(".exe", StringComparison.OrdinalIgnoreCase),
+            Taken = answer.Program is null ? answer.Taken : null,
             Uncalibrated = answer.On && WaitsForCalibration(answer),
             Calibrating = Calibrating(answer, Named),
             Unsettled = answer.On && answer.Unsettled,

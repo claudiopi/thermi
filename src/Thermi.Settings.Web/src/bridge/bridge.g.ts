@@ -199,7 +199,7 @@ export type FanState = 'auto' | 'held' | 'held-with-chip' | 'checking' | 'temper
 
 export type FanSwitchAnswer = 'done' | 'refused' | 'failed';
 
-export type FanSwitchAsk = 'on' | 'off' | 'calibrate';
+export type FanSwitchAsk = 'on' | 'off' | 'calibrate' | 'take' | 'give-back';
 
 export interface FanTemperature {
   id: string;
@@ -220,6 +220,8 @@ export interface FansPageView {
   on: boolean;
   blocked?: FansBlocked;
   program?: string;
+  stoppable: boolean;
+  taken?: string;
   uncalibrated: boolean;
   calibrating?: FansCalibrating;
   unsettled: boolean;

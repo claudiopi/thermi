@@ -42,6 +42,15 @@ public enum FanText
     /// <summary>The notice while a known fan program, {0}, runs.</summary>
     ProgramRunning,
 
+    /// <summary>The notice's button while {0} runs as a service, behind the prompt.</summary>
+    TakeProgram,
+
+    /// <summary>The notice once "Stop" stopped {0}, while it is not running.</summary>
+    ProgramTaken,
+
+    /// <summary>That notice's button, behind the prompt.</summary>
+    GiveBackProgram,
+
     /// <summary>The notice while fans wait for their calibration.</summary>
     Uncalibrated,
 

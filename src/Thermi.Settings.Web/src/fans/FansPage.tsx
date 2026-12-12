@@ -40,27 +40,63 @@ function switchKey(view: FansPageView): TextKey {
 interface NoticeProps {
   view: FansPageView;
   said: TextKey | null;
-  onCalibrate: () => void;
+  busy: boolean;
+  onAsk: (what: FanSwitchAsk) => void;
 }
 
 /**
  * At most one block under the switch: the calibration under way or waiting for the PC to settle, what the prompt ended in, a
- * fan program, a calibration that stopped as the PC never settled, or the calibration still due.
+ * fan program, with its stop where it runs as a service, the program thermi stopped, with its give-back, a calibration that
+ * stopped as the PC never settled, or the calibration still due.
  */
-function Notice({ view, said, onCalibrate }: NoticeProps) {
+function Notice({ view, said, busy, onAsk }: NoticeProps) {
   const t = useText();
   const calibrating = view.calibrating ?? null;
   if (calibrating !== null) {
     return <Calibrating calibrating={calibrating} />;
   }
-  const program = view.program ?? null;
+  const bar = programBar(view);
+  // A prompt refused keeps the program's own action beside it, to ask again.
+  const action = bar?.ask === undefined ? undefined : <ProgramAsk program={bar.program} ask={bar.ask} busy={busy} onAsk={onAsk} />;
   const notice =
-    said !== null ? <InfoBar intent="warning" message={t(said)} />
-    : program !== null ? <InfoBar intent="info" message={t('FanText.ProgramRunning', program)} />
-    : view.unsettled ? <Unsettled onCalibrate={onCalibrate} />
+    said !== null ? <InfoBar intent="warning" message={t(said)} actions={action} />
+    : bar !== null ? <InfoBar intent="info" message={t(bar.message, bar.program)} actions={action} />
+    : view.unsettled ? <Unsettled onCalibrate={() => onAsk('calibrate')} />
     : view.uncalibrated ? <InfoBar intent="info" title={t('FanText.CalibrateTitle')} message={t('FanText.Uncalibrated')} />
     : null;
   return notice === null ? null : <div role="status">{notice}</div>;
+}
+
+interface ProgramBar {
+  program: string;
+  message: TextKey;
+  ask: 'take' | 'give-back' | undefined;
+}
+
+interface ProgramAskProps {
+  program: string;
+  ask: 'take' | 'give-back';
+  busy: boolean;
+  onAsk: (what: FanSwitchAsk) => void;
+}
+
+const programAsks = { take: 'FanText.TakeProgram', 'give-back': 'FanText.GiveBackProgram' } as const;
+
+function ProgramAsk({ program, ask, busy, onAsk }: ProgramAskProps) {
+  const t = useText();
+  return (
+    <Button shield disabled={busy} onClick={() => onAsk(ask)}>
+      {t(programAsks[ask], program)}
+    </Button>
+  );
+}
+
+// A fan program that runs, which a service's stops for thermi, or the one thermi stopped, which it gives back.
+function programBar(view: FansPageView): ProgramBar | null {
+  if (view.program != null) {
+    return { program: view.program, message: 'FanText.ProgramRunning', ask: view.stoppable ? 'take' : undefined };
+  }
+  return view.taken == null ? null : { program: view.taken, message: 'FanText.ProgramTaken', ask: 'give-back' };
 }
 
 function Calibrating({ calibrating }: { calibrating: FansCalibrating }) {
@@ -269,7 +305,7 @@ export function FansPage({ version, open = null }: FansPageProps) {
               />
             </CardRow>
           </Card>
-          <Notice view={view} said={said} onCalibrate={() => void ask('calibrate')} />
+          <Notice view={view} said={said} busy={busy} onAsk={(what) => void ask(what)} />
           {/* Listed while off too, each with its speed, so the person sees what turning it on lets them choose for. */}
           {listed.length > 0 && (
             <Card>

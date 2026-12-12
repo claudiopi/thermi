@@ -31,8 +31,8 @@
     },
     {
       "id": "A5",
-      "covers": ["R1", "R12", "R15", "R17", "R22"],
-      "description": "Given the Windows service over a fake chip that saves a header at its first write and restores it on SetDefault and Close, as the LibreHardwareMonitor thermi pins does, a client's read while fan control is off lists the board's fan on its own mode and writes nothing; then with fan control turned on through the elevated mode's value, when it holds a fan for a table of (Windows' stop while another program holds the bus, an update's switch, fan control turned off, a resume or a sleep during a calibration, an unhandled exception while the bus is held), then each gives the fan back to the board's own mode and logs it, the stop and the failure trying again until it lands, a resume sets it again after 5 s, a sleep sets the calibrating fan to 100 % before the PC sleeps and never back to the calibration's duty, and the service reads each second with no client while control is on; and, turned on while a fan program runs, by a step, at once or as the service starts, its first answer names the program and holds no fan.",
+      "covers": ["R1", "R12", "R15", "R17", "R22", "R27"],
+      "description": "Given the Windows service over a fake chip that saves a header at its first write and restores it on SetDefault and Close, as the LibreHardwareMonitor thermi pins does, a client's read while fan control is off lists the board's fan on its own mode and writes nothing; then with fan control turned on through the elevated mode's value, when it holds a fan for a table of (Windows' stop while another program holds the bus, an update's switch, fan control turned off, a resume or a sleep during a calibration, an unhandled exception while the bus is held), then each gives the fan back to the board's own mode and logs it, the stop and the failure trying again until it lands, a resume sets it again after 5 s, a sleep sets the calibrating fan to 100 % before the PC sleeps and never back to the calibration's duty, and the service reads each second with no client while control is on; and, turned on while a fan program runs, by a step, at once or as the service starts, its first answer names the program and holds no fan; and \"Stop\" stops a fan program's service, starting it by hand until given back, turns control on and names it, and \"Give back\" starts it as it started.",
       "check": "EveryWayOutGivesTheFansBack",
       "passes": true
     },
@@ -45,8 +45,8 @@
     },
     {
       "id": "A7",
-      "covers": ["R12", "R13", "R14", "R21"],
-      "description": "Given the Linux service run by systemd in a container with the .deb installed, as a user manager cannot apply the unit's bounding set and kernel protections, its unit as shipped but for a drop-in that names a recorded hwmon tree whose pwm files it may write, when it holds a fan for a table of (a stop, a kill then a restart, the unit's stop alone after the service died, a found mode manual under the floor, hwmon numbers changed while it runs), then it holds the fan again where its chip went and each writes back the pwm_enable and pwm found, by device path and name, and the low manual mode goes to full.",
+      "covers": ["R12", "R13", "R14", "R21", "R27"],
+      "description": "Given the Linux service run by systemd in a container with the .deb installed, as a user manager cannot apply the unit's bounding set and kernel protections, its unit as shipped but for a drop-in that names a recorded hwmon tree whose pwm files it may write, when it holds a fan for a table of (a stop, a kill then a restart, the unit's stop alone after the service died, a found mode manual under the floor, hwmon numbers changed while it runs), then it holds the fan again where its chip went and each writes back the pwm_enable and pwm found, by device path and name, and the low manual mode goes to full; and \"Stop\" disables and stops an enabled fan program's unit, keeping that it was enabled, and \"Give back\" enables and starts it again.",
       "check": "LinuxGivesBackWhatItFound",
       "passes": true
     },
@@ -59,8 +59,8 @@
     },
     {
       "id": "A9",
-      "covers": ["R2", "R17"],
-      "description": "Given the settings window's page with the bridge's fans as the real one answers them, when it shows a table of (a known fan program running, a Gigabyte board after a crash with a header it lost, fans not calibrated yet, a Mac, a board's or a card's fan made a custom curve), then each state shows its reason and its one action, the Gigabyte board offering to give control back and the lost header asking for a restart, each fan not calibrated offering its calibration, behind the prompt, in place of a choice it does not run, a Mac listing its fans with nothing to set, the fan's choice reads Custom, the curve, dragged, moved by keys, typed, added to or cut, holds at the floor drawn on it and never falls as it warms, each duty says its speed once calibrated, a card's 0 % reads 0, its own mode, the header with no fan is folded, the other fan's row names the curve it shares and follows each change to it, and each change is sent once.",
+      "covers": ["R2", "R17", "R27"],
+      "description": "Given the settings window's page with the bridge's fans as the real one answers them, when it shows a table of (a known fan program running, a Gigabyte board after a crash with a header it lost, fans not calibrated yet, a Mac, a board's or a card's fan made a custom curve), then each state shows its reason and its one action, a fan program's service offering to stop for thermi and then to be given back, the Gigabyte board offering to give control back and the lost header asking for a restart, each fan not calibrated offering its calibration, behind the prompt, in place of a choice it does not run, a Mac listing its fans with nothing to set, the fan's choice reads Custom, the curve, dragged, moved by keys, typed, added to or cut, holds at the floor drawn on it and never falls as it warms, each duty says its speed once calibrated, a card's 0 % reads 0, its own mode, the header with no fan is folded, the other fan's row names the curve it shares and follows each change to it, and each change is sent once.",
       "check": "TheFansPageSetsACurveWithinItsFloor",
       "passes": true
     },

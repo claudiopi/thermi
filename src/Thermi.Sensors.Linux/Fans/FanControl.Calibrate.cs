@@ -86,6 +86,7 @@ internal sealed partial class FanControl
                     _shown,
                     _full.Contains(header.Control) ? FanState.NoWayBack : _states.GetValueOrDefault(header.Control, FanState.Auto)))],
                 Program = _switch.On || _states.ContainsValue(FanState.FanProgram) ? _program : null,
+                Taken = FanSwitch.TakenOf(_switch.Taken).Select(each => each.Name).FirstOrDefault(),
                 Calibrating = _calibrations.Progress,
                 Unsettled = _calibrations.Unsettled,
             };

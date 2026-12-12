@@ -22,8 +22,19 @@ const shows: { name: string; fans: FansScene; then: (main: Locator, page: Page) 
     fans: 'program',
     then: async (main) => {
       await expect(main.getByRole('switch', { name: text('FanText.Switch') })).toBeChecked();
-      await expect(main.getByRole('status').filter({ hasText: 'FanControl' })).toBeVisible();
+      const program = main.getByRole('status').filter({ hasText: 'FanControl' });
+      await expect(program).toBeVisible();
       await expect(choiceOf(main, fan1).getByRole('radio').first()).toBeDisabled();
+
+      // Its service stops for thermi behind the prompt, which the person refuses first, and starts again when given back.
+      const take = main.getByRole('status').getByRole('button', { name: text('FanText.TakeProgram', 'FanControl') });
+      await take.click();
+      await expect(main.getByRole('status').filter({ hasText: text('FanText.Refused') })).toBeVisible();
+      await take.click();
+      await expect(main.getByRole('status').filter({ hasText: text('FanText.ProgramTaken', 'FanControl') })).toBeVisible();
+      await expect(choiceOf(main, fan1).getByRole('radio').first()).toBeEnabled();
+      await main.getByRole('button', { name: text('FanText.GiveBackProgram', 'FanControl') }).click();
+      await expect(program).toBeVisible();
     },
   },
   {

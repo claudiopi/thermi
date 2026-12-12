@@ -28,6 +28,12 @@ public enum FanSwitchAsk
     On,
     Off,
     Calibrate,
+
+    /// <summary>Stops the known fan programs' services that run, has them start by hand, and turns fan control on.</summary>
+    Take,
+
+    /// <summary>Has each service "Take" stopped start as it did, and starts it.</summary>
+    GiveBack,
 }
 
 /// <summary>How the OS's prompt for the switch ended.</summary>
@@ -51,6 +57,12 @@ public sealed record FansPageView(bool On)
     public FansBlocked? Blocked { get; init; }
 
     public string? Program { get; init; }
+
+    /// <summary>The program running is a service or a unit, which "Stop" stops; one that runs only as a process, the person closes.</summary>
+    public bool Stoppable { get; init; }
+
+    /// <summary>The program "Stop" stopped, while none runs, which "Give back" starts again.</summary>
+    public string? Taken { get; init; }
 
     /// <summary>Fan control is on, and a fan offered waits for its calibration before thermi sets it.</summary>
     public bool Uncalibrated { get; init; }

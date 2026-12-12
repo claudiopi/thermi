@@ -3555,6 +3555,15 @@
   <data name="FanText.Failed" xml:space="preserve">
     <value>thermi could not make the change. thermi's log says why.</value>
   </data>
+  <data name="FanText.TakeProgram" xml:space="preserve">
+    <value>Stop {0} and let thermi run the fans</value>
+  </data>
+  <data name="FanText.ProgramTaken" xml:space="preserve">
+    <value>thermi stopped {0}. {0} starts again when you give the fans back.</value>
+  </data>
+  <data name="FanText.GiveBackProgram" xml:space="preserve">
+    <value>Give back to {0}</value>
+  </data>
   <data name="FanText.ProgramRunning" xml:space="preserve">
     <value>{0} is running, so thermi left the fans to it. thermi takes them back when it closes, or turn this off.</value>
   </data>
