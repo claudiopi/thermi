@@ -1,6 +1,6 @@
 # 019. Fan control
 
-**Status**: approved
+**Status**: done
 
 **Budget**: 64 .NET and 10 page cases
 

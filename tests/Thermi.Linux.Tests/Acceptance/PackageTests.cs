@@ -41,7 +41,7 @@ public sealed partial class PackageTests
     private const string SignInEntry = "/etc/xdg/autostart/io.github.claudiopi.thermi-sign-in.desktop";
     private const string SwaySignIn = "/etc/sway/config.d/60-thermi.conf";
 
-    // Holds a connection to the service, so it serves until the package restarts it; it says so once served a line.
+    // Holds a connection to the service, so it serves until the package stops it; it says so once served a line.
     private const string Holder = """
         import signal, socket
         client = socket.socket(socket.AF_UNIX)
@@ -72,6 +72,16 @@ public sealed partial class PackageTests
         chown -R greeter /var/lib/greeter && loginctl enable-linger greeter && systemctl start "user@$(id -u greeter).service"
         systemctl --user --machine=greeter@ start greeter-session.service
         systemctl --user --machine=greeter@ is-active graphical-session.target
+        """.ReplaceLineEndings("\n");
+
+    // The service as it ends by itself 10 s after its last client: its process gone, the fans still being given back, which
+    // a drop-in of the test's makes last seconds.
+    private static readonly string Ending = """
+        mkdir -p /run/systemd/system/thermi-sensors.service.d
+        printf '[Service]\nExecStopPost=/usr/bin/sleep 5\n' > /run/systemd/system/thermi-sensors.service.d/ending.conf
+        systemctl daemon-reload && systemctl start thermi-sensors.service && systemctl kill --kill-whom=main thermi-sensors.service
+        timeout 30 sh -c 'until [ "$(systemctl show -p SubState --value thermi-sensors.service)" = stop-post ]; do sleep 0.1; done' \
+            || { echo 'thermi-sensors.service never reached stop-post' >&2; exit 1; }
         """.ReplaceLineEndings("\n");
 
     // The window's own unit for the overlay, LinuxFixes', and the person's user manager, kept running as at a sign-in.
@@ -141,7 +151,12 @@ public sealed partial class PackageTests
         // What thermi makes in the person's home: start at sign-in turned on, and the extension the Shell installed from
         // extensions.gnome.org; a reinstall, as an update or a downgrade, keeps both.
         await pc.MustAsync($"systemctl --user --machine=person@ enable thermi.service && su person -c 'mkdir -p {Extension}'", cancel);
+        // Reinstalled as the service ends by itself, whose socket the post-install starts again.
+        await pc.MustAsync(Ending, cancel);
         await pc.MustAsync(tool.Reinstall(), cancel);
+        // What a person sees, which pacman, ignoring a failed install script, would not say.
+        var relistens = await pc.RunAsync("systemctl is-active thermi-sensors.socket", cancel);
+        await pc.MustAsync("rm -r /run/systemd/system/thermi-sensors.service.d && systemctl daemon-reload", cancel);
         // The Vulkan layer trusts the user that owns the file beside it, which the package gives to the service's on each
         // install, as a reinstall lays the file down as root's again.
         var trusted = await pc.RunAsync("stat -c %U /usr/lib/thermi/thermi-frames.owner", cancel);
@@ -175,6 +190,7 @@ public sealed partial class PackageTests
         // Each file spec.md lists is among the package's; the rest, the libraries it holds and the docs a distribution
         // asks of every package, may be there too.
         Assert.Empty(SensorsFiles.Concat(ThermiFiles).Except(files, StringComparer.Ordinal));
+        Assert.Equal("active", relistens.Out.Trim());
         Assert.Equal("thermi", trusted.Out.Trim());
         // Nothing the packages started runs after their removal: neither unit, nor any process of the service's.
         Assert.Equal(["inactive", "inactive"], left.Out.Split('\n', StringSplitOptions.RemoveEmptyEntries));
@@ -231,8 +247,8 @@ public sealed partial class PackageTests
         var updated = await pc.MustAsync(tool.Update(), cancel);
         var newer = (await pc.MustAsync(tool.Version("thermi-sensors"), cancel)).Trim();
         var catalog = await pc.RunAsync(tool.Catalog(), cancel);
-        // The old service is gone, though a client held it, and the process that serves now is the new version's.
-        var serving = (await pc.MustAsync($"[ ! -e /proc/{before} ] && systemctl start thermi-sensors.service && {Serving}", cancel)).Trim();
+        // The old service is gone, though a client held it, and the one the next client starts, served once, is the new version's.
+        var serving = (await pc.MustAsync($"[ ! -e /proc/{before} ] && {InBackground("hold.py", "/tmp/held-again")} && {Serving}", cancel)).Trim();
         var serves = await pc.MustAsync($"/proc/{serving}/exe --version", cancel);
         // Rolled back on beta, then promoted, as a bad version found on beta first leaves stable too: stable offers beta's
         // packages of the version before, under the number they were packed again with.

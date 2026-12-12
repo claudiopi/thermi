@@ -72,7 +72,7 @@ The Mac is new in 0.9.3. The sensors, `thermi-cli`, the overlay and its drags, a
 | **Ping** | The ping to `1.1.1.1`, or to a host you pick. |
 | **Always on top** | Even over the Windows 11 taskbar when you click it. On the taskbar, in GNOME's top bar, just above KDE Plasma's panel, just below a Mac's menu bar, in a corner or floating, on any monitor, or, on Windows and Linux, on several at once, a copy on each. On a Mac, above the Dock and full-screen apps, on every Space, with values in the menu bar too. |
 | **Calm until it matters** | Past a warning threshold a value gets an amber ring; past a critical one it turns red. A sensor thermi cannot read shows `–`, never `0`. |
-| **History** | Each minute's lowest, average and highest for a week, and each hour's for a year: zoom through it on any item's chart, or export it as CSV. |
+| **History** | Each minute's lowest, average and highest for a week, and each hour's for a year: zoom through it on any item's chart, or export it as CSV. Each game you play keeps a summary: time played, average FPS, 1 percent low, longest frame and peak temperatures. |
 | **Processes** | Click the CPU or memory pill, or pick Processes… in thermi's menu, to see every program by what it uses, live, and end one, with what it started, after a confirmation. The system's, other users' and thermi's own sit on a tab of their own and are never ended, and a button opens Task Manager, Activity Monitor or the desktop's own monitor. On a Mac it lists your own processes. |
 | **Live settings** | Pick what to show, the colors and the size: every change shows at once on the overlay, and Ctrl+Z, or ⌘Z on a Mac, takes it back. In English and Spanish. |
 
