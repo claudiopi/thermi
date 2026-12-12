@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Text.RegularExpressions;
 using Thermi.Linux.Gnome;
 using Thermi.Linux.Sensors;
+using Thermi.Linux.Tests.Coverage;
 
 namespace Thermi.Linux.Tests;
 
@@ -121,6 +122,12 @@ internal sealed partial class OwnSession : IAsyncDisposable
                 // programs read the session's own, which SensorFeed serves, alone.
                 ["THERMI_SENSORS_SOCKET"] = Path.Combine(RuntimeFolder, "thermi", "sensors.sock"),
             };
+            // In the tests' session as coverage's lock sees it, though a compositor starts it in a session of its own.
+            foreach (var (name, value) in SameSession.Variables)
+            {
+                variables[name] = value;
+            }
+
             // The build's programs need .NET, which a PC may hold where only this variable says.
             if (Environment.GetEnvironmentVariable("DOTNET_ROOT") is { Length: > 0 } dotnet)
             {

@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
 using Thermi.Linux.Tests.Acceptance;
+using Thermi.Linux.Tests.Coverage;
 
 namespace Thermi.Linux.Tests.Desktops;
 
@@ -95,7 +96,8 @@ internal sealed partial class UserUnits
         // A manager sets its units' PATH itself; a desktop's session hands it its own, as here, and a unit finds a program as
         // a person's does.
         var userUnits = new UserUnits(session, trace.Out);
-        await userUnits.SystemctlAsync(["set-environment", $"PATH={Environment.GetEnvironmentVariable("PATH")}"], cancel).ConfigureAwait(false);
+        string[] variables = [$"PATH={Environment.GetEnvironmentVariable("PATH")}", .. SameSession.Variables.Select(pair => $"{pair.Key}={pair.Value}")];
+        await userUnits.SystemctlAsync(["set-environment", .. variables], cancel).ConfigureAwait(false);
         // A manager joins the session's bus once its bus units run, as a person's does with the bus's own: the tests' stand
         // for them, the session's bus being the test's. On the bus, it tells systemctl --wait when a unit ends.
         await userUnits.SystemctlAsync(["start", "dbus.socket", "dbus.service"], cancel).ConfigureAwait(false);
