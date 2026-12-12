@@ -40,10 +40,12 @@ public sealed partial class FanRules
     }
 
     // A temperature or a speed as the rules follow it, since when it has read: a rise at once, a fall only once it has dropped
-    // 2 °C past where it rose to.
+    // 2 °C past where it rose to; and whether it has stopped reading since the rules began, which one not read yet has not.
     private sealed class Tracked
     {
         public long? Since { get; private set; }
+
+        public bool Lapsed { get; private set; }
 
         public double? Value { get; private set; }
 
@@ -51,6 +53,7 @@ public sealed partial class FanRules
         {
             if (value is not { } read)
             {
+                Lapsed |= Since is not null;
                 (Since, Value) = (null, null);
                 return;
             }
@@ -76,6 +79,9 @@ public sealed partial class FanRules
         public long? CheckingSince { get; set; }
 
         public FanState? Lost { get; set; }
+
+        /// <summary>Whether the rules have held it at its target since the service started, so a fall from its duty is slow.</summary>
+        public bool Ruled { get; set; }
 
         public bool Stalled { get; set; }
 

@@ -102,13 +102,15 @@ public sealed partial class FanControlTests
         Timeline = new Timeline { Silent = second => second is >= 10 and <= 15 },
     };
 
-    // The CPU's own reads nothing from 10 s, and the board's reading of it stands in until it too reads nothing at 20 s. The
+    // Neither reading of the CPU has come yet as the service starts: both fans are held as soon as they come, at 2 s. The CPU's
+    // own reads nothing from 10 s, and the board's reading of it stands in until it too reads nothing at 20 s. The
     // GPU's cooler, at a fixed 20 %, held at its minimum, goes back with them, and alone when its card's core reads nothing from 60 s to 64 s.
     private static Untrusted CpuTemperatureMissing(Board board, List<FanSetup> fans)
     {
         fans.Add(new FanSetup(GpuControl, new FanChoice { Mode = FanMode.Fixed, Duty = 20 }) { Minimum = GpuMinimum });
         return new(
             [
+                (1, 0, null, FanState.CpuTemperatureLost), (2, 0, 50, FanState.Held), (2, 1, GpuMinimum, FanState.Held),
                 (15, 0, 50, FanState.Held), (15, 1, GpuMinimum, FanState.Held), (20, 0, null, FanState.CpuTemperatureLost),
                 (20, 1, null, FanState.CpuTemperatureLost), (54, 0, null, FanState.CpuTemperatureLost), (55, 0, 50, FanState.Held),
                 (55, 1, GpuMinimum, FanState.Held), (60, 0, 50, FanState.Held), (60, 1, null, FanState.TemperatureLost),
@@ -119,8 +121,8 @@ public sealed partial class FanControlTests
             {
                 Change = second =>
                 {
-                    board.Values[IntelCpu] = second is >= 10 and < 25 ? null : 50;
-                    board.Values[IntelBoardCpu] = second is >= 20 and < 25 ? null : 50;
+                    board.Values[IntelCpu] = second is < 2 or (>= 10 and < 25) ? null : 50;
+                    board.Values[IntelBoardCpu] = second is < 2 or (>= 20 and < 25) ? null : 50;
                     board.Values[GpuCore] = second is >= 60 and < 65 ? double.NaN : 53;
                 },
             },
@@ -267,8 +269,8 @@ public sealed partial class FanControlTests
     // not yet calibrated, whose fans stop under 22 %, run as the board ran them, never under 20 %: the fourth, which the board
     // had at 15 %, at 20 %, where it stops, so after its check at 100 % it runs 10 points higher, and the fifth, whose duty
     // reads nothing, at 50 %.
-    // The CPU's temperature reads nothing from 20 s to 24 s: every header runs at 100 %, until it has read for 30 s, and then
-    // falls 5 points a second.
+    // The CPU's temperature has not read yet until 2 s, as the service starts, and reads nothing from 20 s to 24 s: every header
+    // runs at 100 %, at its duty at once from 2 s, and from 55 s, once it has read for 30 s, falling 5 points a second.
     private static Untrusted GigabyteCpuLost(Board board, List<FanSetup> fans)
     {
         static FanSetup Auto(int header)
@@ -291,14 +293,15 @@ public sealed partial class FanControlTests
         board.Set("/lpc/it8689e/0/control/3", 15);
         return new(
             [
-                (9, 0, 50, FanState.Held), (9, 1, 35, FanState.HeldWithChip), (6, 2, 100, FanState.Checking), (11, 2, 100, FanState.Stalled),
+                (1, 0, 100, FanState.CpuTemperatureLost), (2, 0, 50, FanState.Held), (2, 1, 35, FanState.HeldWithChip),
+                (9, 0, 50, FanState.Held), (9, 1, 35, FanState.HeldWithChip), (7, 2, 100, FanState.Checking), (12, 2, 100, FanState.Stalled),
                 (20, 0, 100, FanState.CpuTemperatureLost), (20, 1, 100, FanState.CpuTemperatureLost), (20, 2, 100, FanState.Stalled),
                 (54, 0, 100, FanState.CpuTemperatureLost), (55, 0, 95, FanState.Held), (55, 1, 95, FanState.HeldWithChip),
-                (56, 1, 90, FanState.HeldWithChip), (5, 3, 20, FanState.HeldWithChip), (6, 3, 100, FanState.Checking),
-                (11, 3, 95, FanState.HeldWithChip), (70, 3, 30, FanState.HeldWithChip), (70, 4, 50, FanState.HeldWithChip),
+                (56, 1, 90, FanState.HeldWithChip), (6, 3, 20, FanState.HeldWithChip), (7, 3, 100, FanState.Checking),
+                (12, 3, 95, FanState.HeldWithChip), (70, 3, 30, FanState.HeldWithChip), (70, 4, 50, FanState.HeldWithChip),
             ])
         {
-            Timeline = new Timeline { Change = second => board.Values[RyzenCpu] = second is >= 20 and < 25 ? null : 50 },
+            Timeline = new Timeline { Change = second => board.Values[RyzenCpu] = second is < 2 or (>= 20 and < 25) ? null : 50 },
         };
     }
 

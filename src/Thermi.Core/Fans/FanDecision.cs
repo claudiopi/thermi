@@ -21,13 +21,19 @@ public enum FanState
     /// <summary>At 100 % for 5 s, as it read 0 RPM or under half its calibrated speed: still at 0 then, it has stalled.</summary>
     Checking,
 
-    /// <summary>Given back: a temperature it follows reads nothing, or nothing new for 5 s; held again once it reads for 30 s.</summary>
+    /// <summary>
+    /// Given back: a temperature it follows reads nothing, or nothing new for 5 s; held again once it reads for 30 s, or at its
+    /// first reading.
+    /// </summary>
     TemperatureLost,
 
-    /// <summary>Given back: neither the CPU's temperature nor the board's reading of it reads; held again once one reads for 30 s.</summary>
+    /// <summary>
+    /// Given back: neither the CPU's temperature nor the board's reading of it reads; held again once one reads for 30 s, or at
+    /// its first reading.
+    /// </summary>
     CpuTemperatureLost,
 
-    /// <summary>Given back: its speed reads nothing, so a stall could not be seen; held again once it reads for 30 s.</summary>
+    /// <summary>Given back: its speed reads nothing, so a stall could not be seen; held again once it reads for 30 s, or at its first reading.</summary>
     SpeedLost,
 
     /// <summary>Given back: it read 0 RPM at 100 %, and is held again only after a new calibration.</summary>
