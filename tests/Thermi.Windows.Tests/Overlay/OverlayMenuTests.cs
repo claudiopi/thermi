@@ -244,12 +244,12 @@ public sealed class OverlayMenuTests : IDisposable
             using (_folder.Scanned(TimeSpan.FromSeconds(1)))
             {
                 MenuWatcher.Press(host.Overlays[0].Hwnd, key);
-                HostRun.Landed(host, _folder.Clock, () => _folder.Read().Overlays.Count == 2);
+                HostRun.Landed(host, _folder.Clock, () => _folder.WrittenSettings()?.Overlays.Count == 2);
             }
 
             separated.AddRange(_folder.Read().Overlays.Select(overlay => string.Join(',', overlay.Items.Select(item => item.Id))));
             HostMenus.Choose(host, 0, Texts.English.Of(OverlayText.UndoSeparate));
-            HostRun.Landed(host, _folder.Clock, () => _folder.Read().Overlays.Count == 1);
+            HostRun.Landed(host, _folder.Clock, () => _folder.WrittenSettings()?.Overlays.Count == 1);
         });
 
         var ids = OverlayConfig.DefaultItems.Select(item => item.Id).ToList();
@@ -288,12 +288,12 @@ public sealed class OverlayMenuTests : IDisposable
                 host.Tray.Choose(sizes.First(row => how == "preset" ? row is { Entry: MenuEntry.Size, Size: 1.5 } : row.Entry == MenuEntry.SizeCustom), 0);
             }
 
-            HostRun.Landed(host, _folder.Clock, () => Near(_folder.Read().Overlays[0].Size, size));
+            HostRun.Landed(host, _folder.Clock, () => _folder.WrittenSettings() is { } written && Near(written.Overlays[0].Size, size));
             resized = _folder.Read().Overlays[0].Size;
             if (!Near(resized, 1))
             {
                 HostMenus.Choose(host, 0, Texts.English.Of(OverlayText.UndoResize));
-                HostRun.Landed(host, _folder.Clock, () => Near(_folder.Read().Overlays[0].Size, 1));
+                HostRun.Landed(host, _folder.Clock, () => _folder.WrittenSettings() is { } written && Near(written.Overlays[0].Size, 1));
             }
 
             undone = _folder.Read().Overlays[0].Size;

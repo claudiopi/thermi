@@ -90,14 +90,12 @@ internal sealed class SettingsFolder : IDisposable
     /// The file held open for <paramref name="span"/> of real time, as an antivirus holds a file it scans: no write replaces
     /// it meanwhile, however far the fake clock steps.
     /// </summary>
-    public IDisposable Scanned(TimeSpan span)
-    {
-        var scan = new FileStream(File, FileMode.Open, FileAccess.Read, FileShare.Read);
-        var done = TimeProvider.System.CreateTimer(_ => scan.Dispose(), null, span, Timeout.InfiniteTimeSpan);
-        return new Scan(scan, done);
-    }
+    public IDisposable Scanned(TimeSpan span) => new Scan(File, span);
 
     public ThermiConfig Read() => ThermiConfigJson.Read(Text()).Config;
+
+    /// <summary>The settings as written so far, or null while a write moves the file into place.</summary>
+    public ThermiConfig? WrittenSettings() => Written() is { } text ? ThermiConfigJson.Read(text).Config : null;
 
     /// <summary>Starts the work, and steps the clock a poll at a time, past any retry and the mutex's timeout, until it ends.</summary>
     public Task<T> Settled<T>(Func<Task<T>> start)
@@ -188,13 +186,32 @@ internal sealed class SettingsFolder : IDisposable
         Directory.Delete(_folder, recursive: true);
     }
 
-    // Ends when its time is up, or with the test that asked for it, whichever comes first.
-    private sealed class Scan(FileStream file, ITimer done) : IDisposable
+    // Ends when its time is up, or with the test that asked for it, whichever comes first, once: a timer's callback may
+    // still run as the timer is let go.
+    private sealed class Scan : IDisposable
     {
+        private readonly FileStream _file;
+        private readonly ITimer _done;
+        private int _ended;
+
+        public Scan(string path, TimeSpan span)
+        {
+            _file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+            _done = TimeProvider.System.CreateTimer(_ => End(), null, span, Timeout.InfiniteTimeSpan);
+        }
+
         public void Dispose()
         {
-            done.Dispose();
-            file.Dispose();
+            _done.Dispose();
+            End();
+        }
+
+        private void End()
+        {
+            if (Interlocked.Exchange(ref _ended, 1) == 0)
+            {
+                _file.Dispose();
+            }
         }
     }
 }

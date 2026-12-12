@@ -76,20 +76,25 @@ internal static class HostRun
         Assert.True(Comes(host, clock, done), $"Never came in {MaxPumps} pumps: {what}");
 
     /// <summary>
-    /// Pumps, the fake clock keeping pace with real time, until the settings file shows <paramref name="done"/>, and fails,
-    /// saying what it waited for, when it never came. Another program may hold the file a moment, as an antivirus scanning
-    /// it: the pumps alone would run the clock past every retry of the write, and past what the write offers for a while,
-    /// as its undo, before the file is let go.
+    /// Pumps, the fake clock keeping pace with real time, until a write <paramref name="done"/> waits for has landed, and
+    /// fails, saying what it waited for, when it never came. Another program may hold the file a moment, as an antivirus
+    /// scanning it: the pumps alone would run the clock past every retry of the write, and past what the write offers for a
+    /// while, as its undo, before the file is let go.
     /// </summary>
-    public static void Landed(OverlayHost host, FakeTimeProvider clock, Func<bool> done, [CallerArgumentExpression(nameof(done))] string what = "")
+    public static void Landed(OverlayHost host, FakeTimeProvider clock, Func<bool> done, [CallerArgumentExpression(nameof(done))] string what = "") =>
+        Paced(host, clock, done, $"Never came in {Patience.TotalSeconds} s: {what}");
+
+    // What lands on another thread, or once another program lets the file go, takes real time, which the fake clock
+    // follows so that nothing waiting on it runs out first.
+    private static void Paced(OverlayHost host, FakeTimeProvider clock, Func<bool> done, string never)
     {
-        using var never = new ManualResetEventSlim();
+        using var moment = new ManualResetEventSlim();
         var start = TimeProvider.System.GetTimestamp();
         var stepped = start;
         while (!done())
         {
-            Assert.True(TimeProvider.System.GetElapsedTime(start) < Patience, $"Never came in {Patience.TotalSeconds} s: {what}");
-            never.Wait(TimeSpan.FromMilliseconds(2), TestContext.Current.CancellationToken);
+            Assert.True(TimeProvider.System.GetElapsedTime(start) < Patience, never);
+            moment.Wait(TimeSpan.FromMilliseconds(2), TestContext.Current.CancellationToken);
             var now = TimeProvider.System.GetTimestamp();
             clock.Advance(TimeProvider.System.GetElapsedTime(stepped, now));
             stepped = now;
@@ -128,7 +133,7 @@ internal static class HostRun
     /// <summary>
     /// Writes <paramref name="config"/> to the file, when given, tells the settings the file changed, and waits until their
     /// Changed holds what the file holds. The read can wait on another thread past any count of pumps, behind one the host's
-    /// own watcher began: the clock steps, and the host handles its messages, between moments of real time until it landed.
+    /// own watcher began: the clock keeps pace with real time, and the host handles its messages, until it landed.
     /// </summary>
     public static void Reread(OverlayHost host, Settings settings, SettingsFolder folder, ThermiConfig? config = null)
     {
@@ -152,13 +157,7 @@ internal static class HostRun
 
             settings.FileChanged();
             Read(null, EventArgs.Empty);
-            var start = TimeProvider.System.GetTimestamp();
-            while (!landed.Wait(TimeSpan.FromMilliseconds(2), TestContext.Current.CancellationToken))
-            {
-                Assert.True(TimeProvider.System.GetElapsedTime(start) < Patience, "The settings never read the file again.");
-                folder.Clock.Advance(Settings.Interval);
-                Pump(host);
-            }
+            Paced(host, folder.Clock, () => landed.IsSet, "The settings never read the file again.");
         }
         finally
         {

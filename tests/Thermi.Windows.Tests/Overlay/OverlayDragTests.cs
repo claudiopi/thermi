@@ -147,7 +147,17 @@ public sealed class OverlayDragTests : OverlayPresses, IDisposable
             }
 
             End(host, overlay, end);
-            written = HostRun.Comes(host, Folder.Clock, () => Folder.Text() != before);
+            // A drop's write may land only in real time, and that none comes is known only once the pumps ran out.
+            if (lands == "back")
+            {
+                written = HostRun.Comes(host, Folder.Clock, () => Folder.Written() is { } now && now != before);
+            }
+            else
+            {
+                HostRun.Landed(host, Folder.Clock, () => Folder.Written() is { } now && now != before);
+                written = true;
+            }
+
             HostRun.Tick(host);
             after = Corner(overlay);
             left.AddRange(Shown());
@@ -212,7 +222,7 @@ public sealed class OverlayDragTests : OverlayPresses, IDisposable
             MoveTo(host, held, DroppedAt(host, drag, pressed));
             during = held.Alpha;
             End(host, held.Hwnd, drag == "alt" ? "alt" : "drop");
-            HostRun.Landed(host, Folder.Clock, () => Folder.Text() != before);
+            HostRun.Landed(host, Folder.Clock, () => Folder.Written() is { } now && now != before);
         });
 
         var file = Folder.Read();
