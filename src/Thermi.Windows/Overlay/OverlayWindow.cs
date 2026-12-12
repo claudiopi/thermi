@@ -186,7 +186,7 @@ internal sealed partial class OverlayWindow : IDisposable
         var heldAt = _gestures.HeldAt(_mouse.Dragged);
         var texts = Texts.For(scene.Config.Language, CultureInfo.CurrentUICulture);
         var input = InputOf(scene, texts);
-        var shown = ThermiMark.Overlay(shownConfig, _index, input);
+        var shown = ThermiMark.Overlay(shownConfig, _index, input, Shown.Overlay);
         TopLevelWindow.ClickThrough(Hwnd, overlay.ClickThrough);
         var look = Marks.Applied(OverlayLook.Of(overlay.Style, scene.LightTaskbar, scene.HighContrast), held: heldAt is not null);
         // A pill held in a drag goes where the pointer takes it, whose monitor's scale the window gets as it crosses.

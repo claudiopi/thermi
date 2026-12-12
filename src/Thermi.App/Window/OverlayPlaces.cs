@@ -28,7 +28,7 @@ internal static class OverlayPlaces
         var config = view.Config;
         using var measure = painter();
         var closed = input.WindowOpen ? Fit(measure, config, input with { WindowOpen = false }, screens) : null;
-        var shown = TaskbarRow.Fitted(config.Overlays, screens, [], Fit(measure, config, input, screens), closed).Fitted;
+        var shown = TaskbarRow.Fitted(config.Overlays, screens, [], Fit(measure, config, input, screens, view.Shown), closed).Fitted;
         return [.. shown.Select((size, at) =>
             size is { } box && TaskbarRow.Locate(config.Overlays, at, view.ScreensOf(at, screens), (box.Width, box.Height), shown) is { } corner
             ? new OverlayPlace(corner.X, corner.Y, box.Width, box.Height, TaskbarRow.Beside(
@@ -47,8 +47,9 @@ internal static class OverlayPlaces
     public static EditResult Settled(ThermiConfig before, ThermiConfig after, TrayInput input, IReadOnlyList<Screen> screens, Func<IOverlayPainter> painter)
     {
         using var measure = painter();
-        var was = MirrorCopies.Expand(before, screens).Config;
-        return Settled(before, after, input, screens, TaskbarRow.Fitted(was.Overlays, screens, [], Fit(measure, was, input, screens)).Fitted, measure);
+        var was = MirrorCopies.Expand(before, screens);
+        var fit = Fit(measure, was.Config, input, screens, was.Shown);
+        return Settled(before, after, input, screens, TaskbarRow.Fitted(was.Config.Overlays, screens, [], fit).Fitted, measure);
     }
 
     /// <summary>
@@ -58,7 +59,7 @@ internal static class OverlayPlaces
     /// </summary>
     public static EditResult Settled(
         ThermiConfig before, ThermiConfig after, TrayInput input, IReadOnlyList<Screen> screens, IReadOnlyList<PixelRect?> shown, IOverlayPainter painter) =>
-        MirrorCopies.Settled(before, after, screens, shown, config => Fit(painter, config, input, screens));
+        MirrorCopies.Settled(before, after, screens, shown, config => Fit(painter, config, input, screens, MirrorCopies.Expand(after, screens).Shown));
 
     /// <summary>
     /// Whether each overlay off a taskbar shows smaller than its size so as to fit its monitor's work area, as its window
@@ -90,10 +91,13 @@ internal static class OverlayPlaces
         (float)((Snaps.ScreenOf(overlay, screens) is { } screen ? screen.Scale : dpi / (double)Dpi) * Snaps.SizeShown(overlay, screens));
 
     // Each overlay's items measured as its painter keeps their room at its monitor's scale: at its own size, or within a room.
-    private static OverlayFit Fit(IOverlayPainter painter, ThermiConfig config, TrayInput input, IReadOnlyList<Screen> screens) => (at, room) =>
+    // A copy shows what its overlay, which shown names, shows; settling moves none to another monitor, so
+    // the settled settings' copies are those the edit's are.
+    private static OverlayFit Fit(
+        IOverlayPainter painter, ThermiConfig config, TrayInput input, IReadOnlyList<Screen> screens, IReadOnlyList<ShownOverlay>? shown = null) => (at, room) =>
     {
         var overlay = config.Overlays[at];
-        var items = ThermiMark.Overlay(config, at, input).Items;
+        var items = ThermiMark.Overlay(config, at, input, shown is not null && at < shown.Count ? shown[at].Overlay : at).Items;
         var look = OverlayLook.Of(overlay.Style, input.LightTaskbar);
         var scale = painter.Fitting(items, look, ScaleOf(Dpi, overlay, screens), Snaps.Most(overlay, screens));
         var size = painter.Measure(items, look, room is null ? scale : painter.Within(items, look, scale, room));

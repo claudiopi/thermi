@@ -93,9 +93,10 @@ public static class ThermiMark
     /// Where frames are never read, as on a Mac, their items take no room, even while the window is open, and so do the
     /// items this PC does not report, as <see cref="OverlayLayout.Unreported"/> tells them.
     /// A missing value says why: the driver where the host offers its fix and the driver may be missing, else that it reads
-    /// nothing; a value the driver would read shows a lock that offers it.
+    /// nothing; a value the driver would read shows a lock that offers it. A mirror's copy, which shows overlay
+    /// <paramref name="of"/>, shows what it shows.
     /// </summary>
-    public static OverlayScene Overlay(ThermiConfig config, int overlay, TrayInput input)
+    public static OverlayScene Overlay(ThermiConfig config, int overlay, TrayInput input, int? of = null)
     {
         var all = config.Overlays[overlay];
         var stopped = input.Service == ServiceState.Stopped;
@@ -104,7 +105,7 @@ public static class ThermiMark
             : GameSensors.Unread(input.Snapshot) ? all with { Items = [.. all.Items.Where(item => !OverlayLayout.ReadsFrames(item))] }
             : all;
         var readings = ReadingsOf(shown, input, snapshot);
-        var built = OverlayLayout.Build(shown, readings, input.Numbers, input.Texts, config.Temperature, input.History, SightOf(input, overlay));
+        var built = OverlayLayout.Build(shown, readings, input.Numbers, input.Texts, config.Temperature, input.History, SightOf(input, of ?? overlay));
         var driver = snapshot is not null && input.Driver is not null && SensorMap.DriverMayBeMissing(snapshot);
         var throttled = snapshot is not null && Throttling.Of(snapshot, shown, input.BaseClock) is not null;
         var configs = built.Select(drawn => shown.Items.First(item => item.Id == drawn.Id)).ToList();

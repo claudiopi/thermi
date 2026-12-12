@@ -96,7 +96,7 @@ internal sealed class DesktopOverlay : IDisposable
         var overlay = Pointer.Drag?.Shown(Placed) ?? Placed;
         var screens = scene.Screens.Screens;
         var monitor = Snaps.ScreenOf(overlay, screens)?.Scale ?? scene.Screens.Scale;
-        var drawn = ThermiMark.Overlay(config, _index, scene.Input);
+        var drawn = ThermiMark.Overlay(config, _index, scene.Input, Shown.Overlay);
         var texts = scene.Input.Texts;
         var items = drawn.WithProblem(scene.Problem, texts);
         var marks = _parts.Window.Marks(Shown.Overlay, _parts.Window.Editing(scene.View.Shown.Count(window => !window.Copy)), overlay, _parts.Look.LightPanels);
@@ -287,7 +287,7 @@ internal sealed class DesktopOverlay : IDisposable
     {
         var screens = scene.Screens.Screens;
         var monitor = Snaps.ScreenOf(overlay, screens)?.Scale ?? scene.Screens.Scale;
-        var drawn = ThermiMark.Overlay(scene.Config, _index, scene.Input);
+        var drawn = ThermiMark.Overlay(scene.Config, _index, scene.Input, Shown.Overlay);
         var look = OverlayLook.Of(overlay.Style, _parts.Look.LightPanels, scene.HighContrast);
         (double Scale, double ToThermi) at = (monitor * Snaps.SizeShown(overlay, screens), scene.Screens.Scale / monitor);
         var size = _measure.Measure(drawn.Items, look, Fit((drawn.Items, look), at, room, Snaps.Most(overlay, screens)));
