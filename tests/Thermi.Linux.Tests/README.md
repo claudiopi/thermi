@@ -9,6 +9,7 @@ They never touch the person's desktop: each compositor and process a test starts
 | Folder | What lives there |
 | --- | --- |
 | `Acceptance` | The tests spec 006's acceptance steps name, spec 007's for the layer in the packages, spec 015's for the busiest processes, and spec 017's for the updates switch. |
+| `Coverage` | Why the tests' systemd units run with a shim that gives them the tests' session, which coverage's lock needs. |
 | `Desktops` | A headless desktop of the test's own, and what a person and the desktop do on it. |
 | `Desktops/Surfaces` | What a desktop off GNOME changes under a running overlay: a panel that starts later, a window gone full screen, a panel raised over it, the window manager's close, and overlays hidden and shown often; the overlay's menu there as GTK draws it; KDE Plasma's panel, what it holds and the colour it is painted in; and the room a compositor's answers to the panels' probe say they keep. |
 | `Desktops/X11` | The X servers the desktops run on, Xvfb and Xorg on its dummy driver, Xfce's desktop, and the pixel that tells when its screen shows what was drawn. |

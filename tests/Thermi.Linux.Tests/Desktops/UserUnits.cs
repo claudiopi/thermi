@@ -6,7 +6,7 @@ namespace Thermi.Linux.Tests.Desktops;
 
 /// <summary>
 /// A systemd user manager of the session's own, on its bus and in its folders, which runs thermi's user unit as a person's
-/// sign-in does: the unit as the package installs it, with thermi as its project built it, its trace in
+/// sign-in does: the unit as the package installs it, with the program the build put beside the tests, its trace in
 /// <see cref="Trace"/> across the unit's restarts, so a test waits for what thermi does, never for a time.
 /// </summary>
 internal sealed partial class UserUnits
@@ -60,8 +60,7 @@ internal sealed partial class UserUnits
     {
         var units = Directory.CreateDirectory(Path.Combine(session.Variables["XDG_CONFIG_HOME"], "systemd", "user")).FullName;
         await Settings.AfterTheFirstAsync(session, cancel).ConfigureAwait(false);
-        // Unmeasured: coverage's exit-time write is serialised only within a session, and a unit's session meets the others at a lock tried 0.5 s.
-        var fifo = await WriteUnitsAsync(session, units, program ?? Built.Unmeasured, cancel).ConfigureAwait(false);
+        var fifo = await WriteUnitsAsync(session, units, program ?? Built.Program("thermi"), cancel).ConfigureAwait(false);
         // Each start of the unit opens the pipe again, and each end closes it: cat reads it from each open to that close.
         var trace = await session.StartAsync("sh", ["-c", "while :; do cat \"$0\"; done", fifo], cancel: cancel).ConfigureAwait(false);
 
@@ -96,7 +95,8 @@ internal sealed partial class UserUnits
         // A manager sets its units' PATH itself; a desktop's session hands it its own, as here, and a unit finds a program as
         // a person's does.
         var userUnits = new UserUnits(session, trace.Out);
-        await userUnits.SystemctlAsync(["set-environment", $"PATH={Environment.GetEnvironmentVariable("PATH")}"], cancel).ConfigureAwait(false);
+        string[] variables = [$"PATH={Environment.GetEnvironmentVariable("PATH")}", .. SameSession()];
+        await userUnits.SystemctlAsync(["set-environment", .. variables], cancel).ConfigureAwait(false);
         // A manager joins the session's bus once its bus units run, as a person's does with the bus's own: the tests' stand
         // for them, the session's bus being the test's. On the bus, it tells systemctl --wait when a unit ends.
         await userUnits.SystemctlAsync(["start", "dbus.socket", "dbus.service"], cancel).ConfigureAwait(false);
@@ -106,6 +106,14 @@ internal sealed partial class UserUnits
         var joined = await session.RunAsync("gdbus", wait, cancel: cancel).ConfigureAwait(false);
         _ = joined.Exit == 0 ? 0 : throw new InvalidOperationException($"The tests' user manager never joined the bus: {joined.Error}");
         return userUnits;
+    }
+
+    // The tests' session and temporary folder for every unit, where coverage's lock is the tests' own: Coverage/README.md.
+    private static string[] SameSession()
+    {
+        var stat = File.ReadAllText("/proc/self/stat");
+        var session = stat[(stat.LastIndexOf(')') + 2)..].Split(' ')[3];
+        return [$"LD_PRELOAD={Path.Combine(AppContext.BaseDirectory, "libsamesession.so")}", $"THERMI_TESTS_SESSION={session}", $"TMPDIR={Path.GetTempPath()}"];
     }
 
     /// <summary>What <c>systemctl --user</c> says, with <paramref name="args"/>.</summary>
