@@ -313,7 +313,7 @@ public sealed class AgentTests
         var kept = await Settings.ReadAsync(session, cancel);
         Assert.Equal(WriteOutcome.Written, written.Outcome);
         Assert.True(kept.TipsSeen);
-        Assert.True(edit.Exit != 0 || kept.Overlays[0].Size == 1.25, $"thermi-cli said it wrote the edit, which was lost:\n{edit.Out}{edit.Error}");
+        Assert.True(edit.Exit != 0 || Math.Abs(kept.Overlays[0].Size - 1.25) < 0.001, $"thermi-cli said it wrote the edit, which was lost:\n{edit.Out}{edit.Error}");
     }
 
     // The monitors as the running overlay places the overlays on them, in thermi's pixels, on GNOME at 150 % with the top
