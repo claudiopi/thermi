@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json.Nodes;
+using Thermi.App.SettingsFile;
 using Thermi.Core.Agents;
 using Thermi.Core.Bridge;
 using Thermi.Core.Editing;
@@ -282,6 +283,37 @@ public sealed class AgentTests
         Assert.Equal(("running", false), ((string?)said["service"], (bool)said["overlay"]!));
         Assert.DoesNotContain("overlay-cannot-show", Codes(said));
         Assert.Equal("overlay-not-running", NotMeasured(monitors.Out));
+    }
+
+    // thermi's unit, which systemd starts in a session of its own, and an agent in a terminal's write the same file: an
+    // edit made while the other writes is either kept or said to be unwritten, never said written and lost. The test's
+    // own write holds the file from its read to its move into place while thermi-cli, out of the tests' session, edits.
+    [Fact(Timeout = Bound.Test)]
+    public async Task AnEditFromAnotherSessionIsNeverLost()
+    {
+        var cancel = TestContext.Current.CancellationToken;
+        await using var session = new OwnSession();
+        await Settings.WriteAsync(session, ThermiConfig.New, cancel);
+        using var store = new ConfigStore(Settings.PathOf(session), TimeProvider.System, () => false);
+        var held = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var release = new ManualResetEventSlim();
+        var mine = Task.Run(() => store.WriteAsync(config =>
+        {
+            held.SetResult();
+            release.Wait(cancel);
+            return config with { TipsSeen = true };
+        }), cancel);
+        await held.Task.WaitAsync(cancel);
+
+        var apart = new Dictionary<string, string> { ["LD_PRELOAD"] = "", ["THERMI_TESTS_SESSION"] = "" };
+        var edit = await session.RunAsync("setsid", ["--wait", "thermi-cli", "edit", Resize], apart, cancel);
+        release.Set();
+        var written = await mine;
+
+        var kept = await Settings.ReadAsync(session, cancel);
+        Assert.Equal(WriteOutcome.Written, written.Outcome);
+        Assert.True(kept.TipsSeen);
+        Assert.True(edit.Exit != 0 || kept.Overlays[0].Size == 1.25, $"thermi-cli said it wrote the edit, which was lost:\n{edit.Out}{edit.Error}");
     }
 
     // The monitors as the running overlay places the overlays on them, in thermi's pixels, on GNOME at 150 % with the top
