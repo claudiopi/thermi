@@ -90,7 +90,7 @@ public static class ThermiMark
     /// <summary>
     /// An overlay's scene. While the service is stopped, one pill stands in for the items it reads; while its data is
     /// stale, they show as missing. The items that read only what Windows itself says, as the clock, show live either way.
-    /// Where frames are never read, as on Linux, their items take no room, even while the window is open, and so do the
+    /// Where frames are never read, as on a Mac, their items take no room, even while the window is open, and so do the
     /// items this PC does not report, as <see cref="OverlayLayout.Unreported"/> tells them.
     /// A missing value says why: the driver where the host offers its fix and the driver may be missing, else that it reads
     /// nothing; a value the driver would read shows a lock that offers it.
@@ -104,7 +104,7 @@ public static class ThermiMark
             : GameSensors.Unread(input.Snapshot) ? all with { Items = [.. all.Items.Where(item => !OverlayLayout.ReadsFrames(item))] }
             : all;
         var readings = ReadingsOf(shown, input, snapshot);
-        var built = OverlayLayout.Build(shown, readings, input.Numbers, input.Texts, config.Temperature, input.History, SightOf(input));
+        var built = OverlayLayout.Build(shown, readings, input.Numbers, input.Texts, config.Temperature, input.History, SightOf(input, overlay));
         var driver = snapshot is not null && input.Driver is not null && SensorMap.DriverMayBeMissing(snapshot);
         var throttled = snapshot is not null && Throttling.Of(snapshot, shown, input.BaseClock) is not null;
         var configs = built.Select(drawn => shown.Items.First(item => item.Id == drawn.Id)).ToList();
@@ -123,8 +123,8 @@ public static class ThermiMark
         return new OverlayScene([.. items], standsIn, standsIn ? [new ValueTooltip(null, Level.Normal, ValueHint.SensorsStopped), .. tips] : tips);
     }
 
-    private static WindowSight SightOf(TrayInput input) =>
-        !input.WindowOpen ? WindowSight.Closed : input.Edited ? WindowSight.Edits : WindowSight.Open;
+    private static WindowSight SightOf(TrayInput input, int overlay) =>
+        !input.WindowOpen ? WindowSight.Closed : input.Editing == overlay ? WindowSight.Edits : WindowSight.Open;
 
     /// <summary>
     /// An overlay's readings as they can show now: all of them while the service's are fresh, else only what Windows

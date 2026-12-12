@@ -124,6 +124,9 @@ internal sealed record OverlayScene(
 {
     public ServiceState Service { get; init; } = ServiceState.Running;
 
+    /// <summary>The overlay the open window edits, from 0, or null while it edits none.</summary>
+    public int? Editing { get; init; }
+
     /// <summary>What shows, one overlay per window, the mirrors' copies after the person's overlays; the tray reads <see cref="Config"/>.</summary>
     public MirrorView View { get; init; } = MirrorCopies.Expand(Config, Screens);
 

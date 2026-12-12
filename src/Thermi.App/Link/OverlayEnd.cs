@@ -26,11 +26,8 @@ internal interface IWindowChannel
     void Open(int overlay, string? item, SelectHow how, bool welcome);
 }
 
-/// <summary>
-/// What the open window marks on an overlay: its fade, and on the one it edits, which <paramref name="Edited"/> tells, the
-/// values selected and pointed at.
-/// </summary>
-internal sealed record WindowMarks(EditFade Fade, string? Selected, string? Pointed, bool Edited = false)
+/// <summary>What the open window marks on an overlay: its fade, and on the one it edits the values selected and pointed at.</summary>
+internal sealed record WindowMarks(EditFade Fade, string? Selected, string? Pointed)
 {
     public static WindowMarks None { get; } = new(EditFade.None, null, null);
 }
@@ -188,7 +185,7 @@ internal sealed class OverlayEnd(IWindowChannel channel, Settings settings, Item
     /// </summary>
     public WindowMarks Marks(int overlay, int? editing, OverlayConfig config, bool lightTaskbar) =>
         editing is null ? WindowMarks.None
-        : overlay == editing ? new WindowMarks(EditFade.None, _edited?.Selected, _edited?.Pointed, Edited: true)
+        : overlay == editing ? new WindowMarks(EditFade.None, _edited?.Selected, _edited?.Pointed)
         : new WindowMarks(EditLooks.FadeOf(overlay, editing, config, lightTaskbar), null, null);
 
     private void Open(int overlay, string? item, SelectHow? how)

@@ -6,10 +6,10 @@ using Thermi.Core.Painting;
 namespace Thermi.Windows.Painting;
 
 /// <summary>
-/// What the open window marks on an overlay: its fade, and on the overlay being edited, which <paramref name="Edited"/>
-/// tells, the bars of Core's <see cref="EditBarShapes"/>, in the accent color.
+/// What the open window marks on an overlay: its fade, and on the overlay being edited the bars of Core's
+/// <see cref="EditBarShapes"/>, in the accent color.
 /// </summary>
-internal sealed record EditMarks(EditFade Fade, string? Selected, string? Pointed, Rgb Accent, bool Edited = false)
+internal sealed record EditMarks(EditFade Fade, string? Selected, string? Pointed, Rgb Accent)
 {
     public static EditMarks None { get; } = new(EditFade.None, null, null, default);
 

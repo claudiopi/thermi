@@ -73,7 +73,7 @@ internal static class FirstPlacing
         new(null, ServiceState.Running, CultureInfo.CurrentCulture, Texts.For(config.Language, CultureInfo.CurrentUICulture), LightTaskbar: false, "")
         {
             WindowOpen = true,
-            Edited = true,
+            Editing = 0,
 
             // Only Windows measures its taskbar for the first place.
             Os = HostOs.Windows,

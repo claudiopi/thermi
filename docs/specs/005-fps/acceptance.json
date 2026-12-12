@@ -102,7 +102,7 @@
     {
       "id": "A17",
       "covers": ["R19"],
-      "description": "Given an overlay that holds nothing but FPS and the first overlay, in a corner, dropped along the taskbar and in the taskbar's default place, when a game starts and stops, then the overlay of FPS alone shows no pill with no game, with the window open only while the window edits it, and each overlay keeps the edge its place holds.",
+      "description": "Given an overlay that holds nothing but FPS and the first overlay, in a corner, dropped along the taskbar and in the taskbar's default place, when a game starts and stops, then the overlay of FPS alone shows no pill with no game, and with the window open shows FPS as missing only while the window edits it, and each overlay keeps the edge its place holds.",
       "check": "TheFpsPillComesAndGoesWithoutMovingTheOverlay",
       "passes": true
     },

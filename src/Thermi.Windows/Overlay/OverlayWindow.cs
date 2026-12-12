@@ -223,7 +223,7 @@ internal sealed partial class OverlayWindow : IDisposable
         {
             History = _actions.History,
             WindowOpen = scene.WindowOpen,
-            Edited = Marks.Edited,
+            Editing = scene.Editing,
             BaseClock = scene.Cpu?.BaseClock,
             Busiest = scene.Cpu?.Busiest,
             Driver = _actions.Lock.Offer,

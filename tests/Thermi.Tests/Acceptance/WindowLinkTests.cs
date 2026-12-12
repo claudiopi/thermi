@@ -23,9 +23,8 @@ public sealed class WindowLinkTests : IDisposable
     public void Dispose() => _folder.Dispose();
 
     // The desktop tells a closed window nothing, and a double-click starts it. Open, it takes what is clicked, pointed at and
-    // done, and asks for its ten minutes; the overlay it edits, which alone shows FPS with no game, marks its values and the
-    // others fade, their frame, or whole where their pills are the opposite of the taskbar's, and one a drag holds shows
-    // whole over it all. Closed, it marks none.
+    // done, and asks for its ten minutes; the overlay it edits marks its values and the others fade, their frame, or whole
+    // where their pills are the opposite of the taskbar's, and one a drag holds shows whole over it all. Closed, it marks none.
     [Fact]
     public async Task AnOpenWindowAloneTakesWhatTheDesktopDoes()
     {
@@ -73,7 +72,7 @@ public sealed class WindowLinkTests : IDisposable
         var editing = end.Editing(2);
         WindowMarks[] marks =
         [
-            new(EditFade.None, Metrics.RamUsed.Id, Metrics.CpuLoad.Id, Edited: true),
+            new(EditFade.None, Metrics.RamUsed.Id, Metrics.CpuLoad.Id),
             new(EditFade.Whole, null, null),
             new(EditFade.Frame, null, null),
         ];

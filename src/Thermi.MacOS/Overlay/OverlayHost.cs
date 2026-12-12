@@ -391,6 +391,7 @@ internal sealed partial class OverlayHost : IDisposable
             HideOverlays = _parts.Visibility.HideOverlays,
             HighContrast = _parts.Look.HighContrast is not null,
             WindowOpen = _parts.Window.WindowOpen,
+            Editing = _parts.Window.Editing(config.Overlays.Count),
             Busiest = _busiest.Now,
             Os = HostOs.MacOS,
         };

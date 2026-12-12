@@ -24,6 +24,12 @@ internal sealed class WindowViews(WindowEditor editor, ISensorFeed sensors, Read
     // One painter for each overlay, kept from one reading to the next, as each overlay's window keeps its own.
     private readonly List<IOverlayPainter> _painters = [];
 
+    /// <summary>
+    /// The overlay the page edits, from 0, or null for none: the first until the page says, as the overlay takes it, so each
+    /// overlay is measured as it shows.
+    /// </summary>
+    public int? Editing { get; set; } = 0;
+
     /// <summary>A fresh snapshot, kept for the catalog's last minute.</summary>
     public void Arrived()
     {
@@ -123,7 +129,7 @@ internal sealed class WindowViews(WindowEditor editor, ISensorFeed sensors, Read
         new(snapshot, sensors.State, CultureInfo.CurrentCulture, texts, LightTaskbar: false, ExePath: "")
         {
             WindowOpen = true,
-            Edited = true,
+            Editing = Editing,
             Driver = host.Desktop.OffersDriver ? DriverOffer.Driver : null,
             Os = host.Desktop.Os,
         };

@@ -125,7 +125,7 @@ public sealed partial class FrameTests
             var input = new TrayInput(snapshot, ServiceState.Running, English, Texts.English, LightTaskbar: false, "")
             {
                 WindowOpen = true,
-                Edited = true,
+                Editing = 0,
                 Os = HostOs.Windows,
             };
             var scene = ThermiMark.Overlay(new ThermiConfig { Overlays = [withLows] }, 0, input);

@@ -299,6 +299,13 @@ internal partial class PageBridge : IWindowBridge, IDisposable
     public Task Editing(int? overlay, string? selected, string? pointed)
     {
         _host.Editing(overlay, selected, pointed);
+        if (overlay != _views.Editing)
+        {
+            // Only the overlay edited shows FPS with no game, so the others' places and sizes change with it.
+            _views.Editing = overlay;
+            Tell();
+        }
+
         return Task.CompletedTask;
     }
 

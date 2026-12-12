@@ -113,14 +113,14 @@ public sealed partial class FrameTests
             new int?[] { null, Known }.Select(picked => Shown(alone, Desktop, [KnownGame], picked).Keys.ToArray()));
         var noGame = GameSensors.With(Desktop with { Sensors = [.. Desktop.Sensors, .. FrameSlots.Of([KnownGame])] }, null);
         Assert.Equal(
-            [0, 1],
-            new[] { false, true }.Select(edited => ThermiMark.Overlay(
+            [0, 0, 1],
+            new int?[] { null, 1, 0 }.Select(editing => ThermiMark.Overlay(
                 new ThermiConfig { Overlays = [alone] },
                 0,
                 new TrayInput(noGame, ServiceState.Running, English, Texts.English, LightTaskbar: false, "")
                 {
                     WindowOpen = true,
-                    Edited = edited,
+                    Editing = editing,
                     Os = HostOs.Windows,
                 }).Items.Count));
         var bar = OverlayLook.Of(new StyleConfig { Layout = PillLayout.One }, lightTaskbar: false);
