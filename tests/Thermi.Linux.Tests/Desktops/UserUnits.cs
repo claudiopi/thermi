@@ -6,7 +6,7 @@ namespace Thermi.Linux.Tests.Desktops;
 
 /// <summary>
 /// A systemd user manager of the session's own, on its bus and in its folders, which runs thermi's user unit as a person's
-/// sign-in does: the unit as the package installs it, with the program the build put beside the tests, its trace in
+/// sign-in does: the unit as the package installs it, with thermi as its project built it, its trace in
 /// <see cref="Trace"/> across the unit's restarts, so a test waits for what thermi does, never for a time.
 /// </summary>
 internal sealed partial class UserUnits
@@ -60,7 +60,9 @@ internal sealed partial class UserUnits
     {
         var units = Directory.CreateDirectory(Path.Combine(session.Variables["XDG_CONFIG_HOME"], "systemd", "user")).FullName;
         await Settings.AfterTheFirstAsync(session, cancel).ConfigureAwait(false);
-        var fifo = await WriteUnitsAsync(session, units, program ?? Built.Program("thermi"), cancel).ConfigureAwait(false);
+        // Unmeasured: coverage's hits of a program are written as each process ends, those of one session one at a time, and
+        // a unit runs in a session of its own, whose writing a process of the tests' waits for only half a second, then fails.
+        var fifo = await WriteUnitsAsync(session, units, program ?? Built.Unmeasured, cancel).ConfigureAwait(false);
         // Each start of the unit opens the pipe again, and each end closes it: cat reads it from each open to that close.
         var trace = await session.StartAsync("sh", ["-c", "while :; do cat \"$0\"; done", fifo], cancel: cancel).ConfigureAwait(false);
 

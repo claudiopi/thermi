@@ -9,6 +9,13 @@ internal static class Built
     /// <summary>One of thermi's programs, <c>thermi</c>, <c>thermi-cli</c> or <c>thermi-sensors</c>, as the build puts it beside the tests.</summary>
     public static string Program(string name) => Path.Combine(AppContext.BaseDirectory, name);
 
+    /// <summary>
+    /// <c>thermi</c> as its own project's build put it, where coverage, which measures the programs beside the tests, never
+    /// writes its hits: what runs in a session of its own, as a unit of the tests' systemd does.
+    /// </summary>
+    public static string Unmeasured { get; } =
+        Path.Combine(Root, "src", "Thermi.Linux", Path.GetRelativePath(Path.Combine(Root, "tests", "Thermi.Linux.Tests"), AppContext.BaseDirectory), "thermi");
+
     /// <summary>Where the build puts the packages it packed, the AUR's PKGBUILD with them, and a newer build in <c>newer</c>.</summary>
     public static string Packages { get; } = Path.Combine(Root, "artifacts", "linux");
 
