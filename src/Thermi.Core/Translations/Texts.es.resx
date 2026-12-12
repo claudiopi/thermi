@@ -3625,7 +3625,7 @@
     <value>{0} está abierto, así que thermi le dejó los ventiladores. thermi los retoma cuando se cierre, o apaga esto.</value>
   </data>
   <data name="FanText.Uncalibrated" xml:space="preserve">
-    <value>Los ventiladores de la placa necesitan una calibración antes de que thermi los maneje. Van a sonar fuerte y bajo durante cerca de un minuto por ventilador, y van a fondo si la CPU se calienta 5 °C.</value>
+    <value>Los ventiladores de la placa necesitan una calibración antes de que thermi los maneje. Van a sonar fuerte y bajo durante cerca de un minuto por ventilador, y van a fondo si la CPU se calienta 10 °C.</value>
   </data>
   <data name="FanText.Calibrate" xml:space="preserve">
     <value>Calibrar</value>
@@ -3761,7 +3761,7 @@
     <value>El PC no se calmó en 10 minutos, así que la calibración se detuvo. Vuelve a intentarlo cuando esté en reposo.</value>
   </data>
   <data name="FanText.CalibratingText" xml:space="preserve">
-    <value>Los ventiladores van a sonar fuerte y suave cerca de un minuto por ventilador, y van al máximo si la CPU sube 5 °C.</value>
+    <value>Los ventiladores van a sonar fuerte y suave cerca de un minuto por ventilador, y van al máximo si la CPU sube 10 °C.</value>
   </data>
   <data name="FanText.CalibrateTitle" xml:space="preserve">
     <value>Primero, thermi mide los ventiladores de la placa</value>
