@@ -299,19 +299,14 @@ internal partial class PageBridge : IWindowBridge, IDisposable
     public Task Editing(int? overlay, string? selected, string? pointed)
     {
         _host.Editing(overlay, selected, pointed);
-        if (overlay != _views.Editing)
+        // Only the overlay edited shows FPS with no game, so the others' places and sizes change with it.
+        if (_views.Edits(overlay))
         {
-            // Only the overlay edited shows FPS with no game, so the others' places and sizes change with it.
-            _views.Editing = overlay;
             Tell();
         }
 
         return Task.CompletedTask;
     }
-
-    public Task<DriverInstall> InstallDriver() => _host.Desktop.OffersDriver ? _host.InstallDriver() : Task.FromResult(DriverInstall.NotInstalled);
-
-    public Task<bool> StartService() => _host.StartService();
 
     public async Task<bool> InstallExtension()
     {

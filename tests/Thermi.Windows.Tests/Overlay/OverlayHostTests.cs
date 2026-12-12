@@ -223,8 +223,8 @@ public sealed class OverlayHostTests : IDisposable
     }
 
     // The window's map marks each overlay where it shows: the place the window works out for it, while it is open, is
-    // where the overlay's own window is, on the taskbar beside the notification area and in a corner. Both hold FPS, which
-    // reads no game, so only the first, which the window edits, keeps room for it.
+    // where the overlay's own window is, on the taskbar beside the notification area and in a corner. Both hold FPS with no
+    // game, so only the first, which the window edits, keeps room for it.
     [Fact]
     public async Task TheWindowPlacesEachOverlayWhereItShows()
     {
@@ -233,7 +233,6 @@ public sealed class OverlayHostTests : IDisposable
         var settings = await _folder.LoadedAsync(two);
         var (shown, placed) = (new List<Core.Bridge.OverlayPlace?>(), new List<Core.Bridge.OverlayPlace?>());
         var noGame = Core.Frames.GameSensors.With(HostRun.Recorded with { Sensors = [.. HostRun.Recorded.Sensors, .. Core.Frames.FrameSlots.Of([])] }, null);
-
         HostRun.Run(settings, _folder, _tray.Environment(_windowMutex), host =>
         {
             List<Core.Bridge.OverlayPlace?> Shown()
@@ -255,8 +254,7 @@ public sealed class OverlayHostTests : IDisposable
                 .Select(place => place is null ? null : place with { Monitor = null }));
             HostRun.Until(host, _folder.Clock, () => Shown().SequenceEqual(placed));
             shown.AddRange(Shown());
-        },
-        () => noGame);
+        }, () => noGame);
 
         Assert.Equal(shown, placed);
     }

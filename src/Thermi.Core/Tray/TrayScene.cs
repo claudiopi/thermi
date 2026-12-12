@@ -83,7 +83,8 @@ public sealed record TrayInput(Snapshot? Snapshot, ServiceState Service, IFormat
     public bool WindowOpen { get; init; }
 
     /// <summary>
-    /// The overlay the open window edits, from 0, a mirror's copies of it with it; null while it edits none. Only that overlay shows its items of frames while no game plays, so each can be selected.
+    /// The overlay the open window edits, from 0, a mirror's copies of it with it; null while it edits none. Only that
+    /// overlay shows its items of frames while no game plays, so each can be selected.
     /// </summary>
     public int? Editing { get; init; }
 

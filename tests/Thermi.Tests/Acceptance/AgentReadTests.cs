@@ -45,7 +45,8 @@ public sealed class AgentReadTests
             Assert.Equal((temperature.Sensor, NoValue.DriverMayBeMissing), (item.Sensor, item.Why));
         }
 
-        var shown = OverlayLayout.Build(config.Overlays[0], SensorMap.Read(snapshot, config.Overlays[0]), CultureInfo.InvariantCulture, window: WindowSight.Edits);
+        var shown = OverlayLayout.Build(
+            config.Overlays[0], SensorMap.Read(snapshot, config.Overlays[0]), CultureInfo.InvariantCulture, window: WindowSight.Edits);
         Assert.All(shown, item =>
         {
             var read = Assert.Single(all.Values, value => value.Id == item.Id && value.Source == ValueSource.Item);

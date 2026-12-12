@@ -94,7 +94,8 @@ internal static class OverlayPlaces
     // A copy shows what its overlay, which shown names, shows; settling moves none to another monitor, so
     // the settled settings' copies are those the edit's are.
     private static OverlayFit Fit(
-        IOverlayPainter painter, ThermiConfig config, TrayInput input, IReadOnlyList<Screen> screens, IReadOnlyList<ShownOverlay>? shown = null) => (at, room) =>
+        IOverlayPainter painter, ThermiConfig config, TrayInput input, IReadOnlyList<Screen> screens,
+        IReadOnlyList<ShownOverlay>? shown = null) => (at, room) =>
     {
         var overlay = config.Overlays[at];
         var items = ThermiMark.Overlay(config, at, input, shown is not null && at < shown.Count ? shown[at].Overlay : at).Items;
