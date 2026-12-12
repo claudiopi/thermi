@@ -17,7 +17,7 @@ public sealed partial class FanRules(TimeProvider time)
     /// <summary>A snapshot older than this is read as nothing.</summary>
     public static readonly TimeSpan Stale = TimeSpan.FromSeconds(5);
 
-    /// <summary>How long a lost temperature or speed reads again before its fan is held again.</summary>
+    /// <summary>How long a temperature or speed that stopped reading reads again before its fan is held again.</summary>
     public static readonly TimeSpan Fresh = TimeSpan.FromSeconds(30);
 
     /// <summary>How long a duty holds before its fan's speed and read-back are judged, and how long a fan that read 0 runs at 100 %.</summary>
@@ -173,7 +173,7 @@ public sealed partial class FanRules(TimeProvider time)
         }
 
         return Target(fan, track) is { } target
-            ? Hold(fan, track, Still(fan, track, Fall(track, target, now)), now, fan.Asks ? FanState.Held : FanState.HeldWithChip)
+            ? Hold(fan, track, Still(fan, track, Fall(track, target, now)), now, fan.Asks ? FanState.Held : FanState.HeldWithChip, ruled: true)
             : Back(fan, track, FanState.Auto, now, fresh);
     }
 
@@ -182,7 +182,8 @@ public sealed partial class FanRules(TimeProvider time)
         : Equals(track.TakenFrom, fan.Choice) ? FanState.Taken
         : Lost(fan, track, now);
 
-    // A fan whose temperatures or speed read nothing goes back at once, and stays back until they have read for 30 s.
+    // A fan whose temperatures or speed read nothing goes back at once, and stays back until they have read for 30 s; one that has
+    // not read since the rules began, as the CPU's first reading from its process, holds its fan as soon as it reads.
     private FanState? Lost(FanSetup fan, Track track, long now)
     {
         var sources = Sources(fan);
@@ -255,15 +256,17 @@ public sealed partial class FanRules(TimeProvider time)
     private double Still(FanSetup fan, Track track, double duty) =>
         duty < 100 && _still is not null && _still.TryGetValue(fan.Control, out var held) ? Math.Max(held, Least(fan, track)) : duty;
 
-    // A rise applies at once; a fall steps down by at most 5 points a second.
+    // A rise applies at once; a fall steps down by at most 5 points a second, but from a 100 % the rules have not yet held it
+    // under, as a header held with its chip runs before its first reading.
     private double Fall(Track track, double target, long now)
     {
         var seconds = _steppedAt is { } stepped ? Since(stepped, now).TotalSeconds : 1;
-        return track.Duty is { } last && target < last ? Math.Max(target, last - (FallPerSecond * seconds)) : target;
+        return track.Duty is { } last && track.Ruled && target < last ? Math.Max(target, last - (FallPerSecond * seconds)) : target;
     }
 
-    private static FanDecision Hold(FanSetup fan, Track track, double duty, long now, FanState state)
+    private static FanDecision Hold(FanSetup fan, Track track, double duty, long now, FanState state, bool ruled = false)
     {
+        track.Ruled |= ruled;
         // A duty that creeps with its temperature still holds; one that moves past the read-back's tolerance starts again, and
         // so does each one of a fan whose write does not stand yet, so it settles from that write.
         if (track.Duty is null || !fan.Written || Math.Abs(duty - track.SetDuty) > ReadBackTolerance)
@@ -366,7 +369,8 @@ public sealed partial class FanRules(TimeProvider time)
 
     private double? Value(string id) => _readings.GetValueOrDefault(id)?.Value;
 
-    private bool ReadFor(string id, long now) => _readings.GetValueOrDefault(id)?.Since is { } since && Since(since, now) >= Fresh;
+    private bool ReadFor(string id, long now) =>
+        _readings.GetValueOrDefault(id) is { Since: { } since } tracked && (!tracked.Lapsed || Since(since, now) >= Fresh);
 
     private double? Find(string id) => SensorMap.Find(_snapshot, id) is { } sensor ? SensorMap.ReadingOf(sensor)?.Usable : null;
 

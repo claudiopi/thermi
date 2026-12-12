@@ -11,7 +11,7 @@
     {
       "id": "A2",
       "covers": ["R9", "R10", "R11", "R26"],
-      "description": "Given the same recordings made into series, when Core's fan rules run a held fan for a table of (its curve's temperature missing or stale, the CPU's temperature missing, the fan at 0 RPM once its duty held 5 s, its duty read back more than 3 points off, a known fan program running), then each goes back with its reason, a stalled fan going to 100 % first, a lost temperature's fan held again once it reads fresh for 30 s, and nothing judged in the 10 s after a resume; and a Gigabyte header not yet calibrated runs at the board's duty, or 50 % where it reads nothing, 10 points higher after its fan stopped there.",
+      "description": "Given the same recordings made into series, when Core's fan rules run a held fan for a table of (its curve's temperature missing or stale, the CPU's temperature missing, the fan at 0 RPM once its duty held 5 s, its duty read back more than 3 points off, a known fan program running), then each goes back with its reason, a stalled fan going to 100 % first, a lost temperature's fan held again once it reads fresh for 30 s, or at once as it first reads after a start, a Gigabyte header from 100 % at once, and nothing judged in the 10 s after a resume; and a Gigabyte header not yet calibrated runs at the board's duty, or 50 % where it reads nothing, 10 points higher after its fan stopped there.",
       "check": "AFanThatCannotBeTrustedGoesBack",
       "passes": true
     },
