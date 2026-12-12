@@ -74,6 +74,15 @@ public sealed partial class PackageTests
         systemctl --user --machine=greeter@ is-active graphical-session.target
         """.ReplaceLineEndings("\n");
 
+    // The service as it ends by itself 10 s after its last client: its process gone, the fans still being given back, which
+    // a drop-in of the test's makes last seconds.
+    private static readonly string Ending = """
+        mkdir -p /run/systemd/system/thermi-sensors.service.d
+        printf '[Service]\nExecStopPost=/usr/bin/sleep 5\n' > /run/systemd/system/thermi-sensors.service.d/ending.conf
+        systemctl daemon-reload && systemctl start thermi-sensors.service && systemctl kill --kill-whom=main thermi-sensors.service
+        until [ "$(systemctl show -p SubState --value thermi-sensors.service)" = stop-post ]; do sleep 0.1; done
+        """.ReplaceLineEndings("\n");
+
     // The window's own unit for the overlay, LinuxFixes', and the person's user manager, kept running as at a sign-in.
     private const string Fallback = "thermi-overlay.service";
 
@@ -141,7 +150,10 @@ public sealed partial class PackageTests
         // What thermi makes in the person's home: start at sign-in turned on, and the extension the Shell installed from
         // extensions.gnome.org; a reinstall, as an update or a downgrade, keeps both.
         await pc.MustAsync($"systemctl --user --machine=person@ enable thermi.service && su person -c 'mkdir -p {Extension}'", cancel);
+        // Reinstalled as the service ends by itself, whose socket the post-install starts again.
+        await pc.MustAsync(Ending, cancel);
         await pc.MustAsync(tool.Reinstall(), cancel);
+        await pc.MustAsync("rm -r /run/systemd/system/thermi-sensors.service.d && systemctl daemon-reload", cancel);
         // The Vulkan layer trusts the user that owns the file beside it, which the package gives to the service's on each
         // install, as a reinstall lays the file down as root's again.
         var trusted = await pc.RunAsync("stat -c %U /usr/lib/thermi/thermi-frames.owner", cancel);
