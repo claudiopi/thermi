@@ -137,7 +137,7 @@ public sealed class OverlayHostTests : IDisposable
         Run(settings, host =>
         {
             Press(host, HotkeyRegistry.IdOf(HotkeyRole.NextStyle));
-            HostRun.Until(host, _folder.Clock, () => _folder.Written()?.Contains("\"Big\"", StringComparison.Ordinal) == true);
+            HostRun.Landed(host, _folder.Clock, () => _folder.Written()?.Contains("\"Big\"", StringComparison.Ordinal) == true);
         });
 
         Assert.All(_folder.Read().Overlays, overlay => Assert.Equal(("Big", StylePreset.Large), (overlay.Style.Name, overlay.Style.Preset)));
@@ -304,7 +304,7 @@ public sealed class OverlayHostTests : IDisposable
                 HostMenus.Choose(host, 1, text);
             }
 
-            HostRun.Until(host, _folder.Clock, () => _folder.Written()?.Contains("\"locked\"", StringComparison.Ordinal) == true);
+            HostRun.Landed(host, _folder.Clock, () => _folder.Written()?.Contains("\"locked\"", StringComparison.Ordinal) == true);
             menus.Add(HostMenus.Entries(host, 1));
         });
 
@@ -332,7 +332,7 @@ public sealed class OverlayHostTests : IDisposable
             }
 
             HostMenus.Choose(host, null, clickThrough);
-            HostRun.Until(host, _folder.Clock, () => Notices().Count > 0 && _folder.Written()?.Contains("\"clickThrough\"", StringComparison.Ordinal) == true);
+            HostRun.Landed(host, _folder.Clock, () => Notices().Count > 0 && _folder.Written()?.Contains("\"clickThrough\"", StringComparison.Ordinal) == true);
             for (var second = 0; second < 3; second++)
             {
                 _folder.Clock.Advance(TimeSpan.FromSeconds(1));
@@ -345,7 +345,7 @@ public sealed class OverlayHostTests : IDisposable
 
             var callback = _tray.Calls.First(call => call.Id == thermi && call.Message == NOTIFY_ICON_MESSAGE.NIM_ADD).Callback;
             PInvoke.PostMessage(host.Hwnd, callback, 0, (nint)PInvoke.NIN_BALLOONUSERCLICK);
-            HostRun.Until(
+            HostRun.Landed(
                 host,
                 _folder.Clock,
                 () => !settings.Config.Overlays[0].ClickThrough
