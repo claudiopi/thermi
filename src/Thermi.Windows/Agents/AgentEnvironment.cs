@@ -152,7 +152,7 @@ internal sealed record AgentEnvironment(string SettingsPath, Func<ISensorFeed> S
 
     IReadOnlyList<string>? IAgentEnvironment.Events(DateTimeOffset since) => WindowsReport.Events(since);
 
-    bool IAgentEnvironment.HeldElsewhere(IOException error) => LockFile.HeldElsewhere(error);
+    bool IAgentEnvironment.HeldElsewhere(IOException error) => ProcessLock.HeldElsewhere(error);
 
     /// <summary>Whether the installer put the sensors and thermi-cli alone, leaving the overlay out.</summary>
     public static bool InstalledSensorsOnly()

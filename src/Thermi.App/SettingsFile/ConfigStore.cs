@@ -219,7 +219,7 @@ internal sealed class ConfigStore(string path, TimeProvider time, Func<bool> ins
         FileStream? held = null;
         try
         {
-            held = LockFile.TryTake(LockPathOf(FilePath));
+            held = ProcessLock.TryTake(LockPathOf(FilePath));
             if (held is null)
             {
                 return (null, true);

@@ -146,7 +146,7 @@ internal sealed class SettingsFolder : IDisposable
     // Taken and given back at once.
     private bool Free()
     {
-        using var probe = LockFile.TryTake(LockPath);
+        using var probe = ProcessLock.TryTake(LockPath);
         return probe is not null;
     }
 
@@ -255,7 +255,7 @@ internal sealed class LockHolder : IDisposable
 
     private LockHolder(string path)
     {
-        _lock = LockFile.TryTake(path) ?? throw new InvalidOperationException($"Another holds {path}.");
+        _lock = ProcessLock.TryTake(path) ?? throw new InvalidOperationException($"Another holds {path}.");
         _path = path;
         Held.AddOrUpdate(path, 1, (_, holders) => holders + 1);
     }

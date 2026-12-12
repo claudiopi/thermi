@@ -111,7 +111,7 @@ internal sealed partial class LinuxAgentEnvironment(ILogger log, TimeProvider ti
         ["--idle", "0", Path.Combine(AppContext.BaseDirectory, Program.ConsoleDoor), .. CpuLoad.Arguments((int)FanFinder.MaxRun.TotalSeconds)],
         stop);
 
-    public bool HeldElsewhere(IOException error) => LockFile.HeldElsewhere(error);
+    public bool HeldElsewhere(IOException error) => ProcessLock.HeldElsewhere(error);
 
     public Core.Bridge.HostOs Os => Core.Bridge.HostOs.Linux;
 

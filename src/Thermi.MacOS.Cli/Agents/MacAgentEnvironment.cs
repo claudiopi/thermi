@@ -75,7 +75,7 @@ internal sealed class MacAgentEnvironment(ILogger log, TimeProvider time) : IAge
     public void Load(CancellationToken stop) =>
         CpuLoad.Start(Path.Combine(AppContext.BaseDirectory, "thermi-cli"), CpuLoad.Arguments((int)FanFinder.MaxRun.TotalSeconds), stop);
 
-    public bool HeldElsewhere(IOException error) => LockFile.HeldElsewhere(error);
+    public bool HeldElsewhere(IOException error) => ProcessLock.HeldElsewhere(error);
 
     public HostOs Os => HostOs.MacOS;
 

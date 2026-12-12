@@ -1,7 +1,7 @@
 namespace Thermi.App.SettingsFile;
 
 /// <summary>A file opened with no share as a lock between processes, which the OS lets go with a process that dies.</summary>
-internal static class LockFile
+internal static class ProcessLock
 {
     // Windows' sharing and lock violations, and the EWOULDBLOCK .NET gives as the code of a file another process flocks.
     private const int SharingViolation = 32;

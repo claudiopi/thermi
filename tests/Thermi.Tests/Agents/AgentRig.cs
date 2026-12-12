@@ -7,6 +7,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Thermi.App.Ping;
 using Thermi.App.Processes;
+using Thermi.App.SettingsFile;
 using Thermi.Cli.Agents;
 using Thermi.Cli.Commands;
 using Thermi.Cli.Reports;
@@ -290,8 +291,7 @@ internal sealed class AgentRig : IDisposable
             return (painted.Width, painted.Height);
         }
 
-        // A test holds the file the finder claims, and nothing else fails to open it here.
-        public bool HeldElsewhere(IOException error) => true;
+        public bool HeldElsewhere(IOException error) => ProcessLock.HeldElsewhere(error);
 
         public string Here => rig.Here;
 
