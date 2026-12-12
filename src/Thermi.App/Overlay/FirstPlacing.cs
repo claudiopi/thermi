@@ -67,12 +67,13 @@ internal static class FirstPlacing
 
     /// <summary>
     /// The widest the overlay shows before its first reading: each value in the room of its widest form, and every item it
-    /// may show, as with the window open, so FPS, which shows once a game starts, never grows it over the taskbar's things.
+    /// may show, as with the window open on it, so FPS, which shows once a game starts, never grows it over the taskbar's things.
     /// </summary>
     public static TrayInput InputOf(ThermiConfig config) =>
         new(null, ServiceState.Running, CultureInfo.CurrentCulture, Texts.For(config.Language, CultureInfo.CurrentUICulture), LightTaskbar: false, "")
         {
             WindowOpen = true,
+            Editing = 0,
 
             // Only Windows measures its taskbar for the first place.
             Os = HostOs.Windows,

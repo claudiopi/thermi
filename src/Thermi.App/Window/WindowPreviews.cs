@@ -90,7 +90,7 @@ internal sealed class WindowPreviews(WindowEditor editor, ISensorFeed sensors, W
         OverlayPicture Sample(StyleConfig look)
         {
             var sample = LookSample.Of(look);
-            var scene = ThermiMark.Overlay(editor.Config with { Overlays = [sample] }, 0, input);
+            var scene = ThermiMark.Overlay(editor.Config with { Overlays = [sample] }, 0, input with { Editing = 0 });
             var picture = Painted(painter, scene.Items, scene.SensorsStopped, OverlayLook.Of(sample.Style, light, contrast), (float)scale, texts);
             return PictureOf(picture, taskbar: null);
         }
@@ -102,7 +102,7 @@ internal sealed class WindowPreviews(WindowEditor editor, ISensorFeed sensors, W
     {
         var one = config.Overlays[overlay];
         var light = host.LightTaskbar();
-        var scene = ThermiMark.Overlay(config, overlay, Input(texts, light));
+        var scene = ThermiMark.Overlay(config, overlay, Input(texts, light) with { Editing = overlay });
         IReadOnlyList<OverlayItem> items =
             [.. scene.Items.Select(item => item.Graph is null ? item : item with { Graph = charts.Graph(one.Items.First(each => each.Id == item.Id)) })];
         return new Drawn(one, host.Screens(), items, scene.SensorsStopped, OverlayLook.Of(one.Style, light, host.HighContrast()), light, texts)

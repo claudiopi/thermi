@@ -223,15 +223,17 @@ public sealed class OverlayHostTests : IDisposable
     }
 
     // The window's map marks each overlay where it shows: the place the window works out for it, while it is open, is
-    // where the overlay's own window is, on the taskbar beside the notification area and in a corner.
+    // where the overlay's own window is, on the taskbar beside the notification area and in a corner. Both hold FPS with no
+    // game, so only the first, which the window edits, keeps room for it.
     [Fact]
     public async Task TheWindowPlacesEachOverlayWhereItShows()
     {
         var two = OverlayEdits.Snap(OverlayEdits.Add(new ThermiConfig()).Config, 1, new SnapConfig(SnapSpot.TopLeft)).Config;
+        two = two with { Overlays = [.. two.Overlays.Select(overlay => overlay with { Items = OverlayConfig.First.Items })] };
         var settings = await _folder.LoadedAsync(two);
         var (shown, placed) = (new List<Core.Bridge.OverlayPlace?>(), new List<Core.Bridge.OverlayPlace?>());
-
-        Run(settings, host =>
+        var noGame = Core.Frames.GameSensors.With(HostRun.Recorded with { Sensors = [.. HostRun.Recorded.Sensors, .. Core.Frames.FrameSlots.Of([])] }, null);
+        HostRun.Run(settings, _folder, _tray.Environment(_windowMutex), host =>
         {
             List<Core.Bridge.OverlayPlace?> Shown()
             {
@@ -240,9 +242,10 @@ public sealed class OverlayHostTests : IDisposable
                     : null)];
             }
 
-            var input = new TrayInput(HostRun.Recorded, ServiceState.Running, English, Texts.English, LightTaskbar: false, ExePath: "")
+            var input = new TrayInput(noGame, ServiceState.Running, English, Texts.English, LightTaskbar: false, ExePath: "")
             {
                 WindowOpen = true,
+                Editing = 0,
                 Os = HostOs.Windows,
             };
             using var window = MutexHolder.Holding(_windowMutex);
@@ -251,7 +254,7 @@ public sealed class OverlayHostTests : IDisposable
                 .Select(place => place is null ? null : place with { Monitor = null }));
             HostRun.Until(host, _folder.Clock, () => Shown().SequenceEqual(placed));
             shown.AddRange(Shown());
-        });
+        }, () => noGame);
 
         Assert.Equal(shown, placed);
     }

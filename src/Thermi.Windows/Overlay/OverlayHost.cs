@@ -368,6 +368,7 @@ internal sealed partial class OverlayHost : IDisposable
     private OverlayScene Scene(Core.Settings.ThermiConfig config, IReadOnlyList<Screen> screens) =>
         new(config, _settings.Problem, _latest(), screens, _desktop.LightTaskbar(), _desktop.HighContrast(), _link.WindowOpen)
         {
+            Editing = _link.Editing(config.Overlays.Count),
             WindowsAccent = _desktop.Accent(),
             Service = Service(),
             Animate = _desktop.Animations(),

@@ -58,9 +58,10 @@ public static class TaskbarRow
     /// to nothing where the room shrank by itself, as when the notification area grew: the one before it is then held back
     /// over the app buttons. Null off a taskbar or alone on it, whatever its size, so an overlay alone need not measure
     /// itself to know it has all the room.
-    /// While the settings window is open, which widens an overlay by its alert-only items, <paramref name="closed"/> is its
-    /// size with the window closed: on a taskbar with parts, as GNOME's top bar, one that sits in a room between them at
-    /// that size keeps to that room, alone there too, at any width it leaves, so the window never moves it off its bar.
+    /// While the settings window is open, which widens an overlay by its alert-only items, and the one it edits by its FPS
+    /// with no game, <paramref name="closed"/> is its size with the window closed: on a taskbar with parts, as GNOME's top
+    /// bar, one that sits in a room between them at that size keeps to that room, alone there too, at any width it leaves,
+    /// so the window never moves it off its bar.
     /// </summary>
     public static Func<(int Width, int Height), int?>? RoomOf(
         IReadOnlyList<OverlayConfig> overlays,

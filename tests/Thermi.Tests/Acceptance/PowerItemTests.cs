@@ -227,7 +227,7 @@ public sealed class PowerItemTests
 
         var calm = OverlayLayout.Build(overlay, WithGpu(40), English);
         var hot = OverlayLayout.Build(overlay, WithGpu(70), English);
-        var open = OverlayLayout.Build(overlay, WithGpu(40), English, windowOpen: true);
+        var open = OverlayLayout.Build(overlay, WithGpu(40), English, window: WindowSight.Open);
 
         Assert.Equal(["CPU", "RAM"], calm.Select(item => item.Label).OfType<string>());
         Assert.Equal(Level.Warning, hot.Single(item => item.Label == "GPU").Level);
@@ -357,7 +357,7 @@ public sealed class PowerItemTests
         var now = new Dictionary<string, Reading>(StringComparer.Ordinal) { [Metrics.CpuTemperature.Id] = new(SensorKind.Temperature, 90) };
 
         var shown = Feed(new ItemHistory(time), time, overlay, [.. values.Split(' ').Select(value => double.Parse(value, CultureInfo.InvariantCulture))]);
-        var fresh = OverlayLayout.Build(overlay, now, English, history: new ItemHistory(time), windowOpen: true).Single();
+        var fresh = OverlayLayout.Build(overlay, now, English, history: new ItemHistory(time), window: WindowSight.Open).Single();
 
         Assert.Equal(expected, string.Join('|', shown));
         Assert.Equal("90 °C", fresh.Value);

@@ -29,6 +29,10 @@ internal partial class PageBridge
 
     public Task<int?> EndProgram(string name, string? shown) => Task.FromResult(_processes.End(name, shown));
 
+    public Task<DriverInstall> InstallDriver() => _host.Desktop.OffersDriver ? _host.InstallDriver() : Task.FromResult(DriverInstall.NotInstalled);
+
+    public Task<bool> StartService() => _host.StartService();
+
     public Task<ProgramFace?> ProgramFace(string name) => Task.FromResult(_processes.Face(name));
 
     public Task<SystemMonitor?> SystemMonitor() => Task.FromResult(_processes.Monitor);

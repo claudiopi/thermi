@@ -7,6 +7,7 @@ using Thermi.Core.Painting;
 using Thermi.Core.Sensors;
 using Thermi.Core.Settings;
 using Thermi.Core.Translations;
+using Thermi.Core.Tray;
 
 namespace Thermi.Tests.Acceptance;
 
@@ -99,7 +100,8 @@ public sealed partial class FrameTests
         Assert.Equal<int?>([Known, Known, Known, Player, Known], turns);
     }
 
-    // An overlay that holds FPS alone shows no pill while no game plays, nor a single bar's frame, and its pill once one does. As FPS comes and goes,
+    // An overlay that holds FPS alone shows no pill while no game plays, nor a single bar's frame, and its pill once one does;
+    // with the window open, only while the window edits it, a mirror's copy of it as it, so its FPS can be selected. As FPS comes and goes,
     // each overlay keeps the edge its place holds: a corner its two edges, one dropped along the taskbar its left end, and
     // one in the taskbar's default place its right end beside the notification area, for an FPS pill 100 pixels wide.
     [Fact]
@@ -109,6 +111,19 @@ public sealed partial class FrameTests
         Assert.Equal<string[]>(
             [[], [Metrics.Fps.Id]],
             new int?[] { null, Known }.Select(picked => Shown(alone, Desktop, [KnownGame], picked).Keys.ToArray()));
+        var noGame = GameSensors.With(Desktop with { Sensors = [.. Desktop.Sensors, .. FrameSlots.Of([KnownGame])] }, null);
+        Assert.Equal(
+            [0, 0, 1, 1],
+            new (int? Editing, int At)[] { (null, 0), (1, 0), (0, 0), (0, 1) }.Select(window => ThermiMark.Overlay(
+                new ThermiConfig { Overlays = [alone, alone] },
+                window.At,
+                new TrayInput(noGame, ServiceState.Running, English, Texts.English, LightTaskbar: false, "")
+                {
+                    WindowOpen = true,
+                    Editing = window.Editing,
+                    Os = HostOs.Windows,
+                },
+                of: 0).Items.Count));
         var bar = OverlayLook.Of(new StyleConfig { Layout = PillLayout.One }, lightTaskbar: false);
         Assert.Empty(PaintLayout.PillsOf([], bar, 1, (text, _) => text.Length * 10));
 

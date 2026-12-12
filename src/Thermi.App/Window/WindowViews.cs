@@ -24,6 +24,20 @@ internal sealed class WindowViews(WindowEditor editor, ISensorFeed sensors, Read
     // One painter for each overlay, kept from one reading to the next, as each overlay's window keeps its own.
     private readonly List<IOverlayPainter> _painters = [];
 
+    /// <summary>
+    /// The overlay the page edits, from 0, or null for none: the first until the page says, as the overlay takes it, so each
+    /// overlay is measured as it shows.
+    /// </summary>
+    public int? Editing { get; private set; } = 0;
+
+    /// <summary>Whether the page now edits another overlay than <see cref="Editing"/>, which becomes it.</summary>
+    public bool Edits(int? overlay)
+    {
+        var other = overlay != Editing;
+        Editing = overlay;
+        return other;
+    }
+
     /// <summary>A fresh snapshot, kept for the catalog's last minute.</summary>
     public void Arrived()
     {
@@ -51,7 +65,7 @@ internal sealed class WindowViews(WindowEditor editor, ISensorFeed sensors, Read
                 texts,
                 config.Temperature,
                 history,
-                windowOpen: true);
+                WindowSight.Edits);
             var runs = OverlayLayout.Runs(overlay, texts);
             var labels = runs.Select(run => LabelOf(ItemsOf(overlay, run), run, shown)).ToList();
             pills.Add([.. runs.Select((run, at) => new PillView(labels[at] ?? "", [.. ItemsOf(overlay, run).Select(item => item.Id)]))]);
@@ -123,6 +137,7 @@ internal sealed class WindowViews(WindowEditor editor, ISensorFeed sensors, Read
         new(snapshot, sensors.State, CultureInfo.CurrentCulture, texts, LightTaskbar: false, ExePath: "")
         {
             WindowOpen = true,
+            Editing = Editing,
             Driver = host.Desktop.OffersDriver ? DriverOffer.Driver : null,
             Os = host.Desktop.Os,
         };

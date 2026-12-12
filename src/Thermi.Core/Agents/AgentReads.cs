@@ -111,7 +111,8 @@ public static class AgentReads
         var now = OverlayLayout.WithUnreported(SensorMap.Read(last, overlay), overlay, last, os);
         var readings = samples.Select(sample => OverlayLayout.ReadingOf(item, SensorMap.Read(sample, overlay))).ToList();
         var kind = readings[^1]?.Kind ?? Threshold.KindOf(item) ?? SensorKind.Load;
-        var shown = OverlayLayout.Build(overlay with { Items = [item] }, now, CultureInfo.InvariantCulture, temperature: config.Temperature, windowOpen: true);
+        var shown = OverlayLayout.Build(
+            overlay with { Items = [item] }, now, CultureInfo.InvariantCulture, temperature: config.Temperature, window: WindowSight.Edits);
         var judged = Threshold.Judges(item) ? item.Threshold : null;
         var sensor = item.Sensor is { } id ? SensorMap.Find(last, id)
             : item.Metric is { } metric ? SensorMap.Chosen(last, overlay).GetValueOrDefault(metric)

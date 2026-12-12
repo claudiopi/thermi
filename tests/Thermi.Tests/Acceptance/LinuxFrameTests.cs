@@ -63,8 +63,8 @@ public sealed class LinuxFrameTests
         var (blocked, _) = await ReadAsync(sent, told: cause == Cause.EarlierExtension ? feed.Answer : null);
         var (presenting, _) = await ReadAsync(linux with { Sensors = [.. linux.Sensors, .. Presents()] });
 
-        Assert.All(new[] { overlay, blocked, presenting }.SelectMany(read => Shown(read, windowOpen: false)), Assert.Null);
-        Assert.All(new[] { blocked, presenting }.SelectMany(read => Shown(read, windowOpen: true)), shown => Assert.Equal(ReadingFormatter.Missing, shown));
+        Assert.All(new[] { overlay, blocked, presenting }.SelectMany(read => Shown(read, edited: false)), Assert.Null);
+        Assert.All(new[] { blocked, presenting }.SelectMany(read => Shown(read, edited: true)), shown => Assert.Equal(ReadingFormatter.Missing, shown));
         Assert.Equal([why, NoValue.NoFrames], new[] { blocked, presenting }.Select(read => Single(read).Why));
         Assert.Equal([inCatalog ? why : null, NoValue.NoFrames], new[] { blocked, presenting }.Select(Catalog));
         Assert.Equal([(Texts.English.Of(said), Texts.English.Of(fix)), null], new[] { blocked, presenting }.Select(FramesNotRead));
@@ -83,12 +83,13 @@ public sealed class LinuxFrameTests
         return (read, feed);
     }
 
-    // What the default overlay with a frame time item shows of FPS and the frame time.
-    private static string?[] Shown(Snapshot read, bool windowOpen)
+    // What the default overlay with a frame time item shows of FPS and the frame time, while the open window edits it when
+    // edited.
+    private static string?[] Shown(Snapshot read, bool edited)
     {
         var frameTime = new ItemConfig { Id = Metrics.FrameTime.Id, Metric = Metrics.FrameTime.Id };
         var overlay = OverlayConfig.First with { Items = [.. OverlayConfig.First.Items, frameTime] };
-        var items = OverlayLayout.Build(overlay, SensorMap.Read(read, overlay), English, windowOpen: windowOpen);
+        var items = OverlayLayout.Build(overlay, SensorMap.Read(read, overlay), English, window: edited ? WindowSight.Edits : WindowSight.Closed);
         return [.. new[] { Metrics.Fps, Metrics.FrameTime }.Select(metric => items.SingleOrDefault(item => item.Id == metric.Id)?.Value)];
     }
 
