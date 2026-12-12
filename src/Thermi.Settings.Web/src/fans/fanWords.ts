@@ -9,9 +9,9 @@ export function leastDuty(row: FanRow): number {
   return row.card ? 0 : Math.round(row.floor);
 }
 
-/** The duty a fan runs at for one asked: at least its floor, but a card's 0 % is its own mode, as C# holds it. */
+/** The duty a fan runs at for one asked: at least its floor, but a card's under its floor is its own mode, as C# holds it. */
 export function heldDuty(row: FanRow, duty: number): number {
-  return row.card && duty <= 0 ? 0 : Math.max(Math.round(row.floor), duty);
+  return row.card && duty < Math.round(row.floor) ? 0 : Math.max(Math.round(row.floor), duty);
 }
 
 /** A point's temperature as a drag or a typed one moves it: within the chart, and a degree from each neighbour's. */

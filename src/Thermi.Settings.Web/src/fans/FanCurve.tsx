@@ -213,14 +213,13 @@ export function FanCurve({ row, most, onCurve }: FanCurveProps) {
   const shown = (duty: number): number => heldDuty(row, duty);
   const ends = [{ temperature: coolest, duty: points[0]?.duty ?? 0 }, ...points, { temperature: hottest, duty: points.at(-1)?.duty ?? 0 }];
   // The fan runs the higher of the line and its floor, so the line is drawn flat at the floor up to where it crosses it; a
-  // card's leaves its own mode for its floor at once, past its last point at 0 %.
+  // card's rests in its own mode up to there, and leaves it for its floor at once.
   const edges = ends.flatMap((point, index) => {
     const next = ends[index + 1];
-    if (next === undefined || point.duty >= floor) return [point];
-    const step = row.card && point.duty <= 0 && next.duty > 0 ? [point, { temperature: point.temperature, duty: floor }] : [point];
-    if (next.duty <= floor) return step;
+    if (next === undefined || point.duty >= floor || next.duty < floor) return [point];
     const share = (floor - point.duty) / (next.duty - point.duty);
-    return [...step, { temperature: point.temperature + (next.temperature - point.temperature) * share, duty: floor }];
+    const crossing = point.temperature + (next.temperature - point.temperature) * share;
+    return [point, ...(row.card ? [{ temperature: crossing, duty: 0 }] : []), { temperature: crossing, duty: floor }];
   });
   const line = edges.map((point) => `${x(point.temperature)},${y(shown(point.duty))}`).join(' ');
   const now = row.temperature ?? null;

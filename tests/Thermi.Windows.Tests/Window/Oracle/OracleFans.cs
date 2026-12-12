@@ -61,7 +61,7 @@ internal sealed class OracleFans : IFans
         _card = scene == "amd";
         _crashed = scene == "crash";
         _lost = _crashed ? ["/lpc/it8689e/0/control/2"] : [];
-        _program = scene == "program" ? "FanControl" : null;
+        _program = scene == "program" ? "FanControl.Service" : null;
         _calibrating = scene == "calibrating" ? new FanCalibrating(Headers[0].Control, 1, Headers.Length) : null;
         (_unsettled, _asked) = (scene == "unsettled", scene == "unsettled");
         if (scene is not ("off" or "calibrating" or "uncalibrated" or "unsettled"))
