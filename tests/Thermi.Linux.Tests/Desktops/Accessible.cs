@@ -11,11 +11,14 @@ namespace Thermi.Linux.Tests.Desktops;
 /// </summary>
 internal static class Accessible
 {
+    // The script's exit once a wait ran out.
+    private const int Late = 2;
+
     // AT-SPI from Python: each open menu's program and the number of its entries, one menu a line, the entry at an index of
     // the open menu chosen, how many of its entries reach past its edges, each program's windows, where the first knob of
     // thermi's window is in it, a line once the window of a title is the active one, or a button of thermi's window pressed.
     private const string Code = """
-        import os, sys, gi
+        import faulthandler, os, sys, gi
         gi.require_version('Atspi', '2.0')
         from gi.repository import Atspi, Gio, GLib
 
@@ -74,7 +77,40 @@ internal static class Accessible
             for kind in ('object:state-changed:showing', 'object:children-changed', 'window:deactivate'):
                 listener.register(kind)
             if open_menus(): Atspi.event_main()
+        # Ends the script with 2, a wait that ran out, after what says why; an exception in a GLib callback would only be
+        # printed, and the wait go on.
+        def late(*said):
+            try:
+                for line in said: print(*line, file=sys.stderr, flush=True)
+            finally:
+                os._exit(2)
+        # A menu that never opens is waited for as long as a line, which the last argument says, past which each program's
+        # menus, shown or not, and the Shell's own view, where a Shell runs, say why: its thermi icons, the menu it holds open
+        # and the pointer. A read stuck in a call past it says where, again each time as long, until the test's bound ends it.
+        def all_menus(node):
+            if role(node) in (Atspi.Role.MENU, Atspi.Role.POPUP_MENU): yield node
+            for child in children(node):
+                yield from all_menus(child)
+        def shell_view():
+            line = "JSON.stringify([Object.keys(Main.panel.statusArea).filter(k => k.startsWith('thermi-')),"\
+                " Main.panel.menuManager.activeMenu?.sourceActor?.accessible_name ?? null, global.get_pointer().slice(0, 2)])"
+            try:
+                return ('shell', Gio.bus_get_sync(Gio.BusType.SESSION, None).call_sync(
+                    'org.gnome.Shell', '/org/gnome/Shell', 'org.gnome.Shell', 'Eval', GLib.Variant('(s)', (line,)),
+                    None, Gio.DBusCallFlags.NO_AUTO_START, 5000, None).unpack())
+            except GLib.GError as error:
+                return ('no shell:', error.message)
+        def no_menu():
+            # The menu that showed as the wait ran out, its event not yet read, ends it as the event would.
+            if open_menus():
+                Atspi.event_quit()
+                return False
+            programs = [(alive(program.get_name, None), ['showing' if has(each, Atspi.StateType.SHOWING) else 'hidden' for each in all_menus(program)])
+                for program in children(desktop)]
+            late(*programs, shell_view())
         if sys.argv[1] in ('list', 'choose', 'cut') and not found:
+            bound = float(sys.argv[-1])
+            faulthandler.dump_traceback_later(bound + 30, repeat=True)
             def heard(event):
                 if open_menus(): Atspi.event_quit()
             listener = Atspi.EventListener.new(heard)
@@ -82,8 +118,10 @@ internal static class Accessible
                 listener.register(kind)
             found = open_menus()
             if not found:
+                GLib.timeout_add_seconds(int(bound), no_menu)
                 Atspi.event_main()
                 found = open_menus()
+            faulthandler.cancel_dump_traceback_later()
         # A line's knob: the chart's plot is a slider too, an svg's, whose drag reads a point and changes nothing.
         def sliders(node):
             if role(node) == Atspi.Role.SLIDER and attributes(node).get('tag') != 'svg': yield node
@@ -132,7 +170,7 @@ internal static class Accessible
             print(box.x + box.width // 2, box.y + box.height // 2)
         elif sys.argv[1] == 'press':
             # A button of the page by the id it gives it, which WebKit tells as an attribute; read again each quarter second
-            # until the page shows it, for a minute at most, past which the buttons' attributes say why.
+            # until the page shows it, for as long as a line at most, past which the buttons' attributes say why.
             def buttons(node):
                 if role(node) == Atspi.Role.PUSH_BUTTON: yield node
                 for child in children(node):
@@ -143,17 +181,13 @@ internal static class Accessible
                 named = [button for button in found() if attributes(button).get('id') == sys.argv[2]]
                 if named: named[0].get_action_iface().do_action(0)
                 return bool(named)
-            def late():
-                print([attributes(button) for button in found()], file=sys.stderr, flush=True)
-                # An exception in a GLib callback would only be printed: the process ends at once.
-                os._exit(1)
             loop = GLib.MainLoop()
             def again():
                 if pressed(): loop.quit()
                 return True
             if not pressed():
                 GLib.timeout_add(250, again)
-                GLib.timeout_add_seconds(60, late)
+                GLib.timeout_add_seconds(int(sys.argv[-1]), lambda: late([attributes(button) for button in found()]))
                 loop.run()
         elif sys.argv[1] == 'choose':
             entry = found[0][1][int(sys.argv[2])]
@@ -165,10 +199,14 @@ internal static class Accessible
                 print('click', box.x + box.width // 2, box.y + box.height // 2)
         """;
 
-    /// <summary>Each menu open on screen, once one is: the program that shows it, and how many entries it holds.</summary>
-    public static async Task<IReadOnlyList<(string Program, int Entries)>> OpenMenusAsync(OwnSession session, CancellationToken cancel)
+    /// <summary>
+    /// Each menu open on screen, once one is: the program that shows it, and how many entries it holds. When none opens in a
+    /// minute, the last lines of <paramref name="asked"/>, the program a click asked for one, say what it did.
+    /// </summary>
+    public static async Task<IReadOnlyList<(string Program, int Entries)>> OpenMenusAsync(
+        OwnSession session, CancellationToken cancel, Lines? asked = null)
     {
-        var said = await RunAsync(session, ["list"], cancel).ConfigureAwait(false);
+        var said = await RunAsync(session, ["list"], cancel, asked).ConfigureAwait(false);
         return [.. said.Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(line => line.Split(' '))
             .Select(words => (string.Join(' ', words[..^1]), int.Parse(words[^1], CultureInfo.InvariantCulture)))];
     }
@@ -252,11 +290,18 @@ internal static class Accessible
         [.. Regex.Matches(said, @"-?\d+(\.\d+)?", RegexOptions.ExplicitCapture, TimeSpan.FromSeconds(1))
             .Select(number => double.Parse(number.Value, CultureInfo.InvariantCulture))];
 
-    private static async Task<string> RunAsync(OwnSession session, string[] args, CancellationToken cancel)
+    private static async Task<string> RunAsync(OwnSession session, string[] args, CancellationToken cancel, Lines? asked = null)
     {
         var script = Path.Combine(session.Home, "accessible.py");
         await File.WriteAllTextAsync(script, Code, cancel).ConfigureAwait(false);
-        var ran = await session.RunAsync("python3", [script, .. args], cancel: cancel).ConfigureAwait(false);
-        return ran.Exit == 0 ? ran.Out : throw new InvalidOperationException($"The accessibility tree did not answer: {ran.Error}");
+        var ran = await session.RunAsync("python3", [script, .. args, Bound.LineSeconds], cancel: cancel).ConfigureAwait(false);
+        var why = $"The accessibility tree did not answer: {ran.Error}";
+        // A wait that ran out is the program's that was to open a menu to explain; any other failure is the script's.
+        return ran.Exit switch
+        {
+            0 => ran.Out,
+            Late when asked is not null => throw asked.Late($"opened no menu the tree shows. {why}"),
+            _ => throw new InvalidOperationException(why),
+        };
     }
 }

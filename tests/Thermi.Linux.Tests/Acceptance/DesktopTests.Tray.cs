@@ -53,7 +53,7 @@ public sealed partial class DesktopTests
             var painted = await PreviewAsync(session, feed.Snapshot, TrayScene.ThermisId, cancel);
             Assert.Equal(0, await Pictures.DifferingAsync(session, screen, back.Screen, painted, at.X, at.Y, cancel));
             await desktop.Input.ClickAsync(centre.X, centre.Y, cancel);
-            Assert.Equal(("gnome-shell", thermis), Assert.Single(await Accessible.OpenMenusAsync(session, cancel)));
+            Assert.Equal(("gnome-shell", thermis), Assert.Single(await Accessible.OpenMenusAsync(session, cancel, restarted.Error)));
             return;
         }
 
