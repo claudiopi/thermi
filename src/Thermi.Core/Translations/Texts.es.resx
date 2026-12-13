@@ -3404,6 +3404,9 @@
   <data name="WindowText.GameLongestFrame" xml:space="preserve">
     <value>Cuadro más largo</value>
   </data>
+  <data name="WindowText.FrameASecondOrMore" xml:space="preserve">
+    <value>1 s o más</value>
+  </data>
   <data name="WindowText.GameCpuTemperature" xml:space="preserve">
     <value>Temperatura máxima de la CPU</value>
   </data>

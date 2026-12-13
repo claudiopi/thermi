@@ -39,7 +39,8 @@
             "type": "number"
           },
           "longestFrame": {
-            "type": "number"
+            "type": "number",
+            "description": "In milliseconds, up to 999.9, which is a frame of a second or more, as a load makes."
           },
           "onePercentLow": {
             "type": [

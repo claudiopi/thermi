@@ -23,7 +23,7 @@ A person who played wants to know how the game ran: "how did Cyberpunk run yeste
 
 ### The window
 
-- R7. An FPS, frame time or low item's options list the last 20 sessions, newest first: each its game's name, when it started, in the window's language and the PC's time zone, how long it was played, its average FPS and its 1 % low. Choosing a session draws the item's chart over its span from the history (spec 012's R13 and R14), as a zoom that "Zoom out" leaves, and shows its longest frame, its highest CPU and GPU temperature and its average CPU and GPU power beside it. With none, the list says whether the history is off or no game was played yet.
+- R7. An FPS, frame time or low item's options list the last 20 sessions, newest first: each its game's name, when it started, in the window's language and the PC's time zone, how long it was played, its average FPS and its 1 % low. Choosing a session draws the item's chart over its span from the history (spec 012's R13 and R14), as a zoom that "Zoom out" leaves, and shows its longest frame, as 1 s or more where it reached that cap, its highest CPU and GPU temperature and its average CPU and GPU power beside it. With none, the list says whether the history is off or no game was played yet.
   Release check: A game's summary.
 
 ### Agents

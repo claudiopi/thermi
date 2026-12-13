@@ -1,4 +1,5 @@
 using Thermi.Core.Archive;
+using Thermi.Core.Frames;
 using Thermi.Core.Games;
 using Thermi.Core.Look;
 using Thermi.Core.Sensors;
@@ -30,7 +31,9 @@ internal static class GameViews
     {
         string Said(SensorKind kind, double? value)
         {
-            return value is { } some ? ReadingFormatter.Format(kind, some, format) : ReadingFormatter.Missing;
+            return value is not { } some ? ReadingFormatter.Missing
+                : kind == SensorKind.FrameTime && some >= FrameTally.LongestFrame ? format.Texts.Of(WindowText.FrameASecondOrMore)
+                : ReadingFormatter.Format(kind, some, format);
         }
 
         var summary = format.Texts.Format(
