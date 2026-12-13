@@ -52,8 +52,8 @@ The Windows installer asks for admin rights once, for the sensor service and the
 ## What it shows
 
 - **Sensors**: CPU and GPU temperatures, loads, power, clocks, voltages, fan speeds and memory, from the exact sensor you pick.
-- **FPS**: the FPS, frame time and 1 percent and 0.1 percent lows of the game in front, with no hook into the game. Any GPU on Windows, Vulkan games on Linux, Proton's too. Not on a Mac.
-- **Always on top**: even over the Windows 11 taskbar when you click it, on any monitor or on several at once.
+- **FPS**: the FPS, frame time and 1 percent and 0.1 percent lows of the game in front: on Windows from the frames Windows already traces, with no hook into the game, on any GPU; on Linux for Vulkan games, Proton's too, through a small layer that only counts frames. Not on a Mac.
+- **Always on top**: even over the Windows 11 taskbar when you click it, on any monitor or, on Windows and Linux, on several at once.
 - **Calm until it matters**: past a warning a value gets an amber ring, past critical it turns red, and a sensor thermi cannot read shows `–`, never `0`.
 - **History**: a week of minutes and a year of hours on any item's chart, or as CSV.
 - **Live settings**: every change shows at once, and Ctrl+Z takes it back. In English and Spanish.
@@ -87,16 +87,16 @@ The switch governs what agents ask `thermi-cli` for; it is no sandbox. Every com
 
 ## Code signing policy
 
-thermi's Windows files are signed with Certum's Open Source Code Signing certificate, issued to "Open Source Developer, Claudio Pi", on the author's own PC, and every update is checked against it ([why](docs/adr/0035-thermi-signs-on-its-own-pc-with-certum.md)). Releases before 0.10 are unsigned. The Mac's app is signed in the CI with the Developer ID Apple issued to Claudio Pi, and notarized by Apple.
+thermi's Windows files are signed with Certum's Open Source Code Signing certificate, issued to "Open Source Developer, Claudio Pi", on the author's own PC, and every update is checked against it ([why](docs/adr/0035-thermi-signs-on-its-own-pc-with-certum.md)). Releases before 0.10 are unsigned. The Mac's app is signed in the CI with the Developer ID Apple issued to Claudio Pi, and notarized by Apple, so Gatekeeper opens it with no warning that it cannot check it.
 
 | Role | Who |
 | --- | --- |
 | Committers and reviewers | [claudiopi](https://github.com/claudiopi) |
 | Approvers | [claudiopi](https://github.com/claudiopi) |
 
-Changes are written with AI coding agents, each reviewed by a second agent and checked by a person before it merges; nothing merges itself. Only the owner tags a release, and `main` goes out to the beta channels once a day. The CI builds every signed file from this repository's source, by its [workflows](.github/workflows) and [scripts](scripts).
+Changes are written with AI coding agents, each reviewed by a second agent and checked by a person before it merges; nothing merges itself. Only the owner tags a release, and `main` goes out to the beta channels once a day, Windows' signed on the owner's PC, which signs with no approval for each signing. The CI builds every signed file from this repository's source, by its [workflows](.github/workflows) and [scripts](scripts).
 
-Privacy policy: thermi sends no telemetry, but it does connect to other systems, some without your asking: the ping, the driver's download, GNOME's extension site, GitHub for the latest release and its update server. [docs/PRIVACY.md](docs/PRIVACY.md) lists each, what it sends, and how to turn it off.
+Privacy policy: thermi sends no telemetry, but it does connect to other systems, some without your asking: the ping, the driver's download, GNOME's extension site, GitHub for the latest release in a release with no updates or, in a build signed for updates, its update server. [docs/PRIVACY.md](docs/PRIVACY.md) lists each, what it sends, and how to turn it off.
 
 ## Tested on
 

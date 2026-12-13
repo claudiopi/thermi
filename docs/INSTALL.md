@@ -4,7 +4,7 @@ Every file is on the [latest release](https://github.com/claudiopi/thermi/releas
 
 ## Windows
 
-- The files and installers are signed by "Open Source Developer, Claudio Pi", as the README's code signing policy says.
+- The files and installers are signed by "Open Source Developer, Claudio Pi", as the README's [code signing policy](../README.md#code-signing-policy) says.
 - The installer is for everyone on the PC: it asks for admin rights once, and installs the sensor service and, with a box it checks for you, PawnIO, the signed, open-source driver that LibreHardwareMonitor uses, which the CPU's temperature and power need.
 - Without admin rights, take [thermi-x64-user.msi](https://github.com/claudiopi/thermi/releases/latest/download/thermi-x64-user.msi) or [thermi-arm64-user.msi](https://github.com/claudiopi/thermi/releases/latest/download/thermi-arm64-user.msi), for you alone. It reads less: no CPU temperature, power or clocks, board fans, drive health or FPS.
 - Windows builds run on Windows 10 and 11, tested on Windows 11.
