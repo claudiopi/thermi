@@ -20,6 +20,12 @@ The easiest real change is in `src/Thermi.Core`, which holds everything thermi d
 
 A new feature, as opposed to a fix, starts with a spec that a person approves: [docs/specs/README.md](docs/specs/README.md).
 
+## Build from source
+
+`pwsh scripts/check.ps1` builds and checks everything. You need PowerShell 7, the .NET SDK in `global.json` and Node.js 22.12 or later; the Linux packages need a C compiler, the Vulkan headers and, for the 32-bit and arm64 layers, Debian's or Ubuntu's `i686-linux-gnu-gcc` and `aarch64-linux-gnu-gcc` with their C libraries. The Mac's app needs a Mac with Xcode and .NET's `macos` workload.
+
+`pwsh scripts/install.ps1` installs your build on Windows, `pwsh scripts/linux-packages.ps1` packs the Linux packages into `artifacts/linux`, and `pwsh scripts/macos-app.ps1` packs the Mac's app into a `.dmg` in `artifacts/macos`. A build from source never updates itself.
+
 ## What the CI runs for you
 
 Every PR runs `scripts/check.ps1` on Windows, on Linux and on macOS, whatever you ran yourself, and the page's tests on Linux beside it: all of it, but a PR of docs alone runs only the jobs that read them, one of an OS's own code alone adds that OS's jobs to those, and one of the page alone skips the Linux and macOS tests that never show it, and Thermi.Tests on macOS (`scripts/ci-plan.ps1`). A PR merges only when its one required check, `CI gate`, passes ([docs/RELEASES.md](docs/RELEASES.md)).
