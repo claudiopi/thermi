@@ -86,7 +86,7 @@ internal static class Accessible
                 os._exit(2)
         # A menu that never opens is waited for as long as a line, which the last argument says, past which each program's
         # menus, shown or not, and the Shell's own view, where a Shell runs, say why: its thermi icons, the menu it holds open
-        # and the pointer. A read stuck in a call past it dumps where.
+        # and the pointer. A read stuck in a call past it says where, again each time as long, until the test's bound ends it.
         def all_menus(node):
             if role(node) in (Atspi.Role.MENU, Atspi.Role.POPUP_MENU): yield node
             for child in children(node):
@@ -110,7 +110,7 @@ internal static class Accessible
             late(*programs, shell_view())
         if sys.argv[1] in ('list', 'choose', 'cut') and not found:
             bound = float(sys.argv[-1])
-            faulthandler.dump_traceback_later(bound + 30, exit=True)
+            faulthandler.dump_traceback_later(bound + 30, repeat=True)
             def heard(event):
                 if open_menus(): Atspi.event_quit()
             listener = Atspi.EventListener.new(heard)
@@ -170,7 +170,7 @@ internal static class Accessible
             print(box.x + box.width // 2, box.y + box.height // 2)
         elif sys.argv[1] == 'press':
             # A button of the page by the id it gives it, which WebKit tells as an attribute; read again each quarter second
-            # until the page shows it, for a minute at most, past which the buttons' attributes say why.
+            # until the page shows it, for as long as a line at most, past which the buttons' attributes say why.
             def buttons(node):
                 if role(node) == Atspi.Role.PUSH_BUTTON: yield node
                 for child in children(node):
@@ -187,7 +187,7 @@ internal static class Accessible
                 return True
             if not pressed():
                 GLib.timeout_add(250, again)
-                GLib.timeout_add_seconds(60, lambda: late([attributes(button) for button in found()]))
+                GLib.timeout_add_seconds(int(sys.argv[-1]), lambda: late([attributes(button) for button in found()]))
                 loop.run()
         elif sys.argv[1] == 'choose':
             entry = found[0][1][int(sys.argv[2])]
