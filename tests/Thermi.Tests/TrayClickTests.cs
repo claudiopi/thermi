@@ -158,7 +158,7 @@ public sealed class TrayClickTests
         // A whole file, which a save writes over at once, never waiting on the clock for one still being written.
         await File.WriteAllTextAsync(file, ThermiConfigJson.Write(new ThermiConfig()), TestContext.Current.CancellationToken);
         var time = new FakeTimeProvider();
-        using var store = new ConfigStore(file, time, () => false);
+        var store = new ConfigStore(file, time, () => false);
         await using var settings = new Settings(store, time, NullLogger.Instance);
         settings.Edit(config => config with { Overlays = [config.Overlays[0] with { Hidden = true, ClickThrough = true }] });
         var visibility = new OverlayVisibility { HideOverlays = true };

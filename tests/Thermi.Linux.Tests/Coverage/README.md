@@ -11,6 +11,6 @@ The Linux tests measure coverage with coverlet, which writes each measured proce
 
 systemd gives each unit a session of its own, and a compositor each program it starts, as Sway's `exec` does. So a thermi the tests' user manager runs (`UserUnits`), or that a desktop of the tests starts, met the tests' own processes only at the lock file. One slow write there made a `thermi preview` of a test end with "Failed to acquire lock file", now and then.
 
-The shim answers `getsid` with the tests' session, which `SameSession` gives every process `OwnSession` starts and every unit of `UserUnits`, so all their writes queue at the same mutex. It changes every named mutex of theirs alike: thermi's settings' `Local\` mutex too, which in a real session a unit's thermi and a terminal's `thermi-cli` do not share.
+The shim answers `getsid` with the tests' session, which `SameSession` gives every process `OwnSession` starts and every unit of `UserUnits`, so all their writes queue at the same mutex.
 
 Written against coverlet 10.1.1. Delete this folder, its target in `Thermi.Linux.Tests.csproj` and `SameSession`'s variables in `OwnSession` and `UserUnits` once coverlet waits for its lock file as long as it waits for its mutex, or names the mutex `Global\`.

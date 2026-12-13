@@ -259,11 +259,7 @@ internal sealed partial class AgentCommands(IAgentEnvironment environment, TimeP
         File.Exists(environment.SettingsPath) ? await SettledAsync() : new ConfigRead(ThermiConfig.New, null, Outside: true);
 
     // A file missing is waited out as an editor's save, so what the person lets agents do never reads as the defaults' meanwhile.
-    private async Task<ConfigRead> SettledAsync()
-    {
-        using var store = new ConfigStore(environment.SettingsPath, time, environment.RunsInstalled);
-        return await store.ReadOnlyAsync();
-    }
+    private Task<ConfigRead> SettledAsync() => new ConfigStore(environment.SettingsPath, time, environment.RunsInstalled).ReadOnlyAsync();
 
     // The agents' log as the ping's reader writes it: its errors, never each change of what the echoes get back.
     private sealed class Failures(ILogger log) : ILogger

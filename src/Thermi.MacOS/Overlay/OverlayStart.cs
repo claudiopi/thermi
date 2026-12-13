@@ -48,7 +48,7 @@ internal static class OverlayStart
             // AppKit hands each move of the pointer over in an NSEvent, a wrapper no code of thermi's can spare.
             using var sweep = new HeapSweep(time);
             var reading = Read(sensors, time, logs, stop.Token);
-            using var store = new ConfigStore(ConfigStore.DefaultPath, time, static () => false);
+            var store = new ConfigStore(ConfigStore.DefaultPath, time, static () => false);
             var settings = new Settings(store, time, logs.CreateLogger<Settings>());
             var archive = ArchiveRecorder.ForPerson(time, logs);
             // The tick is posted to AppKit's thread, as every timer of the overlay's is.

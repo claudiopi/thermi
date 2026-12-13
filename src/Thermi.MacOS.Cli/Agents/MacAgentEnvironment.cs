@@ -31,9 +31,6 @@ internal sealed class MacAgentEnvironment(ILogger log, TimeProvider time) : IAge
     /// <summary>Why <c>thermi-cli</c> paints no overlay on a Mac, for the readings of now or a saved snapshot.</summary>
     public const string NoPainter = "thermi-cli paints no overlay on a Mac; thermi preview <snapshot> <png> paints a saved snapshot's.";
 
-    // EWOULDBLOCK, which .NET gives as the error's code when another process holds the file.
-    private const int WouldBlock = 35;
-
     public string SettingsPath => ConfigStore.DefaultPath;
 
     public ILogger Log => log;
@@ -78,7 +75,7 @@ internal sealed class MacAgentEnvironment(ILogger log, TimeProvider time) : IAge
     public void Load(CancellationToken stop) =>
         CpuLoad.Start(Path.Combine(AppContext.BaseDirectory, "thermi-cli"), CpuLoad.Arguments((int)FanFinder.MaxRun.TotalSeconds), stop);
 
-    public bool HeldElsewhere(IOException error) => error.HResult == WouldBlock;
+    public bool HeldElsewhere(IOException error) => ProcessLock.HeldElsewhere(error);
 
     public HostOs Os => HostOs.MacOS;
 

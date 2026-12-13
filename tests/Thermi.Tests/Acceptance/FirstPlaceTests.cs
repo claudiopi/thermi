@@ -92,7 +92,7 @@ public sealed class FirstPlaceTests
     // Where the first overlay shows at its widest once the first start wrote its settings, read back from the file.
     private static async Task<OverlayPlace> WrittenAsync(string file, FirstMeasures measures, Layout layout, FakeTimeProvider time)
     {
-        using var store = new ConfigStore(file, time, () => false);
+        var store = new ConfigStore(file, time, () => false);
         var writing = FirstPlacing.WriteAsync(store, measures, time, NullLogger.Instance);
 
         // The store waits out a missing file, and the host's measure its bound, on the test's clock.

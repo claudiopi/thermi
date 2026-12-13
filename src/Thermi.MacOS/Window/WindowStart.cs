@@ -66,7 +66,7 @@ internal static partial class WindowStart
         using var stop = new CancellationTokenSource();
         // WebKit hands each call of the page in a WKScriptMessage, a wrapper no code of thermi's can spare.
         using var sweep = new HeapSweep(time);
-        using var store = new ConfigStore(ConfigStore.DefaultPath, time, static () => false);
+        var store = new ConfigStore(ConfigStore.DefaultPath, time, static () => false);
         await using var settings = new Settings(store, time, log);
         var reading = Task.Run(() => sensors.RunAsync(stop.Token), stop.Token);
         Func<Task>? reopen;

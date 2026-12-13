@@ -32,7 +32,7 @@ public sealed class SettingsFileWindowsTests : IDisposable
         await overlay.ReadAsync();
 
         Task<ConfigWrite> resized, dragged;
-        using (var other = MutexHolder.Holding(_folder.MutexName))
+        using (var other = LockHolder.Holding(_folder.LockPath))
         {
             resized = window.WriteAsync(Resize);
             dragged = overlay.WriteAsync(Drag);
@@ -99,11 +99,11 @@ public sealed class SettingsFileWindowsTests : IDisposable
     }
 
     [Fact]
-    public async Task AMutexLeftByADeadWriterIsAcquired()
+    public async Task ADeadWritersFileAndALockFileLeftBehindBlockNothing()
     {
         _folder.Write(SettingsFolder.Sized(1));
         await File.WriteAllTextAsync(_folder.File + ".dead-writer.tmp", "half a config", TestContext.Current.CancellationToken);
-        MutexHolder.DiesHolding(_folder.MutexName);
+        await File.WriteAllTextAsync(_folder.LockPath, "", TestContext.Current.CancellationToken);
 
         var write = await _folder.Settled(() => _folder.Store().WriteAsync(Resize));
 
@@ -170,24 +170,24 @@ public sealed class SettingsFileWindowsTests : IDisposable
         /// <summary>The file read without leave to delete it: the re-read finds it whole, and only the move into place fails.</summary>
         ReadOnlyShare,
 
-        /// <summary>Another process holding the mutex past its timeout.</summary>
-        Mutex,
+        /// <summary>Another process holding the lock past its timeout.</summary>
+        Held,
     }
 
-    // The drag waits on screen, leaves no file behind, and lands once the block goes. Waiting for the mutex is no failure;
+    // The drag waits on screen, leaves no file behind, and lands once the block goes. Waiting for the lock is no failure;
     // a move that failed is, and so is a lock that outlasts an editor's save, and each is logged once.
     [Theory]
     [InlineData(Block.Locked, 1)]
     [InlineData(Block.ReadOnlyShare, 1)]
-    [InlineData(Block.Mutex, 0)]
+    [InlineData(Block.Held, 0)]
     public async Task ABlockedWriteIsRetriedUntilItLands(Block block, int logged)
     {
         var settings = await _folder.LoadedAsync();
         var (during, after) = block switch
         {
-            Block.Locked => (ConfigStore.MutexTimeout, ConfigStore.Settle + Settings.Backoff + Settings.Interval),
+            Block.Locked => (ConfigStore.LockTimeout, ConfigStore.Settle + Settings.Backoff + Settings.Interval),
             Block.ReadOnlyShare => (TimeSpan.FromSeconds(1), Settings.Backoff),
-            Block.Mutex => (ConfigStore.MutexTimeout * 3, ConfigStore.Poll),
+            Block.Held => (ConfigStore.LockTimeout * 3, ConfigStore.Poll),
             _ => throw new ArgumentOutOfRangeException(nameof(block)),
         };
         using (Blocking(block))
@@ -212,9 +212,23 @@ public sealed class SettingsFileWindowsTests : IDisposable
     {
         Block.Locked => new FileStream(_folder.File, FileMode.Open, FileAccess.Read, FileShare.None),
         Block.ReadOnlyShare => new FileStream(_folder.File, FileMode.Open, FileAccess.Read, FileShare.Read),
-        Block.Mutex => MutexHolder.Holding(_folder.MutexName),
+        Block.Held => LockHolder.Holding(_folder.LockPath),
         _ => throw new ArgumentOutOfRangeException(nameof(block)),
     };
+
+    // A lock that cannot be made, as where the settings' folder is a file, is no writer elsewhere: the write says why at once.
+    [Fact]
+    public async Task ALockThatCannotBeMadeIsAFailure()
+    {
+        var folder = Path.GetDirectoryName(_folder.File)!;
+        Directory.Delete(folder, recursive: true);
+        await File.WriteAllTextAsync(folder, "", TestContext.Current.CancellationToken);
+        var write = await _folder.Settled(() => _folder.Store().WriteAsync(Resize));
+        File.Delete(folder);
+        Directory.CreateDirectory(folder);
+
+        Assert.Equal((WriteOutcome.Retry, true), (write.Outcome, write.Error is IOException));
+    }
 
     [Fact]
     public async Task RestoringKeepsTheBrokenFile()
@@ -231,11 +245,8 @@ public sealed class SettingsFileWindowsTests : IDisposable
         Assert.Equal(WriteOutcome.Written, restored.Outcome);
         Assert.Equal(SettingsFolder.Sized(1.5), _folder.Text());
         Assert.Equal(["config.broken-2026-11-22-153045.json", "config.json"], _folder.Files.Order(StringComparer.Ordinal));
-        Assert.Equal(
-            "{ \"version\": 2, broken }",
-            await File.ReadAllTextAsync(
-                Path.Combine(Path.GetDirectoryName(_folder.File)!, "config.broken-2026-11-22-153045.json"),
-                TestContext.Current.CancellationToken));
+        var kept = Path.Combine(Path.GetDirectoryName(_folder.File)!, "config.broken-2026-11-22-153045.json");
+        Assert.Equal("{ \"version\": 2, broken }", await File.ReadAllTextAsync(kept, TestContext.Current.CancellationToken));
     }
 
     // A read-only file takes no restore, retried once a second: each try that fails takes its copy back, so only the one
@@ -267,7 +278,7 @@ public sealed class SettingsFileWindowsTests : IDisposable
         Assert.Null(settings.Problem);
     }
 
-    // A restore asked for while another process holds the mutex, or while the file is locked, finds the file reading well
+    // A restore asked for while another process holds the lock, or while the file is locked, finds the file reading well
     // once it can look: fixed by hand, or only unlocked, it is left as it is and shown, and no copy is kept.
     [Fact]
     public async Task ARestoreLeavesAFileThatReadsWellAgain()
@@ -276,7 +287,7 @@ public sealed class SettingsFileWindowsTests : IDisposable
         var settings = await _folder.LoadedAsync();
         _folder.Write("{ \"version\": 2, broken }");
         await _folder.Settled(settings.SyncAsync);
-        using (var other = MutexHolder.Holding(_folder.MutexName))
+        using (var other = LockHolder.Holding(_folder.LockPath))
         {
             settings.Restore();
             _folder.Pass(Settings.Interval);
@@ -284,7 +295,7 @@ public sealed class SettingsFileWindowsTests : IDisposable
             other.Release();
         }
 
-        _folder.Pass(ConfigStore.MutexTimeout + Settings.Interval);
+        _folder.Pass(ConfigStore.LockTimeout + Settings.Interval);
         var afterTheHand = (_folder.Text(), settings.Problem, settings.Config.Overlays[0].Size);
 
         _folder.Write(SettingsFolder.Sized(0.75));

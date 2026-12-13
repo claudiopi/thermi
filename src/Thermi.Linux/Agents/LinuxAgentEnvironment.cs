@@ -39,9 +39,6 @@ internal sealed partial class LinuxAgentEnvironment(ILogger log, TimeProvider ti
     /// <summary>Why <c>thermi-cli</c> paints no overlay on Linux, for the readings of now or a saved snapshot.</summary>
     public const string NoPainter = "thermi-cli paints no overlay on Linux; thermi preview <snapshot> <png> paints a saved snapshot's.";
 
-    // flock's EWOULDBLOCK, which .NET gives as the error's code when another process holds the file.
-    private const int WouldBlock = 11;
-
     private const string Logind = "org.freedesktop.login1";
 
     // GNOME Shell's state of an extension that is on and running.
@@ -114,7 +111,7 @@ internal sealed partial class LinuxAgentEnvironment(ILogger log, TimeProvider ti
         ["--idle", "0", Path.Combine(AppContext.BaseDirectory, Program.ConsoleDoor), .. CpuLoad.Arguments((int)FanFinder.MaxRun.TotalSeconds)],
         stop);
 
-    public bool HeldElsewhere(IOException error) => error.HResult == WouldBlock;
+    public bool HeldElsewhere(IOException error) => ProcessLock.HeldElsewhere(error);
 
     public Core.Bridge.HostOs Os => Core.Bridge.HostOs.Linux;
 
