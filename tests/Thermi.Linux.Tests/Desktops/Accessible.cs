@@ -74,6 +74,27 @@ internal static class Accessible
             for kind in ('object:state-changed:showing', 'object:children-changed', 'window:deactivate'):
                 listener.register(kind)
             if open_menus(): Atspi.event_main()
+        # A menu that never opens is waited for a minute at most, past which each program's menus, shown or not, and the
+        # Shell's own view, where a Shell runs, say why: its thermi icons, the menu it holds open and the pointer.
+        def all_menus(node):
+            if role(node) in (Atspi.Role.MENU, Atspi.Role.POPUP_MENU): yield node
+            for child in children(node):
+                yield from all_menus(child)
+        def no_menu():
+            for program in children(desktop):
+                menus = [('showing' if has(menu, Atspi.StateType.SHOWING) else 'hidden') for menu in all_menus(program)]
+                print(alive(program.get_name, None), menus, file=sys.stderr, flush=True)
+            shell = "JSON.stringify([Object.keys(Main.panel.statusArea).filter(k => k.startsWith('thermi-'))," \
+                " Main.panel.menuManager.activeMenu?.sourceActor?.accessible_name ?? null, global.get_pointer().slice(0, 2)])"
+            try:
+                said = Gio.bus_get_sync(Gio.BusType.SESSION, None).call_sync(
+                    'org.gnome.Shell', '/org/gnome/Shell', 'org.gnome.Shell', 'Eval', GLib.Variant('(s)', (shell,)),
+                    None, Gio.DBusCallFlags.NO_AUTO_START, 5000, None)
+                print('shell', said.unpack(), file=sys.stderr, flush=True)
+            except GLib.GError as error:
+                print('no shell:', error.message, file=sys.stderr, flush=True)
+            # An exception in a GLib callback would only be printed: the process ends at once.
+            os._exit(1)
         if sys.argv[1] in ('list', 'choose', 'cut') and not found:
             def heard(event):
                 if open_menus(): Atspi.event_quit()
@@ -82,6 +103,7 @@ internal static class Accessible
                 listener.register(kind)
             found = open_menus()
             if not found:
+                GLib.timeout_add_seconds(60, no_menu)
                 Atspi.event_main()
                 found = open_menus()
         # A line's knob: the chart's plot is a slider too, an svg's, whose drag reads a point and changes nothing.
@@ -165,10 +187,14 @@ internal static class Accessible
                 print('click', box.x + box.width // 2, box.y + box.height // 2)
         """;
 
-    /// <summary>Each menu open on screen, once one is: the program that shows it, and how many entries it holds.</summary>
-    public static async Task<IReadOnlyList<(string Program, int Entries)>> OpenMenusAsync(OwnSession session, CancellationToken cancel)
+    /// <summary>
+    /// Each menu open on screen, once one is: the program that shows it, and how many entries it holds. When none opens in a
+    /// minute, the last lines of <paramref name="asked"/>, the program a click asked for one, say what it did.
+    /// </summary>
+    public static async Task<IReadOnlyList<(string Program, int Entries)>> OpenMenusAsync(
+        OwnSession session, CancellationToken cancel, Lines? asked = null)
     {
-        var said = await RunAsync(session, ["list"], cancel).ConfigureAwait(false);
+        var said = await RunAsync(session, ["list"], cancel, asked).ConfigureAwait(false);
         return [.. said.Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(line => line.Split(' '))
             .Select(words => (string.Join(' ', words[..^1]), int.Parse(words[^1], CultureInfo.InvariantCulture)))];
     }
@@ -252,11 +278,12 @@ internal static class Accessible
         [.. Regex.Matches(said, @"-?\d+(\.\d+)?", RegexOptions.ExplicitCapture, TimeSpan.FromSeconds(1))
             .Select(number => double.Parse(number.Value, CultureInfo.InvariantCulture))];
 
-    private static async Task<string> RunAsync(OwnSession session, string[] args, CancellationToken cancel)
+    private static async Task<string> RunAsync(OwnSession session, string[] args, CancellationToken cancel, Lines? asked = null)
     {
         var script = Path.Combine(session.Home, "accessible.py");
         await File.WriteAllTextAsync(script, Code, cancel).ConfigureAwait(false);
         var ran = await session.RunAsync("python3", [script, .. args], cancel: cancel).ConfigureAwait(false);
-        return ran.Exit == 0 ? ran.Out : throw new InvalidOperationException($"The accessibility tree did not answer: {ran.Error}");
+        var why = $"The accessibility tree did not answer: {ran.Error}";
+        return ran.Exit == 0 ? ran.Out : throw (Exception?)asked?.Late($"opened no menu the tree shows. {why}") ?? new InvalidOperationException(why);
     }
 }
