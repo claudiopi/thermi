@@ -1,12 +1,15 @@
+using System.Globalization;
 using Microsoft.Extensions.Logging.Abstractions;
 using Thermi.App.Archive;
 using Thermi.App.Sensors;
 using Thermi.Core.Archive;
 using Thermi.Core.Frames;
 using Thermi.Core.Games;
+using Thermi.Core.Look;
 using Thermi.Core.Pipe;
 using Thermi.Core.Sensors;
 using Thermi.Core.Settings;
+using Thermi.Core.Translations;
 using Thermi.Core.Tray;
 
 namespace Thermi.Tests.Acceptance;
@@ -72,6 +75,14 @@ public sealed partial class GameSessionTests
         var power = Math.Round(seconds.Average(second => Of(second, Metrics.GpuPower)), 1);
         Assert.Equal(ride == "a GPU that reads no power" ? null : power, session.GpuPower);
         Assert.Equal(ride == "a load at 0 FPS", seconds.Exists(second => Of(second, Metrics.Fps) == 0));
+
+        // A load's wait reads as the second or more it was, never as the frame time it is capped at.
+        var format = new ValueFormat(Texts.English, CultureInfo.InvariantCulture);
+        var longest = GameViews.Of([session], on: true, format, TimeZoneInfo.Utc, _clock.GetUtcNow()).Sessions[0].Facts[0].Value;
+        var said = ride == "a load at 0 FPS"
+            ? Texts.English.Of(WindowText.FrameASecondOrMore)
+            : ReadingFormatter.Format(SensorKind.FrameTime, session.LongestFrame, format);
+        Assert.Equal(said, longest);
     }
 
     // The overlay's feed picks the game from the frame slots and the apps a stand-in for the desktop tells, a game in a Steam

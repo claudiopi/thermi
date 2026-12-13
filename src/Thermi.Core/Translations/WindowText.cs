@@ -301,6 +301,10 @@ public enum WindowText
     GameSummary,
 
     GameLongestFrame,
+
+    /// <summary>Stands for a longest frame at <see cref="Frames.FrameTally.LongestFrame"/>, its cap, which is a second or more.</summary>
+    FrameASecondOrMore,
+
     GameCpuTemperature,
     GameGpuTemperature,
     GameCpuPower,

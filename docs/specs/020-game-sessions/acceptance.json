@@ -10,8 +10,8 @@
     },
     {
       "id": "A2",
-      "covers": ["R3", "R4"],
-      "description": "Given presents recorded of Zwift replayed through the frame tally and the PC's recorded sensors, when the book sums a session for a table of: a steady ride, a load at 0 FPS, a service of an earlier version that sends no lows, and a PC whose GPU reads no power, then its average FPS is the frames over the seconds played, the load included, its 1 % low each second's weighted by its frames, its longest frame the longest second's, its highest temperatures and average powers those of the seconds played, and what no second read is left out, never 0.",
+      "covers": ["R3", "R4", "R7"],
+      "description": "Given presents recorded of Zwift replayed through the frame tally and the PC's recorded sensors, when the book sums a session for a table of: a steady ride, a load at 0 FPS, a service of an earlier version that sends no lows, and a PC whose GPU reads no power, then its average FPS is the frames over the seconds played, the load included, its 1 % low each second's weighted by its frames, its longest frame the longest second's, its highest temperatures and average powers those of the seconds played, and what no second read is left out, never 0; and the window says a longest frame at its cap, as the load's, as 1 s or more.",
       "check": "AGameSessionIsSummed",
       "passes": true
     },
