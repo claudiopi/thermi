@@ -108,5 +108,15 @@
     "count": 1501,
     "timestamp": "2026-12-11T00:00:00Z",
     "uniques": 285
+  },
+  {
+    "count": 1091,
+    "timestamp": "2026-12-12T00:00:00Z",
+    "uniques": 173
+  },
+  {
+    "count": 383,
+    "timestamp": "2026-12-13T00:00:00Z",
+    "uniques": 84
   }
 ]
