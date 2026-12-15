@@ -21,10 +21,14 @@ if [ -d /run/systemd/system ]; then
     if systemctl is-enabled --quiet thermi-sensors.socket; then
         systemctl stop thermi-sensors.socket thermi-sensors.service
         systemctl start thermi-sensors.socket
+    elif [ -e /run/thermi-sensors.ran ]; then
+        # Started by hand, with the socket turned off, and stopped by the AUR's pre-upgrade: it starts on the new files.
+        systemctl start thermi-sensors.service
     else
         # Started by hand, with the socket turned off, it restarts on the new files.
         systemctl try-restart thermi-sensors.service
     fi
+    rm -f /run/thermi-sensors.ran
     # One an administrator started at boot to hold the fans starts again at once.
     if systemctl is-enabled --quiet thermi-sensors.service; then
         systemctl start thermi-sensors.service || true
