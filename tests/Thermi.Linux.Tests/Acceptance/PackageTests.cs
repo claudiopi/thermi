@@ -74,11 +74,17 @@ public sealed partial class PackageTests
         systemctl --user --machine=greeter@ is-active graphical-session.target
         """.ReplaceLineEndings("\n");
 
-    // The service as it ends by itself 10 s after its last client: its process gone, the fans still being given back, which
-    // a drop-in of the test's makes last seconds.
+    // The service as it ends by itself 10 s after its last client: its process gone, the fans still to be given back, which
+    // a drop-in of the test's puts off until the package manager takes the program away, or 10 s. It gives them back then,
+    // and writes in the service's own folder what the program answered.
     private static readonly string Ending = """
         mkdir -p /run/systemd/system/thermi-sensors.service.d
-        printf '[Service]\nExecStopPost=/usr/bin/sleep 5\n' > /run/systemd/system/thermi-sensors.service.d/ending.conf
+        cat > /run/systemd/system/thermi-sensors.service.d/ending.conf <<'UNIT'
+        [Service]
+        ExecStopPost=
+        ExecStopPost=/bin/sh -c 'for _ in $$(seq 200); do [ -e /usr/lib/thermi/thermi-sensors ] || break; sleep 0.05; done; \
+            /usr/lib/thermi/thermi-sensors --give-back; echo $$? > /var/lib/thermi/given-back'
+        UNIT
         systemctl daemon-reload && systemctl start thermi-sensors.service && systemctl kill --kill-whom=main thermi-sensors.service
         timeout 30 sh -c 'until [ "$(systemctl show -p SubState --value thermi-sensors.service)" = stop-post ]; do sleep 0.1; done' \
             || { echo 'thermi-sensors.service never reached stop-post' >&2; exit 1; }
@@ -156,6 +162,7 @@ public sealed partial class PackageTests
         await pc.MustAsync(tool.Reinstall(), cancel);
         // What a person sees, which pacman, ignoring a failed install script, would not say.
         var relistens = await pc.RunAsync("systemctl is-active thermi-sensors.socket", cancel);
+        var givenBack = await pc.RunAsync("cat /var/lib/thermi/given-back", cancel);
         await pc.MustAsync("rm -r /run/systemd/system/thermi-sensors.service.d && systemctl daemon-reload", cancel);
         // The Vulkan layer trusts the user that owns the file beside it, which the package gives to the service's on each
         // install, as a reinstall lays the file down as root's again.
@@ -191,6 +198,8 @@ public sealed partial class PackageTests
         // asks of every package, may be there too.
         Assert.Empty(SensorsFiles.Concat(ThermiFiles).Except(files, StringComparer.Ordinal));
         Assert.Equal("active", relistens.Out.Trim());
+        // The fans are given back whenever the service ends, the package's own files being replaced meanwhile.
+        Assert.Equal("0", givenBack.Out.Trim());
         Assert.Equal("thermi", trusted.Out.Trim());
         // Nothing the packages started runs after their removal: neither unit, nor any process of the service's.
         Assert.Equal(["inactive", "inactive"], left.Out.Split('\n', StringSplitOptions.RemoveEmptyEntries));

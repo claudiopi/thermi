@@ -280,9 +280,13 @@ function Write-Aur([hashtable]$Tarballs) {
 }
 
 # pacman calls an install script's functions by the step, with no argument that says which: each runs the same script as
-# the .rpm's step, with what rpm gives it, the count of the package left installed.
+# the .rpm's step, with what rpm gives it, the count of the package left installed; pre_upgrade, which rpm has no step
+# for, runs the package's preupgrade.sh where it has one.
 function Get-PacmanInstall([string]$Packaging) {
-    $steps = [ordered]@{ post_install = 'postinstall', 1; post_upgrade = 'postinstall', 2; pre_remove = 'preremove', 0; post_remove = 'postremove', 0 }
+    $steps = [ordered]@{
+        pre_upgrade = 'preupgrade', 2; post_install = 'postinstall', 1; post_upgrade = 'postinstall', 2; pre_remove = 'preremove', 0
+        post_remove = 'postremove', 0
+    }
     $functions = foreach ($step in $steps.GetEnumerator()) {
         $script = Join-Path $Packaging "$($step.Value[0]).sh"
         if (-not (Test-Path $script)) { continue }
