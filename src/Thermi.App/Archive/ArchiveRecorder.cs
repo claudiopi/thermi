@@ -33,7 +33,8 @@ internal sealed partial class ArchiveRecorder : IAsyncDisposable
     private readonly Task _writing;
     private readonly bool _raised;
 
-    // The session's file is written by the task, and by the end of a session on the loop, never both at once.
+    // The session's file is written by the task, and by the end of a session on the loop, never both at once; each takes its
+    // work off the queue under it too.
     private readonly Lock _writes = new();
 
     // The minute in progress, which a reading and a tick may reach from threads of their own.
@@ -188,16 +189,34 @@ internal sealed partial class ArchiveRecorder : IAsyncDisposable
     // A null is the hourly roll-up and drop; anything else, a minute to append, unless a clear came after it began.
     private async Task WriteAsync()
     {
-        await foreach (var work in _work.Reader.ReadAllAsync().ConfigureAwait(false))
+        while (await _work.Reader.WaitToReadAsync().ConfigureAwait(false))
         {
-            if (work is { } written)
-            {
-                Guarded(() => Append(written));
-            }
-            else
+            if (!AppendNext())
             {
                 await GuardedAsync(MaintainAsync).ConfigureAwait(false);
             }
+        }
+    }
+
+    // Takes the next work and appends it under _writes, or gives false for the upkeep. The end of a session then finds each
+    // minute still queued or on disk, never one the task holds between, which it would write after the newer minute in
+    // progress, or not at all should the process end first.
+    private bool AppendNext()
+    {
+        lock (_writes)
+        {
+            if (!_work.Reader.TryRead(out var work))
+            {
+                return true;
+            }
+
+            if (work is not { } written)
+            {
+                return false;
+            }
+
+            Guarded(() => Append(written));
+            return true;
         }
     }
 
