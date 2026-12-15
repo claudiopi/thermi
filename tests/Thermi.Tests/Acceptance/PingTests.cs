@@ -260,7 +260,9 @@ public sealed class PingTests
 
         public volatile bool Hangs;
 
-        public IReadOnlyList<(string Host, TimeSpan Timeout, DateTimeOffset At)> Sent => [.. _sent];
+#pragma warning disable IDE0305 // A spread counts a queue, then copies it: an echo sent meanwhile overruns the copy. ToArray copies it in one step.
+        public IReadOnlyList<(string Host, TimeSpan Timeout, DateTimeOffset At)> Sent => _sent.ToArray();
+#pragma warning restore IDE0305
 
         public bool NetworkUp()
         {

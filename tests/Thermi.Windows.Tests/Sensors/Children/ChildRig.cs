@@ -86,10 +86,12 @@ internal sealed class ChildRig : IAsyncDisposable
     public string UserLog { get; }
 
     /// <summary>What the host said: on its output, or in a per-user host's own log.</summary>
-    public IReadOnlyList<string> Log => [.. _log, .. File.Exists(UserLog) ? ReadShared(UserLog) : []];
+#pragma warning disable IDE0305 // A spread counts a queue, then copies it: a line added meanwhile overruns the copy. ToArray copies it in one step.
+    public IReadOnlyList<string> Log => [.. _log.ToArray(), .. File.Exists(UserLog) ? ReadShared(UserLog) : []];
 
     /// <summary>Every snapshot read so far, with when it came on the real clock.</summary>
-    public IReadOnlyList<(long At, Snapshot Snapshot)> Snapshots => [.. _snapshots];
+    public IReadOnlyList<(long At, Snapshot Snapshot)> Snapshots => _snapshots.ToArray();
+#pragma warning restore IDE0305
 
     /// <summary>Starts reading the host's pipe as a client does, which makes it read.</summary>
     public async Task ListenAsync()
