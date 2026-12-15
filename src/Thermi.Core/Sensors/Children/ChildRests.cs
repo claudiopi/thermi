@@ -5,8 +5,8 @@ namespace Thermi.Core.Sensors.Children;
 /// docs/adr/0030-the-cpu-is-read-in-a-process-of-its-own.md). A death rests the next <see cref="FirstRest"/>, doubling while
 /// children keep dying, up to ten first rests after a fault, which the next child would repeat, and up to
 /// <c>silenceRests</c> after a silence, as a game that starves every CPU's child; deaths of both kinds share one count, and
-/// the last one's kind sets the cap. A successor stuck as it took over is the one death that may rest nothing. Back to the
-/// first once the child read for ten first rests with no death. An ask for a successor less than ten first rests after the
+/// the last one's kind sets the cap. A successor that fell silent as it took over is the one death that may rest nothing.
+/// Back to the first once the child read for ten first rests with no death. An ask for a successor less than ten first rests after the
 /// last one was answered is held back the same way, so a GPU that fails in every child costs one opening each rest. Tests
 /// give a shorter first rest, and the rest scale with it.
 /// </summary>
@@ -28,10 +28,10 @@ public sealed class ChildRests(TimeProvider time, TimeSpan firstRest, int silenc
     public void Read() => _readingSince ??= time.GetTimestamp();
 
     /// <summary>
-    /// A child died. One <paramref name="tookOver"/>, a successor ended silent soon after it replaced a child that read,
-    /// rests nothing when it is the first death since a calm stretch: it was stuck as it opened, and the next opens anew.
+    /// A child died. One <paramref name="silentAsItTookOver"/>, as its host tells, rests nothing when it is the first death
+    /// since a calm stretch, so a single hang costs no more than its own silence.
     /// </summary>
-    public void Died(bool fault, bool tookOver = false)
+    public void Died(bool fault, bool silentAsItTookOver = false)
     {
         var now = time.GetTimestamp();
         // Reading counts only past the last rest: an old child read on through it, as successors kept dying, is no quiet.
@@ -41,7 +41,7 @@ public sealed class ChildRests(TimeProvider time, TimeSpan firstRest, int silenc
         }
 
         _readingSince = null;
-        var rest = tookOver && !fault && _deaths == 0 ? TimeSpan.Zero : Rest(_deaths, fault ? FaultRests : silenceRests);
+        var rest = silentAsItTookOver && _deaths == 0 ? TimeSpan.Zero : Rest(_deaths, fault ? FaultRests : silenceRests);
         _deaths++;
         Hold(now, rest);
     }

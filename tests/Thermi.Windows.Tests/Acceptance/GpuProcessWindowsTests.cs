@@ -303,10 +303,9 @@ public sealed class GpuProcessWindowsTests
         Assert.Equal(70 + (int)SensorPipeServer.ReadLimit.TotalSeconds + 1, hung[0]);
     }
 
-    // The host on the fake clock: the rescan's successor falls silent after its first line, as one stuck in a driver's
-    // call as it took over, and exits once ended. The next starts as it exited, with no rest, so the GPUs blank for 7 s,
-    // its 10 s of quiet and the tick that ends it less the 3 s a value lasts. Ten minutes on, the same again, and then a
-    // first child silent too, which no rest held back: that one rests the next as a second death in a row.
+    // The host on the fake clock: the rescan's successor falls silent right after its first line, and exits once ended.
+    // The next starts as it exited, with no rest, so the GPUs blank for 7 s, its 10 s of quiet and the tick that ends it
+    // less the 3 s a value lasts. The next rescan's successor reads 20 s before it falls silent: a death that rests.
     [Fact]
     public void ASuccessorSilentAsItTookOverIsReplacedAtOnce()
     {
@@ -324,7 +323,7 @@ public sealed class GpuProcessWindowsTests
         var blank = new List<int>();
         for (; second < 1400; second++, clock.Advance(TimeSpan.FromSeconds(1)))
         {
-            foreach (var (_, child, line) in children.Where(each => each.Second == second || (each.Child.Exit is null && !Hangs(each.Child.Id))))
+            foreach (var (_, child, line) in children.Where(each => each.Child.Exit is null && Writes(each.Child.Id, second - each.Second)))
             {
                 line(child, Gpus(clock));
             }
@@ -335,12 +334,17 @@ public sealed class GpuProcessWindowsTests
             }
         }
 
-        Assert.Equal("0 600 611 1211 1222 1353", string.Join(' ', children.Select(child => child.Second)));
-        Assert.Equal((7, 7), (blank.Count(at => at < 611), blank.Count(at => at is > 1211 and < 1222)));
+        Assert.Equal("0 600 611 1211 1301", string.Join(' ', children.Select(child => child.Second)));
+        Assert.Equal(7, blank.Count(at => at < 611));
 
-        static bool Hangs(int id)
+        static bool Writes(int id, int since)
         {
-            return id is 2 or 4 or 5;
+            return id switch
+            {
+                2 => since == 0,
+                4 => since < 20,
+                _ => true,
+            };
         }
     }
 

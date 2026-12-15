@@ -17,7 +17,10 @@ internal sealed class HostedChild(IChild process, ChildSilence silence, long sta
 
     public bool Asked { get; set; }
 
-    /// <summary>Whether its first line replaced a child that read, as a rescan's successor's does.</summary>
+    /// <summary>
+    /// Whether its first line replaced a child that read and asked for no successor, as at a rescan: one asked for may be
+    /// opening a driver still resetting, which a death's rest waits out.
+    /// </summary>
     public bool TookOver { get; set; }
 
     /// <summary>The coolers its last line said it holds, which its death leaves in their manual mode.</summary>
