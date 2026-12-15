@@ -17,6 +17,9 @@ internal sealed class HostedChild(IChild process, ChildSilence silence, long sta
 
     public bool Asked { get; set; }
 
+    /// <summary>Whether its first line replaced a child that read, as a rescan's successor's does.</summary>
+    public bool TookOver { get; set; }
+
     /// <summary>The coolers its last line said it holds, which its death leaves in their manual mode.</summary>
     public IReadOnlyList<string> Holding { get; set; } = [];
 

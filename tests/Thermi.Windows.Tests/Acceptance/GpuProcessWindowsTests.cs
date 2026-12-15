@@ -303,6 +303,53 @@ public sealed class GpuProcessWindowsTests
         Assert.Equal(70 + (int)SensorPipeServer.ReadLimit.TotalSeconds + 1, hung[0]);
     }
 
+    // The host on the fake clock: the rescan's successor falls silent after its first line, as one stuck in a driver's
+    // call as it took over, and exits once ended. The next starts as it exited, with no rest, so the GPUs blank for 7 s,
+    // its 10 s of quiet and the tick that ends it less the 3 s a value lasts. Ten minutes on, the same again, and then a
+    // first child silent too, which no rest held back: that one rests the next as a second death in a row.
+    [Fact]
+    public void ASuccessorSilentAsItTookOverIsReplacedAtOnce()
+    {
+        var clock = new FakeTimeProvider();
+        var second = 0;
+        var children = new List<(int Second, FakeChild Child, Action<IChild, ChildLine> Line)>();
+        IChild Start(Action<IChild, ChildLine> line, Action<IChild> dropped)
+        {
+            children.Add((second, new FakeChild(children.Count + 1, "exiting", clock), line));
+            return children[^1].Child;
+        }
+
+        using var host = new ChildHost(clock, ChildCommand.Gpus, Start, new ChildLogs(_ => { }, _ => { }, (_, _, _) => { }));
+        _ = host.BeginAsync();
+        var blank = new List<int>();
+        for (; second < 1400; second++, clock.Advance(TimeSpan.FromSeconds(1)))
+        {
+            foreach (var (_, child, line) in children.Where(each => each.Second == second || (each.Child.Exit is null && !Hangs(each.Child.Id))))
+            {
+                line(child, Gpus(clock));
+            }
+
+            if (host.Sensors(new HashSet<string>()) is { Count: > 0 } sensors && sensors.All(sensor => sensor.Value is null))
+            {
+                blank.Add(second);
+            }
+        }
+
+        Assert.Equal("0 600 611 1211 1222 1353", string.Join(' ', children.Select(child => child.Second)));
+        Assert.Equal((7, 7), (blank.Count(at => at < 611), blank.Count(at => at is > 1211 and < 1222)));
+
+        static bool Hangs(int id)
+        {
+            return id is 2 or 4 or 5;
+        }
+    }
+
+    private static ChildLine Gpus(FakeTimeProvider clock) =>
+        new([new RawSensor("/gpu-nvidia/0/temperature/0", "GpuNvidia", "NVIDIA GeForce RTX 5060 Ti", "Temperature", "GPU Core", 50)])
+        {
+            Read = new Dictionary<string, long>(StringComparer.Ordinal) { ["/gpu-nvidia/0"] = clock.GetTimestamp() },
+        };
+
     // Whether the host told the child's death: an exit, or a silence it ended.
     private static bool Died(string said, int id) =>
         said.Contains($"process {id} ended", StringComparison.Ordinal) || said.Contains($"process {id} wrote no", StringComparison.Ordinal);

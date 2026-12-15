@@ -273,7 +273,9 @@ internal sealed partial class ChildHost : IGpuCoolers, IDisposable
     {
         Forget(child);
         DiedHolding(child, code);
-        _rests.Died(fault: !ChildExits.IsSilence(code));
+        // A successor silent as it took over was stuck as it opened, beside the one it replaced: the next opens at once.
+        var stuckOpening = child.TookOver && child.How is not null && _time.GetElapsedTime(child.Started) <= _periods.Rest;
+        _rests.Died(fault: !ChildExits.IsSilence(code), stuckOpening);
         child.Process.Dispose();
         child.First.TrySetResult();
         var how = child.How is { } ended
@@ -373,6 +375,7 @@ internal sealed partial class ChildHost : IGpuCoolers, IDisposable
                     + $"later than the {_periods.FirstWait.TotalSeconds:0} s a first read waits for it."));
         }
 
+        child.TookOver = _read is not null;
         Replace(_read);
         (_read, _starting) = (child, null);
         child.First.TrySetResult();
