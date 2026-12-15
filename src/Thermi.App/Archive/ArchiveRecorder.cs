@@ -33,8 +33,7 @@ internal sealed partial class ArchiveRecorder : IAsyncDisposable
     private readonly Task _writing;
     private readonly bool _raised;
 
-    // The session's file is written by the task, and by the end of a session on the loop, never both at once; each takes its
-    // work off the queue under it too.
+    // The session's file is written by the task, and by the end of a session on the loop, never both at once.
     private readonly Lock _writes = new();
 
     // The minute in progress, which a reading and a tick may reach from threads of their own.
@@ -134,13 +133,7 @@ internal sealed partial class ArchiveRecorder : IAsyncDisposable
 
         lock (_writes)
         {
-            while (_work.Reader.TryRead(out var queued))
-            {
-                if (queued is { } work)
-                {
-                    Guarded(() => Append(work));
-                }
-            }
+            AppendQueued();
 
             // Apart, so a minute the disk refuses keeps the session that ends with thermi, the way most sessions end.
             Guarded(() => Append(new Work(minute, null)));
@@ -167,7 +160,7 @@ internal sealed partial class ArchiveRecorder : IAsyncDisposable
     {
         if (session is not null && !_work.Writer.TryWrite(new Work(null, session)))
         {
-            Guarded(() => Append(new Work(null, session)));
+            AppendAfterQueued(new Work(null, session));
         }
     }
 
@@ -176,13 +169,35 @@ internal sealed partial class ArchiveRecorder : IAsyncDisposable
         // Once the recording ends the task takes nothing: a tick in flight as it does writes the minute it closed itself.
         if (minute is not null && !_work.Writer.TryWrite(new Work(minute, null)))
         {
-            Guarded(() => Append(new Work(minute, null)));
+            AppendAfterQueued(new Work(minute, null));
         }
 
         if (_time.GetElapsedTime(_maintained) >= Maintained)
         {
             _maintained = _time.GetTimestamp();
             _work.Writer.TryWrite(null);
+        }
+    }
+
+    // Once the queue is complete the task may still hold older minutes in it: they go first, so none lands after a newer one.
+    private void AppendAfterQueued(Work work)
+    {
+        lock (_writes)
+        {
+            AppendQueued();
+            Guarded(() => Append(work));
+        }
+    }
+
+    // Under _writes: every minute and session still queued, in order, leaving out the upkeep.
+    private void AppendQueued()
+    {
+        while (_work.Reader.TryRead(out var queued))
+        {
+            if (queued is { } work)
+            {
+                Guarded(() => Append(work));
+            }
         }
     }
 
@@ -198,9 +213,8 @@ internal sealed partial class ArchiveRecorder : IAsyncDisposable
         }
     }
 
-    // Takes the next work and appends it under _writes, or gives false for the upkeep. The end of a session then finds each
-    // minute still queued or on disk, never one the task holds between, which it would write after the newer minute in
-    // progress, or not at all should the process end first.
+    // Gives false for the upkeep. Read and append under one lock: the end of a session finds each minute queued or on disk, never one the task holds,
+    // which it would write after the newer minute in progress, or not at all should the process end first.
     private bool AppendNext()
     {
         lock (_writes)
