@@ -31,6 +31,9 @@ internal sealed class ChildRig : IAsyncDisposable
         ["cpu"] = Channel.CreateUnbounded<TestChild>(),
         ["gpus"] = Channel.CreateUnbounded<TestChild>(),
     };
+
+    // Read through ToArray: a collection expression's spread counts a queue before it copies it, and overruns the copy by
+    // each line the readers add meanwhile.
     private readonly ConcurrentQueue<string> _log = new();
     private readonly ConcurrentQueue<(long At, Snapshot Snapshot)> _snapshots = new();
     private readonly CancellationTokenSource _stop = new();
@@ -86,10 +89,10 @@ internal sealed class ChildRig : IAsyncDisposable
     public string UserLog { get; }
 
     /// <summary>What the host said: on its output, or in a per-user host's own log.</summary>
-    public IReadOnlyList<string> Log => [.. _log, .. File.Exists(UserLog) ? ReadShared(UserLog) : []];
+    public IReadOnlyList<string> Log => [.. _log.ToArray(), .. File.Exists(UserLog) ? ReadShared(UserLog) : []];
 
     /// <summary>Every snapshot read so far, with when it came on the real clock.</summary>
-    public IReadOnlyList<(long At, Snapshot Snapshot)> Snapshots => [.. _snapshots];
+    public IReadOnlyList<(long At, Snapshot Snapshot)> Snapshots => _snapshots.ToArray();
 
     /// <summary>Starts reading the host's pipe as a client does, which makes it read.</summary>
     public async Task ListenAsync()

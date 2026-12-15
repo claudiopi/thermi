@@ -260,7 +260,7 @@ public sealed class PingTests
 
         public volatile bool Hangs;
 
-        public IReadOnlyList<(string Host, TimeSpan Timeout, DateTimeOffset At)> Sent => [.. _sent];
+        public IReadOnlyList<(string Host, TimeSpan Timeout, DateTimeOffset At)> Sent => _sent.ToArray();
 
         public bool NetworkUp()
         {
