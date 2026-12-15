@@ -16,16 +16,18 @@ public sealed class GpuProcessTests
 {
     private static readonly RawSensor Gpu = new("/gpu-nvidia/0/temperature/0", "GpuNvidia", "NVIDIA GeForce RTX 5060 Ti", "Temperature", "GPU Core", 50);
 
-    // A script of what happens on the counter, from the host's side: "die", "ask", "start" and "read" told to the rests,
+    // A script of what happens on the counter, from the host's side: "die", "took" (a successor silent as it took over),
+    // "ask", "start" and "read" told to the rests,
     // "line" to the child's silence, "tn" n of the host's ticks a second apart, and "+s" s that pass. What a death or
     // an ask leaves is the rest until the next start, in seconds; what ticks leave, whether the child is silent by then.
-    [Theory] // Rows: each a rest's step, the cap's and the quiet's boundaries, and each side of the silence's and a late tick's limits
+    [Theory] // Rows: each a rest's step, the cap's and the quiet's boundaries, each side of the silence's and a late tick's limits, a takeover's silence
     [InlineData("die read +60 start die read +120 start die read +240 start die read +480 start die read +600 start die", "60 120 240 480 600 600")]
     [InlineData("die +60 start read +600 die", "60 60")]
     [InlineData("die +60 start read +599 die", "60 120")]
     [InlineData("ask start +60 ask +60 start +60 ask", "0 60 120")]
     [InlineData("ask start +600 ask", "0 0")]
     [InlineData("die ask", "60 60")]
+    [InlineData("took +1 start die +120 start took", "0 120 240")]
     [InlineData("t60 t1", "alive silent")]
     [InlineData("line t10 t1", "alive silent")]
     [InlineData("line t9 +30 t9", "alive alive")]
@@ -43,6 +45,10 @@ public sealed class GpuProcessTests
             {
                 case "die":
                     rests.Died(fault: true);
+                    said.Add(Rest(rests));
+                    break;
+                case "took":
+                    rests.Died(fault: false, silentAsItTookOver: true);
                     said.Add(Rest(rests));
                     break;
                 case "ask":

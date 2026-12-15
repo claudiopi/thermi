@@ -273,7 +273,12 @@ internal sealed partial class ChildHost : IGpuCoolers, IDisposable
     {
         Forget(child);
         DiedHolding(child, code);
-        _rests.Died(fault: !ChildExits.IsSilence(code));
+        // Ended for a silence that began within its first lines, beside the one it replaced: why is not known, and the next
+        // that starts as it exits reads on, so waiting a rest would only blank the GPUs longer.
+        var fault = !ChildExits.IsSilence(code);
+        var silentAsItTookOver = child.TookOver && child.How is not null && !fault
+            && _time.GetElapsedTime(child.Started, child.Ended) <= _periods.Quiet * 2;
+        _rests.Died(fault, silentAsItTookOver);
         child.Process.Dispose();
         child.First.TrySetResult();
         var how = child.How is { } ended
@@ -373,6 +378,7 @@ internal sealed partial class ChildHost : IGpuCoolers, IDisposable
                     + $"later than the {_periods.FirstWait.TotalSeconds:0} s a first read waits for it."));
         }
 
+        child.TookOver = _read is { Asked: false };
         Replace(_read);
         (_read, _starting) = (child, null);
         child.First.TrySetResult();
