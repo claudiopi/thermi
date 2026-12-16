@@ -16,9 +16,10 @@ namespace Thermi.Windows.Tests.Sensors.Children;
 /// <summary>
 /// The devices a test's child reads, "cpu" or "gpus": the recording's of its kind, as one line for each signal it was
 /// given as it started (<see cref="ChildTestModes.FirstVariable"/>), then for each its test sends down a pipe of the
-/// test's own, which it joins with its kind and process id while it writes on, and never on a time unless told
-/// "free" or "hush n", on the child's own clock, so no step depends on the runner's speed. A signal is "line", "ask"
-/// for a line that asks for a successor, "slow" for one with slow reads under many names, "failed" for one with a
+/// test's own, which it joins with its kind and process id while it writes on, and never on a time unless told "free"
+/// or "hush n", on the child's own clock, so no step depends on the runner's speed. A signal is "line", "ask" for a
+/// line that asks for a successor, "slow" for one with slow reads under many names, its devices read longer ago than a
+/// value lives, as a loaded runner holds a new child's first line back past its values' age, "failed" for one with a
 /// failed read under the CPU's name and the GPU's, "refused" for one whose pinned thread was refused MMCSS's class,
 /// "long" for one past the CPU's cap, "report" for one whose slow read tells its own priority, young generation and
 /// whether it holds the host's event, "die n" to exit with n, "fault" to fault as a vendor's library does, "hush n" to
@@ -134,7 +135,8 @@ internal sealed class SignalledChild : IChildSource
 
     private ChildLine Line(string signal)
     {
-        var now = TimeProvider.System.GetTimestamp();
+        var now = TimeProvider.System.GetTimestamp()
+            - (signal == "slow" ? (long)((LatestSnapshot.MaxAge.TotalSeconds + 1) * TimeProvider.System.TimestampFrequency) : 0);
         IReadOnlyList<RawSensor> sensors = signal == "long"
             ? [.. _devices, .. Enumerable.Range(0, 600).Select(index => _devices[0] with { Name = new string('x', 500), Id = $"{_devices[0].Id}/{index}" })]
             : _devices;
