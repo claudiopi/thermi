@@ -13,9 +13,12 @@ public sealed class DesktopProcessTests
         Assert.SkipUnless(File.Exists(Stacks.Debugger), $"{Stacks.Debugger} is missing: the Windows SDK's Debugging Tools install it.");
 
         var (code, said) = await DesktopProcess.RunAsync(
-            Path.Combine(Environment.SystemDirectory, "PING.EXE"), ["-n", "999", "127.0.0.1"], TimeSpan.FromSeconds(1));
+            Path.Combine(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe"),
+            ["-NoProfile", "-Command", "Start-Sleep 600"],
+            TimeSpan.FromSeconds(5));
 
         Assert.Equal(-1, code);
         Assert.Contains("ntdll!", said, StringComparison.Ordinal);
+        Assert.Contains("Microsoft.PowerShell.", said, StringComparison.Ordinal);
     }
 }

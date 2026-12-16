@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Globalization;
 
 namespace Thermi.Windows.Tests.Processes;
@@ -15,10 +16,14 @@ internal static class Stacks
     // Long enough to fetch the symbols into a cold cache, and a bound all the same, so a debugger that hangs too ends.
     private static readonly TimeSpan Patience = TimeSpan.FromSeconds(60);
 
+    private static readonly string Cache = Path.Combine(Path.GetTempPath(), "thermi-symbols");
+
     // -pv attaches without becoming the process's debugger, so it never stops it for good; .NET Framework's SOS reads the
     // managed frames of a process of Windows PowerShell's CLR, and a process of none just says so. Its !clrstack reads
-    // only the first thread's in a process cdb attached so, where !eestack reads every one's.
-    private const string Commands = ".reload; ~*k 40; .loadby sos clr; !eestack -EE; q";
+    // only the first thread's in a process cdb attached so, where !eestack reads every one's. The stacks are read first
+    // with the names the modules export, which need no network, and again once Microsoft's symbol server names the rest.
+    private static readonly string Commands =
+        $"~*k 40; .loadby sos clr; !eestack -EE; .sympath srv*{Cache}*https://msdl.microsoft.com/download/symbols; .reload; ~*k 40; q";
 
     // What cdb says of itself before it reads the process, and of each module and script it loads, which no hang needs.
     private const string Commanded = "Reading initial command";
@@ -33,9 +38,21 @@ internal static class Stacks
             return $" No stacks: {Debugger} is missing.";
         }
 
-        var symbols = $"srv*{Path.Combine(Path.GetTempPath(), "thermi-symbols")}*https://msdl.microsoft.com/download/symbols";
+        try
+        {
+            return await ReadAsync(id);
+        }
+        catch (Win32Exception ex)
+        {
+            return $" No stacks: cdb did not start: {ex.Message}";
+        }
+    }
+
+    private static async Task<string> ReadAsync(int id)
+    {
+        // A cdb of today looks names up on Microsoft's server unless told a path, which its cache alone is.
         using var cdb = DesktopProcess.Start(
-            Debugger, ["-pv", "-p", id.ToString(CultureInfo.InvariantCulture), "-y", symbols, "-c", Commands], talks: true);
+            Debugger, ["-pv", "-p", id.ToString(CultureInfo.InvariantCulture), "-y", Cache, "-c", Commands], talks: true);
         cdb.Input.Close();
         var read = cdb.Output.ReadToEndAsync();
         var ended = await Task.Run(() => cdb.WaitForExit(Patience));
