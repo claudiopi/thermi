@@ -35,8 +35,9 @@ public sealed class GpuProcessWindowsTests
         await using var rig = new ChildRig("console", "rest=1;firstLine=15;quiet=10");
         await rig.ListenAsync();
 
+        // The killed child and the slow one write on: a loaded runner may hold a first line back until its values aged out.
         using var killed = await rig.NextChildAsync();
-        killed.Tell("line");
+        killed.Tell("free");
         await rig.SnapshotAsync(ChildRig.HasGpus, what: "with the GPUs");
         ChildProcesses.End(killed.Id);
         await rig.SaidAsync(said => said.Contains($"process {killed.Id} ended with exit code", StringComparison.Ordinal), "the killed child's end");
@@ -55,10 +56,11 @@ public sealed class GpuProcessWindowsTests
         await rig.SaidAsync(said => said.Contains($"process {mute.Id} wrote no first line within 15 s", StringComparison.Ordinal), "the mute child's end");
 
         using var slow = await rig.NextChildAsync();
-        slow.Tell("slow");
+        slow.Tell("slow", "free");
         await rig.SnapshotAsync(ChildRig.HasGpus, Now, "with the slow child's GPUs");
-        slow.Tell("slow");
-        await rig.SnapshotAsync(ChildRig.HasGpus, Now, "after the second slow line");
+        // The host takes a child's lines in turn, so it said the second slow line before the refused one after it.
+        slow.Tell("slow", "refused");
+        await rig.SaidAsync(said => said.Contains($"process {slow.Id} could not join MMCSS", StringComparison.Ordinal), "the line after the second slow one");
 
         var said = rig.Log.Where(line => line.StartsWith("Reading ", StringComparison.Ordinal)).ToList();
         Assert.Equal(10, said.Count);
