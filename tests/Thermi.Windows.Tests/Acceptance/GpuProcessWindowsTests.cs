@@ -58,8 +58,9 @@ public sealed class GpuProcessWindowsTests
         using var slow = await rig.NextChildAsync();
         slow.Tell("slow", "free");
         await rig.SnapshotAsync(ChildRig.HasGpus, Now, "with the slow child's GPUs");
-        slow.Tell("slow");
-        await rig.SnapshotAsync(ChildRig.HasGpus, Now, "after the second slow line");
+        // The host takes a child's lines in turn, so it said the second slow line before the refused one after it.
+        slow.Tell("slow", "refused");
+        await rig.SaidAsync(said => said.Contains($"process {slow.Id} could not join MMCSS", StringComparison.Ordinal), "the line after the second slow one");
 
         var said = rig.Log.Where(line => line.StartsWith("Reading ", StringComparison.Ordinal)).ToList();
         Assert.Equal(10, said.Count);
