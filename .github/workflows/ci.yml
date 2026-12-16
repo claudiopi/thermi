@@ -495,6 +495,29 @@ jobs:
           chmod 600 ~/.ssh/authorized_keys
           for _ in $(seq 20); do ssh-keyscan -t ed25519 localhost >> ~/.ssh/known_hosts 2>/dev/null && break; sleep 1; done
           ssh -o BatchMode=yes localhost true || { ssh -v -o BatchMode=yes localhost true; exit 1; }
+      # System Events reads the settings window's page for the tests, as VoiceOver does. TCC lets it while it answers the
+      # tests' osascript, whose agent the runner's image trusts, but now and then thermi's window asks TCC about System
+      # Events with no one named responsible for it, and TCC answers for System Events alone, which the image does not
+      # trust: System Events then tells osascript it may not use the accessibility. So System Events is trusted in its own
+      # name, and the check starts it from launchd, where it answers for no one, and fails unless TCC then trusts it.
+      - name: The accessibility for System Events
+        run: |
+          sudo sqlite3 "/Library/Application Support/com.apple.TCC/TCC.db" "INSERT OR REPLACE INTO access
+            (service, client, client_type, auth_value, auth_reason, auth_version, flags, last_modified)
+            VALUES ('kTCCServiceAccessibility', 'com.apple.systemevents', 0, 2, 4, 1, 0, CAST(strftime('%s', 'now') AS INTEGER))"
+          killall "System Events" || true
+          launchctl submit -l thermi.system-events -- "/System/Library/CoreServices/System Events.app/Contents/MacOS/System Events"
+          for _ in $(seq 30); do
+            sleep 1
+            sudo log show --last 1m --style compact --predicate 'process == "tccd"' > "$RUNNER_TEMP/tccd.log"
+            answers=$(for id in $(grep 'subject=com.apple.systemevents,' "$RUNNER_TEMP/tccd.log" | grep -o 'msgID=[0-9.]*' | sort -u); do
+              grep "AUTHREQ_RESULT: $id," "$RUNNER_TEMP/tccd.log" | grep -o 'authValue=[0-9]' || true
+            done)
+            [ -n "$answers" ] && break
+          done
+          launchctl remove thermi.system-events
+          echo "TCC's answers for System Events alone: ${answers:-none}"
+          [ -n "$answers" ] && ! grep -qv 'authValue=2' <<< "$answers"
       # macOS asks once, partway through the tests, whether the runner's agent may reach the local network, in a dialog that
       # takes the keys and the clicks the tests post: a watcher answers Don't Allow as it shows, all through the tests, and
       # says when, which names what asked.
@@ -503,9 +526,8 @@ jobs:
       # The whole screen each time an overlay's test captures it, for a person to see what the tests saw.
       - run: echo "THERMI_TEST_CAPTURES=$RUNNER_TEMP/captures" >> "$GITHUB_ENV"
       - run: pwsh -NoProfile -File scripts/check.ps1 -Ci -Part MacOS ${{ needs.plan.outputs.scope == 'page' && '-PageOnly' || '' }}
-      # What TCC answered and System Events said while the tests ran, beside the captures: now and then System Events
-      # tells a test that osascript may not use the accessibility, which the runner's image grants it, and only these
-      # lines say whose answer that was.
+      # What TCC answered and System Events said while the tests ran, beside the captures: where System Events tells a test
+      # that osascript may not use the accessibility, only these lines say whose answer that was.
       - name: TCC's answers
         if: failure()
         run: |
