@@ -503,6 +503,15 @@ jobs:
       # The whole screen each time an overlay's test captures it, for a person to see what the tests saw.
       - run: echo "THERMI_TEST_CAPTURES=$RUNNER_TEMP/captures" >> "$GITHUB_ENV"
       - run: pwsh -NoProfile -File scripts/check.ps1 -Ci -Part MacOS ${{ needs.plan.outputs.scope == 'page' && '-PageOnly' || '' }}
+      # What TCC answered and System Events said while the tests ran, beside the captures: now and then System Events
+      # tells a test that osascript may not use the accessibility, which the runner's image grants it, and only these
+      # lines say whose answer that was.
+      - name: TCC's answers
+        if: failure()
+        run: |
+          mkdir -p "$RUNNER_TEMP/captures"
+          sudo log show --last 60m --style compact \
+            --predicate 'subsystem == "com.apple.TCC" OR process == "tccd" OR process == "System Events"' > "$RUNNER_TEMP/captures/tcc.log" || true
       # When the watcher answered, and whether a dialog is still on the screen, past its answer.
       - name: No question of the local network
         if: always()
