@@ -16,8 +16,14 @@ internal static class Stacks
     private static readonly TimeSpan Patience = TimeSpan.FromSeconds(60);
 
     // -pv attaches without becoming the process's debugger, so it never stops it for good; .NET Framework's SOS reads the
-    // managed frames of a process of Windows PowerShell's CLR, and a process of none just says so.
-    private const string Commands = ".reload; ~*k 40; .loadby sos clr; ~*e !clrstack; q";
+    // managed frames of a process of Windows PowerShell's CLR, and a process of none just says so. Its !clrstack reads
+    // only the first thread's in a process cdb attached so, where !eestack reads every one's.
+    private const string Commands = ".reload; ~*k 40; .loadby sos clr; !eestack -EE; q";
+
+    // What cdb says of itself before it reads the process, and of each module and script it loads, which no hang needs.
+    private const string Commanded = "Reading initial command";
+
+    private static readonly string[] Noise = ["*** WARNING: Unable to verify checksum", "NatVis script unloaded"];
 
     /// <summary>What cdb read of process <paramref name="id"/>, or why nothing was.</summary>
     public static async Task<string> OfAsync(int id)
@@ -38,8 +44,17 @@ internal static class Stacks
             cdb.Kill();
         }
 
-        var told = await read;
+        var told = Readable(await read);
         var how = ended ? "" : $", until it ran past {Patience.TotalSeconds:0} s too and was ended";
         return $"{Environment.NewLine}Its stacks, as cdb read them{how}:{Environment.NewLine}{told}{await cdb.Said}";
+    }
+
+    private static string Readable(string told)
+    {
+        var lines = told.Split('\n').Select(line => line.TrimEnd('\r')).ToList();
+        var commanded = lines.FindIndex(line => line.Contains(Commanded, StringComparison.Ordinal));
+        return string.Join(
+            Environment.NewLine,
+            lines.Skip(Math.Max(commanded, 0)).Where(line => !Noise.Any(noise => line.TrimStart().StartsWith(noise, StringComparison.Ordinal))));
     }
 }
