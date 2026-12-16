@@ -22,13 +22,11 @@ internal static class Stacks
     // managed frames of a process of Windows PowerShell's CLR, and a process of none just says so. Its !clrstack reads
     // only the first thread's in a process cdb attached so, where !eestack reads every one's. The stacks are read first
     // with the names the modules export, which need no network, and again once Microsoft's symbol server names the rest.
-    // One a line, as .sympath takes the rest of its line.
+    // They go one a line, in a file, as .sympath takes the rest of its line.
     private static readonly string[] Commands =
         ["~*k 40", ".loadby sos clr", "!eestack -EE", $".sympath srv*{Cache}*https://msdl.microsoft.com/download/symbols", ".reload", "~*k 40", "q"];
 
-    // What cdb says of itself before it reads the process, and of each module and script it loads, which no hang needs.
-    private const string Commanded = "Reading initial command";
-
+    // What cdb says of the modules and scripts it loads, as of itself before its first command, which no hang needs.
     private static readonly string[] Noise = ["*** WARNING: Unable to verify checksum", "NatVis script unloaded"];
 
     /// <summary>What cdb read of process <paramref name="id"/>, or why nothing was.</summary>
@@ -76,7 +74,7 @@ internal static class Stacks
     private static string Readable(string told)
     {
         var lines = told.Split('\n').Select(line => line.TrimEnd('\r')).ToList();
-        var commanded = lines.FindIndex(line => line.Contains(Commanded, StringComparison.Ordinal));
+        var commanded = lines.FindIndex(line => line.EndsWith("> " + Commands[0], StringComparison.Ordinal));
         return string.Join(
             Environment.NewLine,
             lines.Skip(Math.Max(commanded, 0)).Where(line => !Noise.Any(noise => line.TrimStart().StartsWith(noise, StringComparison.Ordinal))));
