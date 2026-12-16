@@ -22,8 +22,9 @@ internal static class Stacks
     // managed frames of a process of Windows PowerShell's CLR, and a process of none just says so. Its !clrstack reads
     // only the first thread's in a process cdb attached so, where !eestack reads every one's. The stacks are read first
     // with the names the modules export, which need no network, and again once Microsoft's symbol server names the rest.
-    private static readonly string Commands =
-        $"~*k 40; .loadby sos clr; !eestack -EE; .sympath srv*{Cache}*https://msdl.microsoft.com/download/symbols; .reload; ~*k 40; q";
+    // One a line, as .sympath takes the rest of its line.
+    private static readonly string[] Commands =
+        ["~*k 40", ".loadby sos clr", "!eestack -EE", $".sympath srv*{Cache}*https://msdl.microsoft.com/download/symbols", ".reload", "~*k 40", "q"];
 
     // What cdb says of itself before it reads the process, and of each module and script it loads, which no hang needs.
     private const string Commanded = "Reading initial command";
@@ -38,21 +39,27 @@ internal static class Stacks
             return $" No stacks: {Debugger} is missing.";
         }
 
+        var script = Path.Combine(Path.GetTempPath(), $"thermi-stacks-{Guid.NewGuid():N}.txt");
+        await File.WriteAllLinesAsync(script, Commands);
         try
         {
-            return await ReadAsync(id);
+            return await ReadAsync(id, script);
         }
         catch (Win32Exception ex)
         {
             return $" No stacks: cdb did not start: {ex.Message}";
         }
+        finally
+        {
+            File.Delete(script);
+        }
     }
 
-    private static async Task<string> ReadAsync(int id)
+    private static async Task<string> ReadAsync(int id, string script)
     {
         // A cdb of today looks names up on Microsoft's server unless told a path, which its cache alone is.
         using var cdb = DesktopProcess.Start(
-            Debugger, ["-pv", "-p", id.ToString(CultureInfo.InvariantCulture), "-y", Cache, "-c", Commands], talks: true);
+            Debugger, ["-pv", "-p", id.ToString(CultureInfo.InvariantCulture), "-y", Cache, "-cf", script], talks: true);
         cdb.Input.Close();
         var read = cdb.Output.ReadToEndAsync();
         var ended = await Task.Run(() => cdb.WaitForExit(Patience));
