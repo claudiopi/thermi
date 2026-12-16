@@ -95,7 +95,8 @@ internal sealed class DesktopProcess : IDisposable
     /// <summary>
     /// Runs <paramref name="exe"/> to its end, on a desktop of its own, and gives its exit code and what it wrote to its
     /// error stream; one that runs past <paramref name="patience"/>, as on a message box nobody can see, is ended, with -1, and
-    /// what it said ends with what each of its threads waited on and the CPU it had used, which tell a hang from a slow start.
+    /// what it said ends with what each of its threads waited on and the CPU it had used, which tell a hang from a slow start,
+    /// and with its threads' stacks, which tell where it hung.
     /// </summary>
     public static async Task<(int Code, string Said)> RunAsync(
         string exe,
@@ -109,7 +110,7 @@ internal sealed class DesktopProcess : IDisposable
         var stuck = "";
         if (code == -1)
         {
-            stuck = Stuck(process.Id, patience);
+            stuck = Stuck(process.Id, patience) + await Stacks.OfAsync(process.Id);
             process.Kill();
         }
 
