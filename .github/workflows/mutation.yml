@@ -61,6 +61,8 @@ jobs:
   core:
     name: 🐛 Bug hunt · Thermi.Core and Thermi.Cli
     needs: shares
+    # A share that failed still leaves the others' costs to save.
+    if: always()
     runs-on: windows-latest
     timeout-minutes: 10
     steps:

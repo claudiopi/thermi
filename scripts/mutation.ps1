@@ -251,11 +251,10 @@ function Read-Table([string]$Folder, [string]$Name) {
     $table
 }
 
-function Assert-DotNet([hashtable]$Reports, [hashtable]$Names, [hashtable]$Times = @{}) {
+function Assert-DotNet([hashtable]$Reports, [hashtable]$Names) {
     $json = Join-Reports @($Reports.Values | ForEach-Object { $_ })
     $break = (Get-Content (Join-Path $tests 'stryker-config.json') -Raw | ConvertFrom-Json).'stryker-config'.thresholds.break
     Save-BugHunt 'dotnet' $Reports $break
-    Save-Costs $Reports $Names $Times
     Assert-Score $json 'Thermi.Core and Thermi.Cli' $break
     Assert-Redundant $json @{ Names = $Names }
 }
@@ -269,7 +268,9 @@ function Measure-DotNet {
             Sort-Object LastWriteTime | Select-Object -Last 1 -ExpandProperty FullName
         Write-Host "     report: $report"
     }
-    Assert-DotNet $reports (Get-TestNames)
+    $names = Get-TestNames
+    Save-Costs $reports $names @{}
+    Assert-DotNet $reports $names
 }
 
 function Measure-Share([string]$Of) {
@@ -280,11 +281,17 @@ function Measure-Share([string]$Of) {
     if ($at -eq 1) { Save-TestTimes (Join-Path $output 'test-times.json') }
 }
 
+# The costs are saved before the shares are checked: a share that ran past its hour leaves the others' costs, and the
+# next run, balanced by them, splits its files better than by size.
 function Measure-Shares([string]$Folder) {
     $reports = [ordered]@{}
     foreach ($project in $projects) {
         $reports[$project] = @(Get-ChildItem $Folder -Recurse -Filter 'mutation-report.json' | Where-Object { $_.Directory.Parent.Name -eq $project } |
                 ForEach-Object FullName)
+    }
+    $names = Read-Table $Folder 'test-names.json'
+    Save-Costs $reports $names (Read-Table $Folder 'test-times.json')
+    foreach ($project in $projects) {
         $named = @($reports[$project] | ForEach-Object { (Read-Report $_).files.Keys } | ForEach-Object { Get-Named $_ $project })
         $missing = @(Get-Code | Where-Object { $_.Project -eq $project -and $_.Path -notin $named } | ForEach-Object Path)
         $twice = @($named | Group-Object | Where-Object Count -gt 1 | ForEach-Object Name)
@@ -293,7 +300,7 @@ function Measure-Shares([string]$Folder) {
             exit 1
         }
     }
-    Assert-DotNet $reports (Read-Table $Folder 'test-names.json') (Read-Table $Folder 'test-times.json')
+    Assert-DotNet $reports $names
 }
 
 function Measure-Page {
