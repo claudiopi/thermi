@@ -25,7 +25,7 @@ $passed = @($args | Select-Object -Skip $(if ($value) { 2 } elseif ($mode) { 1 }
 $projects = 'Thermi.Core', 'Thermi.Cli'
 $tests = Join-Path $root 'tests' 'Thermi.Tests'
 $output = Join-Path $root 'TestResults' 'mutation'
-$costsFile = Join-Path $root 'TestResults' 'bughunt-costs.json'
+$costsFile = Join-Path $root 'TestResults' 'bughunt-seconds.json'
 $page = Join-Path $root 'src' 'Thermi.Settings.Web'
 . (Join-Path $PSScriptRoot 'summary.ps1')
 
@@ -79,11 +79,11 @@ function Get-Costs {
 
 # A file's size predicts its cost poorly: split by bytes, one share took three times as long as another. So the costliest
 # file joins the share that costs least so far. Every share reads the same costs, so together they split the files once.
-# Each project a share mutates costs it a Stryker run of its own, a build and a first run of the tests, about a tenth of
-# a share's time: a file with no mutants, last, then joins a share that runs its project already.
+# Each project a share mutates costs it a Stryker run of its own, a build, a first run of the tests and their coverage,
+# about five minutes: a file with no mutants, last, then joins a share that runs its project already.
 function Get-Share([int]$At, [int]$Of) {
     $costs = Get-Costs
-    $start = ($costs.Values | Measure-Object -Sum).Sum / $Of / 10
+    $start = 300
     $sums = [double[]]::new($Of)
     $shares = @(foreach ($index in 1..$Of) { @{} })
     foreach ($file in Get-Code | Sort-Object @{ Expression = { $costs["$($_.Project)/$($_.Path)"] }; Descending = $true }, Project, Path) {
@@ -95,25 +95,88 @@ function Get-Share([int]$At, [int]$Of) {
     $shares[$At - 1]
 }
 
-# With bail off a mutant runs every test that covers it, and a few tests take seconds each. Fit to the shares of the first
-# runs on CI, each mutant also costs Stryker as much as 7 s of tests, and one that timed out 30 s more. A test with no
-# time costs as the median test; with no times at all, each test costs 1.
-function Save-Costs([hashtable]$Reports, [hashtable]$Names, [hashtable]$Times) {
-    $median = if ($Times.Count) { @($Times.Values | Sort-Object)[[int]($Times.Count / 2)] } else { 1 }
-    $byId = @{}
-    foreach ($id in $Names.Keys) { $byId[$id] = $Times[(Get-TestKey $Names[$id])] ?? $median }
-    $costs = [ordered]@{}
-    foreach ($project in $Reports.Keys) {
-        foreach ($file in $Reports[$project] | ForEach-Object { (Read-Report $_).files.GetEnumerator() }) {
-            $seconds = 0.0
-            foreach ($mutant in $file.Value.mutants | Where-Object { $_.status -in 'Killed', 'Timeout', 'Survived', 'NoCoverage' }) {
-                $seconds += if ($mutant.status -eq 'Timeout') { 37 } else { 7 }
-                foreach ($test in $mutant.coveredBy) { $seconds += $byId[$test] ?? $median }
+# The seconds each mutant held a test session, from Stryker's log, over the sessions it ran side by side: the wall clock
+# it cost its share. A model from the tests' own times split eight shares into 15 to over 60 minutes, as a test runs
+# slower beside three others than alone.
+function Get-MutantSeconds([string]$Folder) {
+    $seconds = @{}
+    $started = @{}
+    $sessions = 1
+    foreach ($log in Get-ChildItem (Join-Path $Folder 'logs') -Filter 'log-*.txt' -ErrorAction Ignore) {
+        foreach ($line in [IO.File]::ReadLines($log.FullName)) {
+            if ($line -match 'use a max of (\d+) parallel') { $sessions = [int]$Matches[1] }
+            elseif ($line -match '^(\S+)\s+\[DBG\] "MtpRunner-\d+": Testing mutant\(s\) \["(\d+)"\]') { $started[$Matches[2]] = [DateTimeOffset]$Matches[1] }
+            elseif ($line -match '^(\S+)\s+\[DBG\] Test run for "(\d+): ' -and $started.ContainsKey($Matches[2])) {
+                $seconds[$Matches[2]] = ([DateTimeOffset]$Matches[1] - $started[$Matches[2]]).TotalSeconds
             }
-            $costs["$project/$(Get-Named $file.Key $project)"] = [Math]::Round($seconds, 2)
+        }
+    }
+    foreach ($id in @($seconds.Keys)) { $seconds[$id] /= $sessions }
+    $seconds
+}
+
+# A share that ran out of time leaves no report, yet its log tells the seconds of the mutants it tested. Each file it
+# held costs its part of them by bytes, scaled up to the mutants it never reached: priced by size alone, as files no
+# run had measured, such a share's files split the next run as badly.
+function Get-UnfinishedCosts([string]$Folder) {
+    $bytes = @{}
+    foreach ($file in Get-Code) { $bytes["$($file.Project)/$($file.Path)"] = $file.Bytes }
+    $costs = @{}
+    foreach ($found in Get-ChildItem $Folder -Recurse -Filter 'share.json') {
+        $share = Read-Report $found.FullName
+        foreach ($project in $share.Keys) {
+            $logs = Join-Path $found.DirectoryName $project
+            if (Get-ChildItem $logs -Recurse -Filter 'mutation-report.json' -ErrorAction Ignore) { continue }
+            $seconds = Get-MutantSeconds $logs
+            $total = Select-String -Path (Join-Path $logs 'logs' 'log-*.txt') -Pattern '(\d+)\s+total mutants will be tested' -ErrorAction Ignore |
+                Select-Object -First 1 | ForEach-Object { [int]$_.Matches[0].Groups[1].Value }
+            if (-not $seconds.Count -or -not $total) { continue }
+            $sum = ($seconds.Values | Measure-Object -Sum).Sum * [Math]::Max(1, $total / $seconds.Count)
+            $keys = @($share[$project] | ForEach-Object { "$project/$_" } | Where-Object { $bytes.ContainsKey($_) })
+            $size = ($keys | ForEach-Object { $bytes[$_] } | Measure-Object -Sum).Sum
+            foreach ($key in $keys) { $costs[$key] = [Math]::Round($sum * $bytes[$key] / $size, 2) }
+        }
+    }
+    $costs
+}
+
+# A file costs the seconds of its mutants. One this run did not measure keeps what the last run saved, unless a share
+# that ran out of time held it.
+function Save-Costs([hashtable]$Reports, [hashtable]$Unfinished) {
+    $last = if (Test-Path $costsFile) { Read-Report $costsFile } else { @{} }
+    $costs = [ordered]@{}
+    foreach ($file in Get-Code) {
+        $key = "$($file.Project)/$($file.Path)"
+        if ($Unfinished.ContainsKey($key)) { $costs[$key] = $Unfinished[$key] }
+        elseif ($last.ContainsKey($key)) { $costs[$key] = $last[$key] }
+    }
+    foreach ($project in $Reports.Keys) {
+        foreach ($report in $Reports[$project]) {
+            $seconds = Get-MutantSeconds (Split-Path (Split-Path $report -Parent) -Parent)
+            foreach ($file in (Read-Report $report).files.GetEnumerator()) {
+                $sum = ($file.Value.mutants | ForEach-Object { $seconds[$_.id] ?? 0 } | Measure-Object -Sum).Sum
+                $costs["$project/$(Get-Named $file.Key $project)"] = [Math]::Round($sum, 2)
+            }
         }
     }
     $costs | ConvertTo-Json | Set-Content $costsFile
+}
+
+# Measure-Caught and redundant.ps1 leave a static initializer's mutants out, yet Stryker runs each against every test,
+# which took most of a CI run: so their spans are not mutated, in characters of the file as Stryker reads it.
+function Get-Unmutated([string]$Project, [string[]]$Paths) {
+    Add-Type -Path (Join-Path $PSHOME 'Microsoft.CodeAnalysis.dll'), (Join-Path $PSHOME 'Microsoft.CodeAnalysis.CSharp.dll')
+    foreach ($path in $Paths) {
+        $tree = [Microsoft.CodeAnalysis.CSharp.CSharpSyntaxTree]::ParseText([IO.File]::ReadAllText((Join-Path $root 'src' $Project $path)))
+        $spans = foreach ($node in $tree.GetRoot().DescendantNodes()) {
+            if (@($node.Modifiers.Text) -notcontains 'static') { continue }
+            switch ($node.GetType().Name) {
+                { $_ -in 'FieldDeclarationSyntax', 'ConstructorDeclarationSyntax' } { $node.Span }
+                'PropertyDeclarationSyntax' { if ($node.Initializer) { $node.Initializer.Span } }
+            }
+        }
+        if ($spans) { '--mutate', "!**/$path$(-join @($spans | ForEach-Object { "{$($_.Start)..$($_.End)}" }))" }
+    }
 }
 
 # Stryker.NET finds its config and the test project from where it runs, and each project it mutates among those the
@@ -126,6 +189,8 @@ function Invoke-DotNet([hashtable]$Share) {
         foreach ($project in $projects) {
             $mutate = @(foreach ($path in $Share.$project) { '--mutate', "**/$path" })
             if ($Share -and -not $mutate) { continue }
+            $paths = if ($Share) { $Share.$project } else { Get-Code | Where-Object Project -eq $project | ForEach-Object Path }
+            $mutate += @(Get-Unmutated $project $paths)
             Invoke-Stryker "Stryker.NET on $project" (Get-Report $project) (@('dotnet', 'dotnet-stryker', '--project', "$project.csproj",
                     '--output', (Join-Path $output $project), '--skip-version-check', '--break-at', '0', '--disable-bail', '--log-to-file') + $mutate + $passed)
             if (-not $Share) { continue }
@@ -152,7 +217,8 @@ function Join-Reports([string[]]$Reports) {
 
 # A static initializer runs once, before Stryker.NET's runner turns any mutant on, so a static field's mutant reads
 # Survived whatever the tests do: blanking "GpuNvidia" in SensorMap's table fails 19 tests by hand, yet Stryker lists it
-# alive. The score left after them is what the tests can be held to. StrykerJS leaves them out itself.
+# alive. Get-Unmutated leaves out those it can see; a few remain in what an initializer calls. The score left after them
+# is what the tests can be held to. StrykerJS leaves them out itself.
 function Measure-Caught([string[]]$Reports) {
     $mutants = $Reports | ForEach-Object { (Read-Report $_).files.Values } | ForEach-Object { $_.mutants }
     $counted = @($mutants | Where-Object { -not $_.static -and $_.status -in 'Killed', 'Timeout', 'Survived', 'NoCoverage' })
@@ -211,18 +277,6 @@ function Get-TestNames {
     $names
 }
 
-# A test's name as both its listing and its results name it: they escape a row's quotes differently.
-function Get-TestKey([string]$Name) { $Name -replace '[\\"]', '' }
-
-# Each test's seconds, by name, from one run of the built tests.
-function Save-TestTimes([string]$Path) {
-    $xml = Join-Path $output 'test-times.xml'
-    & (Get-TestsExe).FullName -xml $xml -noLogo | Out-Null
-    $times = @{}
-    foreach ($test in ([xml](Get-Content $xml -Raw)).assemblies.assembly.collection.test) { $times[(Get-TestKey $test.name)] = [double]$test.time }
-    $times | ConvertTo-Json | Set-Content $Path
-}
-
 function Read-Table([string]$Folder, [string]$Name) {
     $table = @{}
     if ($found = Get-ChildItem $Folder -Recurse -Filter $Name | Select-Object -First 1) {
@@ -231,11 +285,10 @@ function Read-Table([string]$Folder, [string]$Name) {
     $table
 }
 
-function Assert-DotNet([hashtable]$Reports, [hashtable]$Names, [hashtable]$Times = @{}) {
+function Assert-DotNet([hashtable]$Reports, [hashtable]$Names) {
     $json = Join-Reports @($Reports.Values | ForEach-Object { $_ })
     $break = (Get-Content (Join-Path $tests 'stryker-config.json') -Raw | ConvertFrom-Json).'stryker-config'.thresholds.break
     Save-BugHunt 'dotnet' $Reports $break
-    Save-Costs $Reports $Names $Times
     Assert-Score $json 'Thermi.Core and Thermi.Cli' $break
     Assert-Redundant $json @{ Names = $Names }
 }
@@ -249,22 +302,45 @@ function Measure-DotNet {
             Sort-Object LastWriteTime | Select-Object -Last 1 -ExpandProperty FullName
         Write-Host "     report: $report"
     }
+    Save-Costs $reports @{}
     Assert-DotNet $reports (Get-TestNames)
+}
+
+# On CI, the last run's costs come from the newest artifact the gate kept: a cache of the repository's was evicted
+# within a day. An artifact whose run was deleted names no run. A share that could not read them would split the files
+# apart from the others, so it stops.
+function Receive-Costs {
+    if (-not $env:GITHUB_REPOSITORY) { return }
+    $query = '[.artifacts[] | select((.expired | not) and .workflow_run.id != null)][0].workflow_run.id'
+    $last = gh api "repos/$env:GITHUB_REPOSITORY/actions/artifacts?name=bughunt-seconds&per_page=20" --jq $query
+    if ($LASTEXITCODE) { throw 'mutation: the last costs could not be listed' }
+    if ($last) {
+        gh run download $last -R $env:GITHUB_REPOSITORY -n bughunt-seconds -D (Split-Path $costsFile -Parent)
+        if ($LASTEXITCODE) { throw "mutation: the costs of run $last could not be downloaded" }
+    }
 }
 
 function Measure-Share([string]$Of) {
     $at, $count = [int[]]($Of -split '/')
-    Invoke-DotNet (Get-Share $at $count)
+    Receive-Costs
+    $share = Get-Share $at $count
+    New-Item -ItemType Directory -Force $output | Out-Null
+    $share | ConvertTo-Json | Set-Content (Join-Path $output 'share.json')
+    Invoke-DotNet $share
     Get-TestNames | ConvertTo-Json -Depth 3 | Set-Content (Join-Path $output 'test-names.json')
-    # The tests' times are the same in every share; the first alone takes them.
-    if ($at -eq 1) { Save-TestTimes (Join-Path $output 'test-times.json') }
 }
 
+# The costs are saved before the shares are checked: a share that ran out of time leaves the others' costs, and the
+# next run, balanced by them, splits its files better than by size.
 function Measure-Shares([string]$Folder) {
     $reports = [ordered]@{}
     foreach ($project in $projects) {
         $reports[$project] = @(Get-ChildItem $Folder -Recurse -Filter 'mutation-report.json' | Where-Object { $_.Directory.Parent.Name -eq $project } |
                 ForEach-Object FullName)
+    }
+    Receive-Costs
+    Save-Costs $reports (Get-UnfinishedCosts $Folder)
+    foreach ($project in $projects) {
         $named = @($reports[$project] | ForEach-Object { (Read-Report $_).files.Keys } | ForEach-Object { Get-Named $_ $project })
         $missing = @(Get-Code | Where-Object { $_.Project -eq $project -and $_.Path -notin $named } | ForEach-Object Path)
         $twice = @($named | Group-Object | Where-Object Count -gt 1 | ForEach-Object Name)
@@ -273,7 +349,7 @@ function Measure-Shares([string]$Folder) {
             exit 1
         }
     }
-    Assert-DotNet $reports (Read-Table $Folder 'test-names.json') (Read-Table $Folder 'test-times.json')
+    Assert-DotNet $reports (Read-Table $Folder 'test-names.json')
 }
 
 function Measure-Page {
