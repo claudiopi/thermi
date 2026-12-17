@@ -115,7 +115,7 @@ function Get-MutantSeconds([string]$Folder) {
     $seconds
 }
 
-# A share that ran past its hour leaves no report, yet its log tells the seconds of the mutants it tested. Each file it
+# A share that ran out of time leaves no report, yet its log tells the seconds of the mutants it tested. Each file it
 # held costs its part of them by bytes, scaled up to the mutants it never reached: priced by size alone, as files no
 # run had measured, such a share's files split the next run as badly.
 function Get-UnfinishedCosts([string]$Folder) {
@@ -141,7 +141,7 @@ function Get-UnfinishedCosts([string]$Folder) {
 }
 
 # A file costs the seconds of its mutants. One this run did not measure keeps what the last run saved, unless a share
-# that ran past its hour held it.
+# that ran out of time held it.
 function Save-Costs([hashtable]$Reports, [hashtable]$Unfinished) {
     $last = if (Test-Path $costsFile) { Read-Report $costsFile } else { @{} }
     $costs = [ordered]@{}
@@ -307,12 +307,17 @@ function Measure-DotNet {
 }
 
 # On CI, the last run's costs come from the newest artifact the gate kept: a cache of the repository's was evicted
-# within a day. An artifact whose run was deleted names no run.
+# within a day. An artifact whose run was deleted names no run. A share that could not read them would split the files
+# apart from the others, so it stops.
 function Receive-Costs {
     if (-not $env:GITHUB_REPOSITORY) { return }
     $query = '[.artifacts[] | select((.expired | not) and .workflow_run.id != null)][0].workflow_run.id'
     $last = gh api "repos/$env:GITHUB_REPOSITORY/actions/artifacts?name=bughunt-seconds&per_page=20" --jq $query
-    if ($last) { gh run download $last -R $env:GITHUB_REPOSITORY -n bughunt-seconds -D (Split-Path $costsFile -Parent) }
+    if ($LASTEXITCODE) { throw 'mutation: the last costs could not be listed' }
+    if ($last) {
+        gh run download $last -R $env:GITHUB_REPOSITORY -n bughunt-seconds -D (Split-Path $costsFile -Parent)
+        if ($LASTEXITCODE) { throw "mutation: the costs of run $last could not be downloaded" }
+    }
 }
 
 function Measure-Share([string]$Of) {
@@ -325,7 +330,7 @@ function Measure-Share([string]$Of) {
     Get-TestNames | ConvertTo-Json -Depth 3 | Set-Content (Join-Path $output 'test-names.json')
 }
 
-# The costs are saved before the shares are checked: a share that ran past its hour leaves the others' costs, and the
+# The costs are saved before the shares are checked: a share that ran out of time leaves the others' costs, and the
 # next run, balanced by them, splits its files better than by size.
 function Measure-Shares([string]$Folder) {
     $reports = [ordered]@{}

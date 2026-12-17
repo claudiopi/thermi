@@ -22,8 +22,8 @@ env:
 
 jobs:
   # One run on a 4-core CI machine took longer than the 90 minutes a job had, so each job mutates a share of the files,
-  # balanced by what each cost the last run. Twelve take 15 to 30 minutes balanced, yet a share of files no run measured,
-  # priced by size, took past an hour: 90 minutes let it finish, and the next night balances by its seconds.
+  # balanced by what each cost the last run. Twelve took 15 to 45 minutes, yet a share of files no run measured, priced
+  # by size, took past an hour: 90 minutes let it finish, and the next night balances by its seconds.
   shares:
     name: 🐛 Bug hunt · Thermi.Core and Thermi.Cli, share ${{ matrix.share }}
     runs-on: windows-latest
