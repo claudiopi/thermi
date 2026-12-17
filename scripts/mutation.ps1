@@ -25,7 +25,7 @@ $passed = @($args | Select-Object -Skip $(if ($value) { 2 } elseif ($mode) { 1 }
 $projects = 'Thermi.Core', 'Thermi.Cli'
 $tests = Join-Path $root 'tests' 'Thermi.Tests'
 $output = Join-Path $root 'TestResults' 'mutation'
-$costsFile = Join-Path $root 'TestResults' 'bughunt-costs.json'
+$costsFile = Join-Path $root 'TestResults' 'bughunt-seconds.json'
 $page = Join-Path $root 'src' 'Thermi.Settings.Web'
 . (Join-Path $PSScriptRoot 'summary.ps1')
 
@@ -285,8 +285,8 @@ function Measure-DotNet {
 function Receive-Costs {
     if (-not $env:GITHUB_REPOSITORY) { return }
     $query = '[.artifacts[] | select((.expired | not) and .workflow_run.id != null)][0].workflow_run.id'
-    $last = gh api "repos/$env:GITHUB_REPOSITORY/actions/artifacts?name=bughunt-costs&per_page=20" --jq $query
-    if ($last) { gh run download $last -R $env:GITHUB_REPOSITORY -n bughunt-costs -D (Split-Path $costsFile -Parent) }
+    $last = gh api "repos/$env:GITHUB_REPOSITORY/actions/artifacts?name=bughunt-seconds&per_page=20" --jq $query
+    if ($last) { gh run download $last -R $env:GITHUB_REPOSITORY -n bughunt-seconds -D (Split-Path $costsFile -Parent) }
 }
 
 function Measure-Share([string]$Of) {
