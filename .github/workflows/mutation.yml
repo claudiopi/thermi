@@ -41,8 +41,7 @@ jobs:
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: global.json
-      # The gate keeps each file's cost of its run, to balance the shares, in an artifact: a cache of the repository's
-      # was evicted within a day, as the Linux jobs' images keep the caches at their limit.
+      # An artifact, not a cache: the repository's caches were evicted within a day.
       - env:
           GH_TOKEN: ${{ github.token }}
         run: |

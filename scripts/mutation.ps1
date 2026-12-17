@@ -116,10 +116,8 @@ function Save-Costs([hashtable]$Reports, [hashtable]$Names, [hashtable]$Times) {
     $costs | ConvertTo-Json | Set-Content $costsFile
 }
 
-# A static field's or property's initializer, or a static constructor, runs once, before Stryker.NET's runner turns any
-# mutant on, so Measure-Caught and redundant.ps1 leave its mutants out. Stryker still runs each against every test: on
-# CI they took most of a run, and the shares ran past their hour. So each file leaves out their spans, which Stryker
-# counts in characters of the file as it reads it.
+# Measure-Caught and redundant.ps1 leave a static initializer's mutants out, yet Stryker runs each against every test,
+# which took most of a CI run: so their spans are not mutated, in characters of the file as Stryker reads it.
 function Get-Unmutated([string]$Project, [string[]]$Paths) {
     Add-Type -Path (Join-Path $PSHOME 'Microsoft.CodeAnalysis.dll'), (Join-Path $PSHOME 'Microsoft.CodeAnalysis.CSharp.dll')
     foreach ($path in $Paths) {
@@ -173,8 +171,8 @@ function Join-Reports([string[]]$Reports) {
 
 # A static initializer runs once, before Stryker.NET's runner turns any mutant on, so a static field's mutant reads
 # Survived whatever the tests do: blanking "GpuNvidia" in SensorMap's table fails 19 tests by hand, yet Stryker lists it
-# alive. Get-Unmutated leaves out those it can see; Stryker still finds a few in what a static initializer calls. The
-# score left after them is what the tests can be held to. StrykerJS leaves them out itself.
+# alive. Get-Unmutated leaves out those it can see; a few remain in what an initializer calls. The score left after them
+# is what the tests can be held to. StrykerJS leaves them out itself.
 function Measure-Caught([string[]]$Reports) {
     $mutants = $Reports | ForEach-Object { (Read-Report $_).files.Values } | ForEach-Object { $_.mutants }
     $counted = @($mutants | Where-Object { -not $_.static -and $_.status -in 'Killed', 'Timeout', 'Survived', 'NoCoverage' })
