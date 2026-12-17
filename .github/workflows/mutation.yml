@@ -42,14 +42,9 @@ jobs:
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: global.json
-      # An artifact, not a cache: the repository's caches were evicted within a day.
-      - env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          $last = gh api "repos/$env:GITHUB_REPOSITORY/actions/artifacts?name=bughunt-costs&per_page=10" --jq '[.artifacts[] | select(.expired | not)][0].workflow_run.id'
-          if ($last) { gh run download $last -R $env:GITHUB_REPOSITORY -n bughunt-costs -D TestResults }
       # The script writes the job's summary itself.
       - env:
+          GH_TOKEN: ${{ github.token }}
           SHARE: ${{ matrix.share }}/${{ strategy.job-total }}
         run: pwsh -NoProfile -File scripts/mutation.ps1 -Shard $env:SHARE --concurrency $env:NUMBER_OF_PROCESSORS
       - if: always()
@@ -63,8 +58,11 @@ jobs:
     name: 🐛 Bug hunt · Thermi.Core and Thermi.Cli
     needs: shares
     # A share that failed still leaves the others' costs to save.
-    if: always()
+    if: ${{ !cancelled() }}
     runs-on: windows-latest
+    permissions:
+      contents: read
+      actions: read
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -75,7 +73,9 @@ jobs:
           pattern: mutation-share-*
           path: TestResults/shares
       # The script writes the job's summary itself.
-      - run: pwsh -NoProfile -File scripts/mutation.ps1 -Gate TestResults/shares
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: pwsh -NoProfile -File scripts/mutation.ps1 -Gate TestResults/shares
       - if: always() && hashFiles('TestResults/bughunt-costs.json') != ''
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

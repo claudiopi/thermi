@@ -97,12 +97,18 @@ function Get-Share([int]$At, [int]$Of) {
 
 # With bail off a mutant runs every test that covers it, and a few tests take seconds each. Fit to the shares of the first
 # runs on CI, each mutant also costs Stryker as much as 7 s of tests, and one that timed out 30 s more. A test with no
-# time costs as the median test; with no times at all, each test costs 1.
+# time costs as the median test; with no times at all, each test costs 1. A file this run did not measure, as a share
+# ran past its hour, keeps what the last run saved.
 function Save-Costs([hashtable]$Reports, [hashtable]$Names, [hashtable]$Times) {
     $median = if ($Times.Count) { @($Times.Values | Sort-Object)[[int]($Times.Count / 2)] } else { 1 }
     $byId = @{}
     foreach ($id in $Names.Keys) { $byId[$id] = $Times[(Get-TestKey $Names[$id])] ?? $median }
+    $last = if (Test-Path $costsFile) { Read-Report $costsFile } else { @{} }
     $costs = [ordered]@{}
+    foreach ($file in Get-Code) {
+        $key = "$($file.Project)/$($file.Path)"
+        if ($last.ContainsKey($key)) { $costs[$key] = $last[$key] }
+    }
     foreach ($project in $Reports.Keys) {
         foreach ($file in $Reports[$project] | ForEach-Object { (Read-Report $_).files.GetEnumerator() }) {
             $seconds = 0.0
@@ -273,8 +279,18 @@ function Measure-DotNet {
     Assert-DotNet $reports $names
 }
 
+# On CI, the last run's costs come from the newest artifact the gate kept: a cache of the repository's was evicted
+# within a day. An artifact whose run was deleted names no run.
+function Receive-Costs {
+    if (-not $env:GITHUB_REPOSITORY) { return }
+    $query = '[.artifacts[] | select((.expired | not) and .workflow_run.id != null)][0].workflow_run.id'
+    $last = gh api "repos/$env:GITHUB_REPOSITORY/actions/artifacts?name=bughunt-costs&per_page=20" --jq $query
+    if ($last) { gh run download $last -R $env:GITHUB_REPOSITORY -n bughunt-costs -D (Split-Path $costsFile -Parent) }
+}
+
 function Measure-Share([string]$Of) {
     $at, $count = [int[]]($Of -split '/')
+    Receive-Costs
     Invoke-DotNet (Get-Share $at $count)
     Get-TestNames | ConvertTo-Json -Depth 3 | Set-Content (Join-Path $output 'test-names.json')
     # The tests' times are the same in every share; the first alone takes them.
@@ -290,6 +306,7 @@ function Measure-Shares([string]$Folder) {
                 ForEach-Object FullName)
     }
     $names = Read-Table $Folder 'test-names.json'
+    Receive-Costs
     Save-Costs $reports $names (Read-Table $Folder 'test-times.json')
     foreach ($project in $projects) {
         $named = @($reports[$project] | ForEach-Object { (Read-Report $_).files.Keys } | ForEach-Object { Get-Named $_ $project })
