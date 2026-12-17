@@ -116,6 +116,25 @@ function Save-Costs([hashtable]$Reports, [hashtable]$Names, [hashtable]$Times) {
     $costs | ConvertTo-Json | Set-Content $costsFile
 }
 
+# A static field's or property's initializer, or a static constructor, runs once, before Stryker.NET's runner turns any
+# mutant on, so Measure-Caught and redundant.ps1 leave its mutants out. Stryker still runs each against every test: on
+# CI they took most of a run, and the shares ran past their hour. So each file leaves out their spans, which Stryker
+# counts in characters of the file as it reads it.
+function Get-Unmutated([string]$Project, [string[]]$Paths) {
+    Add-Type -Path (Join-Path $PSHOME 'Microsoft.CodeAnalysis.dll'), (Join-Path $PSHOME 'Microsoft.CodeAnalysis.CSharp.dll')
+    foreach ($path in $Paths) {
+        $tree = [Microsoft.CodeAnalysis.CSharp.CSharpSyntaxTree]::ParseText([IO.File]::ReadAllText((Join-Path $root 'src' $Project $path)))
+        $spans = foreach ($node in $tree.GetRoot().DescendantNodes()) {
+            if (@($node.Modifiers.Text) -notcontains 'static') { continue }
+            switch ($node.GetType().Name) {
+                { $_ -in 'FieldDeclarationSyntax', 'ConstructorDeclarationSyntax' } { $node.Span }
+                'PropertyDeclarationSyntax' { if ($node.Initializer) { $node.Initializer.Span } }
+            }
+        }
+        if ($spans) { '--mutate', "!**/$path$(-join @($spans | ForEach-Object { "{$($_.Start)..$($_.End)}" }))" }
+    }
+}
+
 # Stryker.NET finds its config and the test project from where it runs, and each project it mutates among those the
 # tests reference. It breaks at nothing: the gate is the score of both, below. Given a share, each project mutates only
 # its files of it, and its report keeps only those, so the shares' reports add up to one run's.
@@ -126,6 +145,8 @@ function Invoke-DotNet([hashtable]$Share) {
         foreach ($project in $projects) {
             $mutate = @(foreach ($path in $Share.$project) { '--mutate', "**/$path" })
             if ($Share -and -not $mutate) { continue }
+            $paths = if ($Share) { $Share.$project } else { Get-Code | Where-Object Project -eq $project | ForEach-Object Path }
+            $mutate += @(Get-Unmutated $project $paths)
             Invoke-Stryker "Stryker.NET on $project" (Get-Report $project) (@('dotnet', 'dotnet-stryker', '--project', "$project.csproj",
                     '--output', (Join-Path $output $project), '--skip-version-check', '--break-at', '0', '--disable-bail', '--log-to-file') + $mutate + $passed)
             if (-not $Share) { continue }
@@ -152,7 +173,8 @@ function Join-Reports([string[]]$Reports) {
 
 # A static initializer runs once, before Stryker.NET's runner turns any mutant on, so a static field's mutant reads
 # Survived whatever the tests do: blanking "GpuNvidia" in SensorMap's table fails 19 tests by hand, yet Stryker lists it
-# alive. The score left after them is what the tests can be held to. StrykerJS leaves them out itself.
+# alive. Get-Unmutated leaves out those it can see; Stryker still finds a few in what a static initializer calls. The
+# score left after them is what the tests can be held to. StrykerJS leaves them out itself.
 function Measure-Caught([string[]]$Reports) {
     $mutants = $Reports | ForEach-Object { (Read-Report $_).files.Values } | ForEach-Object { $_.mutants }
     $counted = @($mutants | Where-Object { -not $_.static -and $_.status -in 'Killed', 'Timeout', 'Survived', 'NoCoverage' })
