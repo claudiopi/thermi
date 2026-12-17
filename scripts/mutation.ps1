@@ -98,11 +98,11 @@ function Get-Share([int]$At, [int]$Of) {
 # The seconds each mutant held a test session, from Stryker's log, over the sessions it ran side by side: the wall clock
 # it cost its share. A model from the tests' own times split eight shares into 15 to over 60 minutes, as a test runs
 # slower beside three others than alone.
-function Get-MutantSeconds([string]$Report) {
+function Get-MutantSeconds([string]$Folder) {
     $seconds = @{}
     $started = @{}
     $sessions = 1
-    foreach ($log in Get-ChildItem (Join-Path (Split-Path (Split-Path $Report -Parent) -Parent) 'logs') -Filter 'log-*.txt' -ErrorAction Ignore) {
+    foreach ($log in Get-ChildItem (Join-Path $Folder 'logs') -Filter 'log-*.txt' -ErrorAction Ignore) {
         foreach ($line in [IO.File]::ReadLines($log.FullName)) {
             if ($line -match 'use a max of (\d+) parallel') { $sessions = [int]$Matches[1] }
             elseif ($line -match '^(\S+)\s+\[DBG\] "MtpRunner-\d+": Testing mutant\(s\) \["(\d+)"\]') { $started[$Matches[2]] = [DateTimeOffset]$Matches[1] }
@@ -115,18 +115,44 @@ function Get-MutantSeconds([string]$Report) {
     $seconds
 }
 
-# A file costs the seconds of its mutants. One this run did not measure, as a share ran past its hour, keeps what the
-# last run saved.
-function Save-Costs([hashtable]$Reports) {
+# A share that ran past its hour leaves no report, yet its log tells the seconds of the mutants it tested. Each file it
+# held costs its part of them by bytes, scaled up to the mutants it never reached: priced by size alone, as files no
+# run had measured, such a share's files split the next run as badly.
+function Get-UnfinishedCosts([string]$Folder) {
+    $bytes = @{}
+    foreach ($file in Get-Code) { $bytes["$($file.Project)/$($file.Path)"] = $file.Bytes }
+    $costs = @{}
+    foreach ($found in Get-ChildItem $Folder -Recurse -Filter 'share.json') {
+        $share = Read-Report $found.FullName
+        foreach ($project in $share.Keys) {
+            $logs = Join-Path $found.DirectoryName $project
+            if (Get-ChildItem $logs -Recurse -Filter 'mutation-report.json' -ErrorAction Ignore) { continue }
+            $seconds = Get-MutantSeconds $logs
+            $total = Select-String -Path (Join-Path $logs 'logs' 'log-*.txt') -Pattern '(\d+)\s+total mutants will be tested' -ErrorAction Ignore |
+                Select-Object -First 1 | ForEach-Object { [int]$_.Matches[0].Groups[1].Value }
+            if (-not $seconds.Count -or -not $total) { continue }
+            $sum = ($seconds.Values | Measure-Object -Sum).Sum * [Math]::Max(1, $total / $seconds.Count)
+            $keys = @($share[$project] | ForEach-Object { "$project/$_" } | Where-Object { $bytes.ContainsKey($_) })
+            $size = ($keys | ForEach-Object { $bytes[$_] } | Measure-Object -Sum).Sum
+            foreach ($key in $keys) { $costs[$key] = [Math]::Round($sum * $bytes[$key] / $size, 2) }
+        }
+    }
+    $costs
+}
+
+# A file costs the seconds of its mutants. One this run did not measure keeps what the last run saved, unless a share
+# that ran past its hour held it.
+function Save-Costs([hashtable]$Reports, [hashtable]$Unfinished) {
     $last = if (Test-Path $costsFile) { Read-Report $costsFile } else { @{} }
     $costs = [ordered]@{}
     foreach ($file in Get-Code) {
         $key = "$($file.Project)/$($file.Path)"
-        if ($last.ContainsKey($key)) { $costs[$key] = $last[$key] }
+        if ($Unfinished.ContainsKey($key)) { $costs[$key] = $Unfinished[$key] }
+        elseif ($last.ContainsKey($key)) { $costs[$key] = $last[$key] }
     }
     foreach ($project in $Reports.Keys) {
         foreach ($report in $Reports[$project]) {
-            $seconds = Get-MutantSeconds $report
+            $seconds = Get-MutantSeconds (Split-Path (Split-Path $report -Parent) -Parent)
             foreach ($file in (Read-Report $report).files.GetEnumerator()) {
                 $sum = ($file.Value.mutants | ForEach-Object { $seconds[$_.id] ?? 0 } | Measure-Object -Sum).Sum
                 $costs["$project/$(Get-Named $file.Key $project)"] = [Math]::Round($sum, 2)
@@ -276,7 +302,7 @@ function Measure-DotNet {
             Sort-Object LastWriteTime | Select-Object -Last 1 -ExpandProperty FullName
         Write-Host "     report: $report"
     }
-    Save-Costs $reports
+    Save-Costs $reports @{}
     Assert-DotNet $reports (Get-TestNames)
 }
 
@@ -292,7 +318,10 @@ function Receive-Costs {
 function Measure-Share([string]$Of) {
     $at, $count = [int[]]($Of -split '/')
     Receive-Costs
-    Invoke-DotNet (Get-Share $at $count)
+    $share = Get-Share $at $count
+    New-Item -ItemType Directory -Force $output | Out-Null
+    $share | ConvertTo-Json | Set-Content (Join-Path $output 'share.json')
+    Invoke-DotNet $share
     Get-TestNames | ConvertTo-Json -Depth 3 | Set-Content (Join-Path $output 'test-names.json')
 }
 
@@ -305,7 +334,7 @@ function Measure-Shares([string]$Folder) {
                 ForEach-Object FullName)
     }
     Receive-Costs
-    Save-Costs $reports
+    Save-Costs $reports (Get-UnfinishedCosts $Folder)
     foreach ($project in $projects) {
         $named = @($reports[$project] | ForEach-Object { (Read-Report $_).files.Keys } | ForEach-Object { Get-Named $_ $project })
         $missing = @(Get-Code | Where-Object { $_.Project -eq $project -and $_.Path -notin $named } | ForEach-Object Path)
