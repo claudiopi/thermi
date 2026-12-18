@@ -30,32 +30,29 @@ public sealed class GpuProcessWindowsTests
     [Fact]
     public async Task AGpuChildThatDiesBlanksOnlyTheGpus()
     {
-        // The faulting child is told its first line only once the killed one's GPUs aged out, about 3 s after it started: its
-        // first-line window leaves room for a loaded runner, where the host's ticks come late.
-        await using var rig = new ChildRig("console", "rest=1;firstLine=15;quiet=10");
+        // Each child but the mute one takes its signals as it starts, so a loaded runner that holds the test back past the
+        // first-line window ends none of them early: the killed one and the slow one write on, the faulting one writes once
+        // the killed one's GPUs aged out and faults, and the silent one goes quiet after one.
+        await using var rig = new ChildRig(
+            "console", "rest=1;firstLine=15;quiet=10", first: "gpus.1:free gpus.2:hush+4 gpus.2:fault gpus.3:line gpus.5:slow gpus.5:free");
         await rig.ListenAsync();
 
-        // The killed child and the slow one write on: a loaded runner may hold a first line back until its values aged out.
         using var killed = await rig.NextChildAsync();
-        killed.Tell("free");
         await rig.SnapshotAsync(ChildRig.HasGpus, what: "with the GPUs");
         ChildProcesses.End(killed.Id);
         await rig.SaidAsync(said => said.Contains($"process {killed.Id} ended with exit code", StringComparison.Ordinal), "the killed child's end");
         await rig.SnapshotAsync(ChildRig.HasNoGpus, Now, "with the GPUs aged out");
 
         using var faulting = await rig.NextChildAsync();
-        faulting.Tell("line", "fault");
         await rig.SaidAsync(said => said.Contains($"process {faulting.Id} ended with exit code 0xC0000005", StringComparison.Ordinal), "the fault's code");
 
         using var silent = await rig.NextChildAsync();
-        silent.Tell("line");
         await rig.SaidAsync(said => said.Contains($"process {silent.Id} wrote no line for 10 s", StringComparison.Ordinal), "the silent child's end");
 
         using var mute = await rig.NextChildAsync();
         await rig.SaidAsync(said => said.Contains($"process {mute.Id} wrote no first line within 15 s", StringComparison.Ordinal), "the mute child's end");
 
         using var slow = await rig.NextChildAsync();
-        slow.Tell("slow", "free");
         await rig.SnapshotAsync(ChildRig.HasGpus, Now, "with the slow child's GPUs");
         // The host takes a child's lines in turn, so it said the second slow line before the refused one after it.
         slow.Tell("slow", "refused");
