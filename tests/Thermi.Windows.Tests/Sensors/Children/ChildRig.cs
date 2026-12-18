@@ -216,7 +216,14 @@ internal sealed class ChildRig : IAsyncDisposable
 #pragma warning restore VSTHRD003
         foreach (var claim in Directory.EnumerateFiles(Path.GetDirectoryName(UserLog)!, _signals + ".*"))
         {
-            File.Delete(claim);
+            try
+            {
+                File.Delete(claim);
+            }
+            catch (IOException)
+            {
+                // A child its host started as the test ended holds it: the next rig claims under a name of its own.
+            }
         }
 
         _stop.Dispose();
