@@ -269,7 +269,7 @@ public sealed class StyleTests
 
     // A picture of the overlay, as an agent's, is laid on the taskbar it shows over: the dark one's, or high contrast's
     // window color, which replaces the taskbar's light one too.
-    [Theory]
+    [Theory] // Rows: each side of the taskbar color's ??, which no other test in Thermi.Tests reaches with high contrast on
     [InlineData(false, null, "#1C1C1C")]
     [InlineData(true, "#000000", "#000000")]
     public void APictureIsLaidOnTheTaskbarsColorOrHighContrasts(bool light, string? highContrast, string behind)
@@ -353,7 +353,7 @@ public sealed class StyleTests
 
     // An item going critical, back to normal and critical again; and another going critical while the first glows. With
     // animation effects off, nothing glows, then or after they are turned on.
-    [Theory]
+    [Theory] // Rows: each side of animate, whose && with the first sight Stryker cannot reorder
     [InlineData(true)]
     [InlineData(false)]
     public void APillGlowsOnceTheFirstTimeItsItemGoesCritical(bool animate)

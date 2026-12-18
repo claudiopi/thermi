@@ -81,7 +81,7 @@ public sealed class OverlayPressTests : IDisposable
     // A held pill, or its item alone pressed off the pill's label, lifts a little above where it was drawn and follows the
     // pointer by where it was gripped, on a screen of two pixels a point, as a Mac's Retina monitor, whose overlay's picture
     // has twice the pixels of its points: the CPU's pill from 120 px, its temperature from 200 px.
-    [Theory]
+    [Theory] // Rows: the pill held by its label, and its item alone pressed off it
     [InlineData(true, "160,101 210,125")]
     [InlineData(false, "200,101 250,125")]
     public async Task ALiftedPillRisesWhereItWasDrawnAndKeepsItsGrip(bool onLabel, string carried)

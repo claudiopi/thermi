@@ -100,7 +100,7 @@ public sealed class SnapTests
     // each: never over the notification area. As wide as the room, it fits; too wide, it sits just above the taskbar with
     // its right edge at that margin, held on the monitor, and back on the taskbar at its offset once it fits again. On a
     // right-to-left taskbar, whose notification area lies at its start, the end is free.
-    [Theory]
+    [Theory] // Rows: either side of the room's width, an offset and a drop past it, a right-to-left taskbar, and monitors resized in turn
     [InlineData("1280", 905, "beside", "0,655")]
     [InlineData("1280", 600, "offset 500", "305,655")]
     [InlineData("1280", 600, "drop 500", "305,655")]
@@ -129,7 +129,7 @@ public sealed class SnapTests
     // the taskbar, on it or far from it, as before the monitor changed, or moved onto the taskbar from the bottom-right
     // corner, which sits as high as a raised one: where it shows next. Raised, it goes back on the taskbar only with at
     // least 24 DIPs to spare; a person's move places it by the plain rule.
-    [Theory]
+    [Theory] // Rows: each where it was placed last, and either side of the 24 DIPs to spare
     [InlineData("above", 10, "15,579")]
     [InlineData("above", 30, "45,655")]
     [InlineData("on", 0, "0,655")]

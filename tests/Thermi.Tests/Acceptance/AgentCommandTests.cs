@@ -35,7 +35,7 @@ public sealed partial class AgentCommandTests : IDisposable
     // The ways each command ends that no test of its own already holds: an edit's 0, 1 and 4, a look's, a read's past
     // 60 seconds, the start at sign-in's, monitors' and looks' 0, status's with the service stopped and a write's on a
     // broken file are theirs. A picture the host could not paint is said on stderr alone, as an elevated write's refusal.
-    [Theory]
+    [Theory] // Rows: each a command and a way it ends, which its exit code alone tells an agent, and a scale past each end or in a comma
     [InlineData(Ending.Done, 0, "status", "--schema", "1")]
     [InlineData(Ending.Done, 2, "read", "no.such.metric")]
     [InlineData(Ending.Done, 2, "watch", "no.such.metric")]

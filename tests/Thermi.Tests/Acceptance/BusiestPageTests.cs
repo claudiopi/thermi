@@ -23,8 +23,7 @@ public sealed class BusiestPageTests
     private static readonly TimeSpan Second = TimeSpan.FromSeconds(1);
     private static readonly ValueFormat Format = new(Texts.English, CultureInfo.InvariantCulture);
 
-    // Rows: each a way rows of one name become one on the page, or stay apart.
-    [Theory]
+    [Theory] // Rows: each a way rows of one name become one on the page, or stay apart.
     [InlineData("a shell's processes")]
     [InlineData("kept rows of one name")]
     [InlineData("every program, by name as shown")]
@@ -72,8 +71,7 @@ public sealed class BusiestPageTests
         }
     }
 
-    // Rows: each what became of a row between the view the person saw and the end they confirmed.
-    [Theory]
+    [Theory] // Rows: each what became of a row between the view the person saw and the end they confirmed.
     [InlineData("still running")]
     [InlineData("gone")]
     [InlineData("its id given again")]
@@ -114,8 +112,7 @@ public sealed class BusiestPageTests
         Assert.Equal(kind == "still running", processes.Ended.Contains(WindowsShell));
     }
 
-    // Rows: each a click the wait for the double-click time tells apart.
-    [Theory]
+    [Theory] // Rows: each a click the wait for the double-click time tells apart.
     [InlineData("the CPU pill")]
     [InlineData("the memory pill")]
     [InlineData("a double-click")]

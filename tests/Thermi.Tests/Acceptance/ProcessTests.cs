@@ -28,8 +28,7 @@ public sealed class ProcessTests
     private const int MacHelper = 32910;
     private const int MacShell = 32890;
 
-    // Rows: each a kind of process the count treats apart, on the OS whose listing holds it.
-    [Theory]
+    [Theory] // Rows: each a kind of process the count treats apart, on the OS whose listing holds it.
     [InlineData(HostOs.Windows, "a browser and a spinner")]
     [InlineData(HostOs.MacOS, "an app with its helper")]
     [InlineData(HostOs.Linux, "gone, new and reused")]
@@ -95,9 +94,7 @@ public sealed class ProcessTests
         }
     }
 
-    // Rows: the OS's own by name, by path and by kernel, thermi's, another user's, and the person's from a thermi raised or not:
-    // on a Mac an app and a shell of Apple's the person runs among them, and the web view's process of an app's WebKit.
-    [Theory]
+    [Theory] // Rows: each an entry of an OS's own names, paths and kernel's, thermi's, another user's and the person's, a Mac's apps and shells among them
     [InlineData(HostOs.Windows, "svchost", KeptFromEnd.OsNeeds)]
     [InlineData(HostOs.Windows, "thermi", KeptFromEnd.Thermi)]
     [InlineData(HostOs.Linux, "kthreadd", KeptFromEnd.OsNeeds)]
@@ -128,9 +125,7 @@ public sealed class ProcessTests
         Assert.Equal(kept is null, ProgramEnd.Plan(named[0], listing, os, asking: 0).Reach.Count > 0);
     }
 
-    // Rows: a tree, the tree of the process that asks, an app's helper, a process replaced since, the children an end never
-    // reaches, the shells a desktop and a screen reader run in, a shell given a gone parent's id, and an app over Apple's shell, which it ends too.
-    [Theory]
+    [Theory] // Rows: each a kind of process an end reaches or never does: trees, helpers, replaced ones, children and the shells of each OS
     [InlineData(HostOs.Windows, "a tree")]
     [InlineData(HostOs.Windows, "asked from inside")]
     [InlineData(HostOs.MacOS, "an app's helper")]
