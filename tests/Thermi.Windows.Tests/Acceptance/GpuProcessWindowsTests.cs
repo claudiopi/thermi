@@ -44,8 +44,7 @@ public sealed class GpuProcessWindowsTests
         await rig.SnapshotAsync(ChildRig.HasNoGpus, Now, "with the GPUs aged out");
 
         using var faulting = await rig.NextChildAsync();
-        faulting.Tell("line");
-        faulting.Tell("fault");
+        faulting.Tell("line", "fault");
         await rig.SaidAsync(said => said.Contains($"process {faulting.Id} ended with exit code 0xC0000005", StringComparison.Ordinal), "the fault's code");
 
         using var silent = await rig.NextChildAsync();
@@ -198,12 +197,10 @@ public sealed class GpuProcessWindowsTests
                 Assert.DoesNotContain(rig.Log, said => Died(said, child.Id));
                 break;
             case "asking":
-                child.Tell("line");
-                child.Tell("ask");
+                child.Tell("line", "ask");
                 using (var next = await rig.NextChildAsync())
                 {
-                    next.Tell("line");
-                    next.Tell("ask");
+                    next.Tell("line", "ask");
                     await Task.Delay(TimeSpan.FromSeconds(4), TimeProvider.System, TestContext.Current.CancellationToken);
                     Assert.False(rig.ChildJoined(), "A second ask within ten rests was answered at once.");
                 }

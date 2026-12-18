@@ -32,12 +32,13 @@ public sealed class CpuProcessWindowsTests
     [Fact]
     public async Task ACpuChildThatStallsBlanksOnlyTheCpu()
     {
-        await using var rig = new ChildRig("console", "cpu.firstLine=15;cpu.quiet=10;cpu.rest=1", children: "cpu gpus", recording: TestRecordings.IntelAdmin);
+        // Each child writes on from its start, so a loaded runner that holds the test back past a first line's window or a
+        // child's join ends none: the test only tells a child what to change.
+        await using var rig = new ChildRig(
+            "console", "cpu.firstLine=15;cpu.quiet=10;cpu.rest=1", children: "cpu gpus", recording: TestRecordings.IntelAdmin, first: "gpus:free cpu:free");
         await rig.ListenAsync();
         using var gpus = await rig.NextChildAsync("gpus");
         using var starved = await rig.NextChildAsync("cpu");
-        gpus.Tell("free");
-        starved.Tell("free");
         await rig.SnapshotAsync(each => ChildRig.HasCpu(each) && ChildRig.HasGpus(each), what: "with the CPU and the GPUs");
 
         var hushed = Now;
@@ -56,14 +57,13 @@ public sealed class CpuProcessWindowsTests
         }
 
         using var killed = await rig.NextChildAsync("cpu");
-        killed.Tell("free");
         await rig.SnapshotAsync(ChildRig.HasCpu, Now, "with the next child's CPU");
         ChildProcesses.End(killed.Id);
         await rig.SaidAsync(
             said => said.Contains($"The CPU's process {killed.Id} ended with exit code 0xFFFFFFFF", StringComparison.Ordinal), "the killed child's end");
 
         using var telling = await rig.NextChildAsync("cpu");
-        telling.Tell("refused", "refused", "long", "long", "failed", "free");
+        telling.Tell("refused", "refused", "long", "long", "failed");
         // The failed read comes last, so once it is said every line before it was heard.
         await rig.SaidAsync(said => said.Contains($"Reading {Cpu} failed after 0.2 s", StringComparison.Ordinal), "the CPU's failed read");
         await rig.SnapshotAsync(ChildRig.HasCpu, Now, "with the telling child's CPU");
