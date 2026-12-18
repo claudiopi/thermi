@@ -51,8 +51,8 @@ internal sealed class ChildRig : IAsyncDisposable
     /// <param name="recording">The recording the host and its children replay.</param>
     /// <param name="first">
     /// The one-word signals each kind of child takes as it starts, before any its test sends, "gpus:free cpu:line", a
-    /// successor too, as it inherits its host's environment: a first read then waits on no step of the test's, which a
-    /// loaded runner holds back.
+    /// successor too, as it inherits its host's environment, or only the nth child of a kind its host started, from 1,
+    /// "gpus.2:line gpus.2:fault": a first read then waits on no step of the test's, which a loaded runner holds back.
     /// </param>
     public ChildRig(
         string mode, string periods = "", string? folder = null, string children = "gpus", string recording = TestRecordings.Admin, string first = "")

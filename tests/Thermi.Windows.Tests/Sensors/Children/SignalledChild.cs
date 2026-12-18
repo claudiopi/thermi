@@ -44,11 +44,11 @@ internal sealed class SignalledChild : IChildSource
     public SignalledChild(string signals, string kind)
     {
         _devices = [.. ChildTestModes.Recorded.Sensors.Where(sensor => ChildTestModes.Of(kind, sensor))];
-        _first = new Queue<string>(
-            (Environment.GetEnvironmentVariable(ChildTestModes.FirstVariable) ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries)
-                .Select(each => each.Split(':', 2))
-                .Where(each => each[0] == kind)
-                .Select(each => each[1]));
+        var given = (Environment.GetEnvironmentVariable(ChildTestModes.FirstVariable) ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries)
+            .Select(each => each.Split(':', 2))
+            .ToList();
+        var own = given.Exists(each => each[0].StartsWith(kind + ".", StringComparison.Ordinal)) ? $"{kind}.{Claim(signals, kind)}" : kind;
+        _first = new Queue<string>(given.Where(each => each[0] == kind || each[0] == own).Select(each => each[1]));
         _signals = new NamedPipeClientStream(".", signals, PipeDirection.InOut, PipeOptions.Asynchronous);
         _joined = JoinAsync(kind);
     }
@@ -154,6 +154,32 @@ internal sealed class SignalledChild : IChildSource
                 _ => [],
             },
         };
+    }
+
+    // Which child of its kind its host started, from 1: each takes the first number no earlier one took, in a file only one
+    // process can create, so no step of the test's tells it.
+    private static int Claim(string signals, string kind)
+    {
+        var number = 1;
+        while (!Took(Path.Combine(AppContext.BaseDirectory, "dumps", $"{signals}.{kind}.{number}")))
+        {
+            number++;
+        }
+
+        return number;
+    }
+
+    private static bool Took(string claim)
+    {
+        try
+        {
+            using var taken = new FileStream(claim, FileMode.CreateNew, FileAccess.Write);
+            return true;
+        }
+        catch (IOException) when (File.Exists(claim))
+        {
+            return false;
+        }
     }
 
     private static string Report()
