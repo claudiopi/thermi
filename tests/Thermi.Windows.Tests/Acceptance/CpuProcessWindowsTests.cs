@@ -32,10 +32,10 @@ public sealed class CpuProcessWindowsTests
     [Fact]
     public async Task ACpuChildThatStallsBlanksOnlyTheCpu()
     {
-        // Each child writes on from its start, so a loaded runner that holds the test back past a first line's window or a
-        // child's join ends none: the test only tells a child what to change.
+        // Each child writes on from its start, so a loaded runner that holds the test back past a host's window ends none:
+        // the test only tells a child what to change.
         await using var rig = new ChildRig(
-            "console", "cpu.firstLine=15;cpu.quiet=10;cpu.rest=1", children: "cpu gpus", recording: TestRecordings.IntelAdmin, first: "gpus:free cpu:free");
+            "console", "cpu.quiet=10;cpu.rest=1", children: "cpu gpus", recording: TestRecordings.IntelAdmin, first: "gpus:free cpu:free");
         await rig.ListenAsync();
         using var gpus = await rig.NextChildAsync("gpus");
         using var starved = await rig.NextChildAsync("cpu");

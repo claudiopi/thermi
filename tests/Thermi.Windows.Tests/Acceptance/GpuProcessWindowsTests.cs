@@ -197,10 +197,10 @@ public sealed class GpuProcessWindowsTests
                 Assert.DoesNotContain(rig.Log, said => Died(said, child.Id));
                 break;
             case "asking":
-                child.Tell("line", "ask");
+                child.Tell("line", "ask", "free");
                 using (var next = await rig.NextChildAsync())
                 {
-                    next.Tell("line", "ask");
+                    next.Tell("line", "ask", "free");
                     await Task.Delay(TimeSpan.FromSeconds(4), TimeProvider.System, TestContext.Current.CancellationToken);
                     Assert.False(rig.ChildJoined(), "A second ask within ten rests was answered at once.");
                 }
