@@ -34,9 +34,10 @@ public sealed class AgentSwitchTests : IDisposable
     // let them. A file that cannot be read says nothing of what the person lets them do, so every
     // change is refused there too, as for a broken file, and a look's file stays. A file missing while an editor saves it
     // is waited out, so its switch holds for a change that writes no settings as well.
-    [Theory] // Rows: each an operand of a write or a refusal's source, which a security check holds though Stryker kills its mutant elsewhere
+    [Theory] // Rows: each an operand of Writes' || or a refusal's own source, which Stryker cannot judge
     [InlineData(AgentAccess.Read, Refusal.AgentsReadOnly, "edit", Rename)]
     [InlineData(AgentAccess.Read, Refusal.AgentsReadOnly, "look", "save", "Mine", "--overlay", "0")]
+    [InlineData(AgentAccess.Read, Refusal.AgentsReadOnly, "look", "wear", "Calm")]
     [InlineData(AgentAccess.Read, Refusal.AgentsReadOnly, "find-cpu-fan")]
     [InlineData(AgentAccess.Read, Refusal.AgentsReadOnly, "saving", "start-with-windows", "on")]
     [InlineData(AgentAccess.Read, Refusal.AgentsReadOnly, "mcp")]

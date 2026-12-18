@@ -1,4 +1,5 @@
 using System.Globalization;
+using Microsoft.Extensions.Time.Testing;
 using Thermi.Core.Editing;
 using Thermi.Core.Look;
 using Thermi.Core.Placement;
@@ -266,6 +267,20 @@ public sealed class StyleTests
         Assert.Equal(style.Pills, sample.Style.Pills);
     }
 
+    // A picture of the overlay, as an agent's, is laid on the taskbar it shows over: the dark one's, or high contrast's
+    // window color, which replaces the taskbar's light one too.
+    [Theory] // Rows: each side of the taskbar color's ??, which no other test in Thermi.Tests reaches with high contrast on
+    [InlineData(false, null, "#1C1C1C")]
+    [InlineData(true, "#000000", "#000000")]
+    public void APictureIsLaidOnTheTaskbarsColorOrHighContrasts(bool light, string? highContrast, string behind)
+    {
+        var contrast = highContrast is { } window
+            ? new HighContrastColors(Rgb.Parse(window), Rgb.Parse("#FFFFFF"), Rgb.Parse("#1AEBFF"), Rgb.Parse("#FFFF00"))
+            : null;
+
+        Assert.Equal(behind, Core.Tray.Taskbar.Behind(light, contrast).ToString());
+    }
+
     // Each level on dark, light and high contrast pills, and the mark its value carries; percentages held between 0 and
     // 100; and only a graph item holds a meter, since a pill draws no bar.
     [Fact]
@@ -334,6 +349,38 @@ public sealed class StyleTests
         var ram = OverlayLayout.Build(new OverlayConfig(), readings, English).Single(item => item.Id == Metrics.RamUsed.Id);
 
         Assert.Equal(lit, ram.Lit);
+    }
+
+    // An item going critical, back to normal and critical again; and another going critical while the first glows. With
+    // animation effects off, nothing glows, then or after they are turned on.
+    [Theory] // Rows: each side of animate, whose && with the first sight Stryker cannot reorder
+    [InlineData(true)]
+    [InlineData(false)]
+    public void APillGlowsOnceTheFirstTimeItsItemGoesCritical(bool animate)
+    {
+        var time = new FakeTimeProvider();
+        var glow = new CriticalGlow(time);
+        static OverlayItem Item(string id, Level level)
+        {
+            return new("CPU", "90 °C", level, "100 °C") { Id = id };
+        }
+
+        var strengths = new List<double>();
+        void Step(int milliseconds, bool animations, params OverlayItem[] items)
+        {
+            time.Advance(TimeSpan.FromMilliseconds(milliseconds));
+            glow.Update(items, animations);
+            strengths.Add(glow.Of("cpu"));
+        }
+
+        Step(0, animate, Item("cpu", Level.Critical));
+        Step(300, animate, Item("cpu", Level.Critical), Item("gpu", Level.Critical));
+        Step(300, animate, Item("cpu", Level.Normal), Item("gpu", Level.Critical));
+        Step(100, true, Item("cpu", Level.Critical), Item("gpu", Level.Critical));
+
+        Assert.Equal(animate ? [0, 1, 0, 0] : [0, 0, 0, 0], strengths.Select(strength => Math.Round(strength, 3)));
+        Assert.Equal(animate ? 0.866 : 0, Math.Round(glow.Of("gpu"), 3));
+        Assert.Equal(animate, glow.Glowing);
     }
 
 }

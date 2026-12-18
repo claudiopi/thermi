@@ -15,7 +15,7 @@ public sealed class CommandLineTests
     // A snapshot that exists, since a preview refuses one that does not.
     private static readonly string Snapshot = TestRecordings.Path(TestRecordings.Admin);
 
-    [Theory] // Rows: no overlay, one counted from one, one below the first, and an option the window takes from its host alone
+    [Theory] // Rows: no overlay, one counted from one, one below the first, and a sort it does not know
     [InlineData(new string[0], 0)]
     [InlineData(new[] { "--overlay", "2" }, 2)]
     [InlineData(new[] { "--overlay", "0" }, null)]
@@ -58,10 +58,11 @@ public sealed class CommandLineTests
         Assert.Equal(new SettingsRequest(0, trace, Pseudo: false), Parse([.. args, "settings"], out _));
     }
 
-    // A start asks the overlay that runs to show or hide its overlays.
-    [Theory] // Rows: each ask, one with --trace
+    // A start asks the overlay that runs to show or hide its overlays; one with a word too many makes no sense.
+    [Theory] // Rows: each ask, one with --trace, and one with a word too many
     [InlineData(new[] { "show" }, false, nameof(LaunchAsk.Show))]
     [InlineData(new[] { "hide", "--trace" }, true, nameof(LaunchAsk.Hide))]
+    [InlineData(new[] { "show", "extra" }, false, null)]
     public void ShowAndHideAskTheOverlayThatRuns(string[] args, bool trace, string? ask)
     {
         var expected = ask is null ? null : new OverlayRequest(trace) { Ask = Enum.Parse<LaunchAsk>(ask) };
