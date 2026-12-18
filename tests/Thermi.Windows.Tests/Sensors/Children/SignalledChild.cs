@@ -48,7 +48,7 @@ internal sealed class SignalledChild : IChildSource
             .Select(each => each.Split(':', 2))
             .ToList();
         var own = given.Exists(each => each[0].StartsWith(kind + ".", StringComparison.Ordinal)) ? $"{kind}.{Claim(signals, kind)}" : kind;
-        _first = new Queue<string>(given.Where(each => each[0] == kind || each[0] == own).Select(each => each[1]));
+        _first = new Queue<string>(given.Where(each => each[0] == kind || each[0] == own).Select(each => each[1].Replace('+', ' ')));
         _signals = new NamedPipeClientStream(".", signals, PipeDirection.InOut, PipeOptions.Asynchronous);
         _joined = JoinAsync(kind);
     }
@@ -76,6 +76,14 @@ internal sealed class SignalledChild : IChildSource
         if (_deaf && HostLeft())
         {
             signal = "hang";
+        }
+
+        if (signal == "fault" || signal.StartsWith("die ", StringComparison.Ordinal))
+        {
+            // A child that ends as told joined first, or the rig would take the next one for it.
+#pragma warning disable VSTHRD003 // The join this child started, which ends on the test's pipe alone.
+            await _joined;
+#pragma warning restore VSTHRD003
         }
 
         switch (signal.Split(' '))

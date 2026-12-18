@@ -52,7 +52,7 @@ internal sealed class ChildRig : IAsyncDisposable
     /// <param name="first">
     /// The one-word signals each kind of child takes as it starts, before any its test sends, "gpus:free cpu:line", a
     /// successor too, as it inherits its host's environment, or only the nth child of a kind its host started, from 1,
-    /// "gpus.2:line gpus.2:fault": a first read then waits on no step of the test's, which a loaded runner holds back.
+    /// "gpus.2:hush+4 gpus.2:fault", a "+" for a signal's space: a first read then waits on no step of the test's, which a loaded runner holds back.
     /// </param>
     public ChildRig(
         string mode, string periods = "", string? folder = null, string children = "gpus", string recording = TestRecordings.Admin, string first = "")
@@ -214,6 +214,11 @@ internal sealed class ChildRig : IAsyncDisposable
 #pragma warning disable VSTHRD003 // The tasks this rig started, which its stop and the host's end end.
         await Task.WhenAll(_serving, _reading, _logging).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
 #pragma warning restore VSTHRD003
+        foreach (var claim in Directory.EnumerateFiles(Path.GetDirectoryName(UserLog)!, _signals + ".*"))
+        {
+            File.Delete(claim);
+        }
+
         _stop.Dispose();
     }
 

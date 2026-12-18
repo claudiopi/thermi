@@ -31,10 +31,10 @@ public sealed class GpuProcessWindowsTests
     public async Task AGpuChildThatDiesBlanksOnlyTheGpus()
     {
         // Each child but the mute one takes its signals as it starts, so a loaded runner that holds the test back past the
-        // first-line window ends none of them early: the killed one and the slow one write on, the faulting one faults after
-        // a line and the silent one goes quiet after one.
+        // first-line window ends none of them early: the killed one and the slow one write on, the faulting one writes once
+        // the killed one's GPUs aged out and faults, and the silent one goes quiet after one.
         await using var rig = new ChildRig(
-            "console", "rest=1;firstLine=15;quiet=10", first: "gpus.1:free gpus.2:line gpus.2:fault gpus.3:line gpus.5:slow gpus.5:free");
+            "console", "rest=1;firstLine=15;quiet=10", first: "gpus.1:free gpus.2:hush+4 gpus.2:fault gpus.3:line gpus.5:slow gpus.5:free");
         await rig.ListenAsync();
 
         using var killed = await rig.NextChildAsync();
