@@ -36,7 +36,7 @@ public sealed class FirstPlaceTests
     // notification area, and the room by the widgets is short too, so the corner; aligned left, the widgets alone take
     // the room beside the notification area, and the overlay goes before them; at 150 %, the same few apps leave too
     // little room for it, so the corner, its margins scaled. In the corner it stands upright, and is measured so.
-    [Theory]
+    [Theory] // Rows: each a recorded taskbar whose room puts the overlay in a place of its own
     [InlineData("windows-11-centered-few-apps.json", 672 - 8)]
     [InlineData("windows-11-centered-many-apps.json", null)]
     [InlineData("windows-11-left-few-apps.json", 1650 - 8)]

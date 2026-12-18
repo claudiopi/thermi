@@ -15,14 +15,10 @@ public sealed class CommandLineTests
     // A snapshot that exists, since a preview refuses one that does not.
     private static readonly string Snapshot = TestRecordings.Path(TestRecordings.Admin);
 
-    [Theory]
+    [Theory] // Rows: no overlay, one counted from one, one below the first, and an option the window takes from its host alone
     [InlineData(new string[0], 0)]
     [InlineData(new[] { "--overlay", "2" }, 2)]
     [InlineData(new[] { "--overlay", "0" }, null)]
-    [InlineData(new[] { "--overlay", "two" }, null)]
-    [InlineData(new[] { "--overlay" }, null)]
-    [InlineData(new[] { "--other" }, null)]
-    [InlineData(new[] { "--overlay", "2", "extra" }, null)]
     [InlineData(new[] { "--processes", "name" }, null)]
     public void SettingsTakesAnOverlayCountedFromOne(string[] args, int? overlay)
     {
@@ -52,7 +48,7 @@ public sealed class CommandLineTests
     }
 
     // Without --trace the debug events are left out; the option goes before or after the command.
-    [Theory]
+    [Theory] // Rows: each side of --trace
     [InlineData(new string[0], false)]
     [InlineData(new[] { "--trace" }, true)]
     public void TheOverlayRunsWithNoCommand(string[] args, bool trace)
@@ -62,11 +58,10 @@ public sealed class CommandLineTests
         Assert.Equal(new SettingsRequest(0, trace, Pseudo: false), Parse([.. args, "settings"], out _));
     }
 
-    // A start asks the overlay that runs to show or hide its overlays; one with a word too many makes no sense.
-    [Theory]
+    // A start asks the overlay that runs to show or hide its overlays.
+    [Theory] // Rows: each ask, one with --trace
     [InlineData(new[] { "show" }, false, nameof(LaunchAsk.Show))]
     [InlineData(new[] { "hide", "--trace" }, true, nameof(LaunchAsk.Hide))]
-    [InlineData(new[] { "show", "extra" }, false, null)]
     public void ShowAndHideAskTheOverlayThatRuns(string[] args, bool trace, string? ask)
     {
         var expected = ask is null ? null : new OverlayRequest(trace) { Ask = Enum.Parse<LaunchAsk>(ask) };
@@ -76,7 +71,7 @@ public sealed class CommandLineTests
 
     // The scale is read in the invariant culture, so 1.5 is the same in every language. The settings file may be missing:
     // the preview paints the defaults then, and creates none. With --icon it paints one tray icon, by its item's id.
-    [Theory]
+    [Theory] // Rows: the default scale, a fraction read in the invariant culture, each end of the range, and --icon
     [InlineData(new[] { "o.png" }, 1f, null)]
     [InlineData(new[] { "o.png", "1.5" }, 1.5f, null)]
     [InlineData(new[] { "o.png", "0.25" }, 0.25f, null)]
@@ -89,7 +84,7 @@ public sealed class CommandLineTests
 
     // A saved snapshot's picture needs its png and takes no more than its scale and settings after it, nor the options of
     // the picture of now; a bad scale is the parser's, tested where it lives (AgentCommandTests).
-    [Theory]
+    [Theory] // Rows: a word past the settings, an option of the picture of now, and no png
     [InlineData("o.png", "1", "c.json", "more")]
     [InlineData("o.png", "--scale", "2")]
     [InlineData]

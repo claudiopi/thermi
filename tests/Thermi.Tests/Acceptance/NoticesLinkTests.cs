@@ -10,7 +10,7 @@ public sealed class NoticesLinkTests : IDisposable
 
     // The program runs from lib/thermi, beside which a Linux package puts its notices in share/doc/thermi; a Windows
     // install puts them beside the program, and never reads share/doc. A preview's version has a tag, and a beta's none, so main's are linked.
-    [Theory]
+    [Theory] // Rows: each an install, OS and version Thermi.App finds the notices of apart; Stryker mutates no Thermi.App
     [InlineData("lib/thermi", "1.2.3", false, "lib/thermi")]
     [InlineData("share/doc/thermi", "1.2.3", true, "share/doc/thermi")]
     [InlineData("share/doc/thermi", "1.2.3", false, "https://github.com/claudiopi/thermi/blob/v1.2.3/" + Notices)]

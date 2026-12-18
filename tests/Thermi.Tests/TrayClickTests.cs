@@ -15,7 +15,7 @@ public sealed class TrayClickTests
 {
     // A plain start brings back what the person hid, and opens the window while anything shows; show brings back whatever
     // is hidden, hide hides what shows, and settings opens the window. "" is a start that leaves everything as it is.
-    [Theory]
+    [Theory] // Rows: each an ask, from the icon or not, that Thermi.App's launch decides apart; Stryker mutates no Thermi.App
     [InlineData(nameof(LaunchAsk.Open), true, 1, 0, nameof(MenuEntry.ShowOverlays))]
     [InlineData(nameof(LaunchAsk.Open), false, 1, 0, nameof(MenuEntry.Settings))]
     [InlineData(nameof(LaunchAsk.Open), false, 1, 1, nameof(MenuEntry.ShowOverlay))]
@@ -46,7 +46,7 @@ public sealed class TrayClickTests
 
     // Where no overlay runs, show and a plain start from thermi's icon start it with every overlay shown; any other plain
     // start, as the one at sign-in, keeps what the person hid.
-    [Theory]
+    [Theory] // Rows: each an ask, from the icon or not, that Thermi.App's launch decides apart; Stryker mutates no Thermi.App
     [InlineData(nameof(LaunchAsk.Show), false, 0)]
     [InlineData(nameof(LaunchAsk.Open), true, 0)]
     [InlineData(nameof(LaunchAsk.Open), false, 2)]
@@ -109,7 +109,7 @@ public sealed class TrayClickTests
 
     // A click on thermi's icon shows the overlays it hid, or opens its menu; an item's opens its menu, and its double-click
     // the window on it; a double-click on thermi's does nothing more than its two clicks.
-    [Theory]
+    [Theory] // Rows: each a press on each kind of icon, hidden or not, that Thermi.App's gestures tell apart; Stryker mutates no Thermi.App
     [InlineData(null, nameof(TrayPress.Activate), true, nameof(TrayAnswer.Paint))]
     [InlineData(null, nameof(TrayPress.Activate), false, nameof(TrayAnswer.Menu))]
     [InlineData(null, nameof(TrayPress.Menu), true, nameof(TrayAnswer.Menu))]
@@ -127,7 +127,7 @@ public sealed class TrayClickTests
 
     // Each button does what its notice is about while that notice still shows, the failed driver's fix's details opening
     // the window; one whose matter ended, as another notice took its place, does nothing.
-    [Theory]
+    [Theory] // Rows: each a notice's button, showing or ended, that Thermi.App answers apart; Stryker mutates no Thermi.App
     [InlineData(NoticeKind.OverlaysHidden, NoticeButtons.ShowThem, true, "shown")]
     [InlineData(NoticeKind.OverlaysHidden, NoticeButtons.ShowIt, true, "shown")]
     [InlineData(NoticeKind.OverlayHidden, NoticeButtons.ShowIt, true, "unhidden")]

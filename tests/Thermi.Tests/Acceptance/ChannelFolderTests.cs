@@ -28,7 +28,7 @@ public sealed class ChannelFolderTests : IDisposable
 
     // serve answers on this PC alone unless given another of its addresses, as written; never on a wildcard, as the
     // listener would answer no request named by a real address, nor a name or a port in an address's place.
-    [Theory]
+    [Theory] // Rows: each an address serve takes or refuses, which thermi-releases decides; Stryker mutates no Thermi.Releases
     [InlineData(null, "127.0.0.1")]
     [InlineData("192.168.122.1", "192.168.122.1")]
     [InlineData("0.0.0.0", null)]

@@ -59,7 +59,7 @@ public sealed class UpdatesSwitchTests
 
     // A4: a host of each OS whose change is made turns the switch on or picks a channel: the window asks it for a check right
     // after, where thermi checks itself, the host keeping About's once-a-minute limit; never on Linux.
-    [Theory]
+    [Theory] // Rows: each OS's host, which alone says whether thermi checks itself
     [InlineData(HostOs.Windows, "on", UpdatesChange.Done, 1)]
     [InlineData(HostOs.MacOS, "beta", UpdatesChange.Done, 1)]
     [InlineData(HostOs.Linux, "on", UpdatesChange.Done, 0)]
