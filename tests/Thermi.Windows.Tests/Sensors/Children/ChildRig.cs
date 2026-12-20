@@ -245,7 +245,8 @@ internal sealed class ChildRig : IAsyncDisposable
         return security;
     }
 
-    // Each child joins on an instance of its own and says its kind and id first.
+    // Each child joins on an instance of its own and says its kind and id first, into the instance's buffer: what it said
+    // outlives it, when its host ends it silent before a test the runner held back reads it.
     private async Task ServeAsync(CancellationToken stop)
     {
         try
@@ -255,12 +256,12 @@ internal sealed class ChildRig : IAsyncDisposable
 #pragma warning disable CA2000 // The child it is handed to disposes it.
                 var server = NamedPipeServerStreamAcl.Create(
                     _signals, PipeDirection.InOut, NamedPipeServerStream.MaxAllowedServerInstances, PipeTransmissionMode.Byte, PipeOptions.Asynchronous,
-                    0, 0, SignalsSecurity());
+                    1024, 0, SignalsSecurity());
 #pragma warning restore CA2000
                 await server.WaitForConnectionAsync(stop);
                 if (await JoinedAsync(server, stop) is not var (kind, id))
                 {
-                    // A child its host replaced before this read what it said, as a held test reads late: the next one joins.
+                    // A child its host replaced before it said its kind and id: the next one joins.
                     await server.DisposeAsync();
                     continue;
                 }
