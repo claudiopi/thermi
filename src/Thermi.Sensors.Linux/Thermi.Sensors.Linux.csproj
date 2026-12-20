@@ -16,7 +16,8 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <!-- Trimmed with thermi, which publishes it (docs/adr/0048-the-linux-packages-carry-only-the-runtime-thermi-uses.md):
          its runtimeconfig.json turns off what the trimmer took out, as thermi's does. -->
-    <PublishTrimmed>true</PublishTrimmed>
+    <EnableTrimAnalyzer>true</EnableTrimAnalyzer>
+    <PublishTrimmed Condition="'$(RuntimeIdentifier)' != ''">true</PublishTrimmed>
   </PropertyGroup>
 
   <ItemGroup>
