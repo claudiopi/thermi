@@ -6,6 +6,9 @@
        types are internal, seen only by the hosts, thermi-sensors and the tests named below. -->
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
+    <!-- Linux's packages trim it (docs/adr/0048-the-linux-packages-carry-only-the-runtime-thermi-uses.md): the trim analyzer
+         fails a build that reaches code by reflection the trimmer cannot see. -->
+    <IsTrimmable>true</IsTrimmable>
   </PropertyGroup>
 
   <ItemGroup>

@@ -113,7 +113,7 @@ public static class PageEdits
                 config,
                 id,
                 snapshot,
-                value.ValueKind == JsonValueKind.Null ? [] : value.Deserialize<IReadOnlyList<string>>(BridgeCalls.Options) ?? []),
+                value.ValueKind == JsonValueKind.Null ? [] : value.Deserialize(BridgeCalls.TypeOf<IReadOnlyList<string>>()) ?? []),
             "combine" => PowerEdits.SetCombine(config, id, snapshot, Read<Combine>(value)),
             _ => Power(field, id, config, value),
         };
@@ -132,30 +132,30 @@ public static class PageEdits
 
     private static StyleConfig Merged(StyleConfig style, string field, JsonElement value)
     {
-        var fields = JsonSerializer.SerializeToNode(style, BridgeCalls.Options)?.AsObject() ?? [];
+        var fields = JsonSerializer.SerializeToNode(style, BridgeCalls.TypeOf<StyleConfig>())?.AsObject() ?? [];
         fields.Remove(field);
         var set = value.ValueKind != JsonValueKind.Null
             ? JsonNode.Parse(value.GetRawText())
-            : JsonSerializer.SerializeToNode(new StyleConfig(), BridgeCalls.Options)?[field]?.DeepClone();
+            : JsonSerializer.SerializeToNode(new StyleConfig(), BridgeCalls.TypeOf<StyleConfig>())?[field]?.DeepClone();
         if (set is not null)
         {
             fields[field] = set;
         }
 
-        return UnknownFields.Kept(fields.Deserialize<StyleConfig>(BridgeCalls.Options) ?? style, style);
+        return UnknownFields.Kept(fields.Deserialize(BridgeCalls.TypeOf<StyleConfig>()) ?? style, style);
     }
 
     private static SnapConfig Snap(ThermiConfig config, int overlay, JsonElement value) =>
-        UnknownFields.Kept(value.Deserialize<SnapConfig>(BridgeCalls.Options) ?? throw NoField("snap"), config.Overlays.ElementAtOrDefault(overlay)?.Snap);
+        UnknownFields.Kept(value.Deserialize(BridgeCalls.TypeOf<SnapConfig>()) ?? throw NoField("snap"), config.Overlays.ElementAtOrDefault(overlay)?.Snap);
 
     private static MirrorConfig? Mirror(ThermiConfig config, int overlay, JsonElement value) =>
         UnknownFields.Kept(
-            value.ValueKind == JsonValueKind.Null ? null : value.Deserialize<MirrorConfig>(BridgeCalls.Options),
+            value.ValueKind == JsonValueKind.Null ? null : value.Deserialize(BridgeCalls.TypeOf<MirrorConfig>()),
             config.Overlays.ElementAtOrDefault(overlay)?.Mirror);
 
     private static WarnByConfig? WarnBy(ThermiConfig config, string id, JsonElement value) =>
         UnknownFields.Kept(
-            value.ValueKind == JsonValueKind.Null ? null : value.Deserialize<WarnByConfig>(BridgeCalls.Options),
+            value.ValueKind == JsonValueKind.Null ? null : value.Deserialize(BridgeCalls.TypeOf<WarnByConfig>()),
             ConfigEdits.Item(config, id)?.WarnBy);
 
     // The page says a move once it shows, so one that moves nothing says so, or the page would wait for it and say it
@@ -174,7 +174,7 @@ public static class PageEdits
 
     // The page sends null for a choice's default, as for every other field.
     private static T Read<T>(JsonElement value)
-        where T : struct, Enum => value.ValueKind == JsonValueKind.Null ? default : value.Deserialize<T>(BridgeCalls.Options);
+        where T : struct, Enum => value.ValueKind == JsonValueKind.Null ? default : value.Deserialize(BridgeCalls.TypeOf<T>());
 
     private static BridgeCallException NoField(string field) => new($"The window changes no field {field} this way.");
 

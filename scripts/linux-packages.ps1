@@ -93,14 +93,15 @@ function Copy-Text([string]$From, [string]$To, [string]$Mode = '644') { Write-Te
 
 function Publish-Build([string]$Rid, [string]$Lib) {
     $told = @(if ($TellsReleases) { '-p:ThermiTellsReleases=true' })
-    foreach ($project in 'Thermi.Sensors.Linux', 'Thermi.Linux') {
-        # The packages' versions as the lock file holds them, as the Windows build's are.
-        dotnet restore (Join-Path $root 'src' $project) --locked-mode -p:SelfContained=true --nologo -v quiet
-        if ($LASTEXITCODE -ne 0) { throw "Restoring $project failed." }
-        dotnet publish (Join-Path $root 'src' $project) -c Release -r $Rid --self-contained --no-restore -o $Lib -p:Version=$Version -p:DebugType=none `
-            --nologo -v quiet @told
-        if ($LASTEXITCODE -ne 0) { throw "Publishing $project for $Rid failed." }
-    }
+    # One trimmed publish of thermi, which brings thermi-sensors, so both share the one runtime they use
+    # (docs/adr/0048-the-linux-packages-carry-only-the-runtime-thermi-uses.md). The packages' versions as the lock files
+    # hold them, as the Windows build's are.
+    $project = Join-Path $root 'src' 'Thermi.Linux'
+    dotnet restore $project --locked-mode -p:SelfContained=true --nologo -v quiet
+    if ($LASTEXITCODE -ne 0) { throw "Restoring thermi failed." }
+    dotnet publish $project -c Release -r $Rid --self-contained --no-restore -o $Lib -p:Version=$Version -p:DebugType=none `
+        --nologo -v quiet @told
+    if ($LASTEXITCODE -ne 0) { throw "Publishing thermi for $Rid failed." }
     # What a build leaves beside the programs, which runs nothing.
     Remove-Item (Join-Path $Lib '*.xml')
 }

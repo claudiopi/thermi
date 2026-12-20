@@ -398,16 +398,17 @@
           "GirCore.Gtk-4.0": "[0.8.1, )",
           "GirCore.PangoCairo-1.0": "[0.8.1, )",
           "GirCore.WebKit-6.0": "[0.8.1, )",
-          "Thermi.App": "[0.9.2, )",
-          "Thermi.Cli": "[0.9.2, )",
-          "Thermi.Core": "[0.9.2, )"
+          "Thermi.App": "[0.12.1, )",
+          "Thermi.Cli": "[0.12.1, )",
+          "Thermi.Core": "[0.12.1, )",
+          "thermi-sensors": "[0.12.1, )"
         }
       },
       "thermi-sensors": {
         "type": "Project",
         "dependencies": {
           "System.CommandLine": "[3.0.0, )",
-          "Thermi.Core": "[0.9.2, )"
+          "Thermi.Core": "[0.12.1, )"
         }
       },
       "thermi.app": {
@@ -417,7 +418,7 @@
           "Serilog": "[4.4.0, )",
           "Serilog.Extensions.Logging": "[11.0.0, )",
           "Serilog.Sinks.File": "[7.0.0, )",
-          "Thermi.Core": "[0.9.2, )"
+          "Thermi.Core": "[0.12.1, )"
         }
       },
       "thermi.cli": {
@@ -425,8 +426,8 @@
         "dependencies": {
           "ModelContextProtocol.Core": "[2.4.0, )",
           "System.CommandLine": "[3.0.0, )",
-          "Thermi.App": "[0.9.2, )",
-          "Thermi.Core": "[0.9.2, )"
+          "Thermi.App": "[0.12.1, )",
+          "Thermi.Core": "[0.12.1, )"
         }
       },
       "thermi.client": {

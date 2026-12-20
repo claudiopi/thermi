@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json.Nodes;
 
 namespace Thermi.Linux.Tests.Acceptance;
@@ -62,6 +63,11 @@ public sealed partial class PackageTests
         """;
 
     private const int ChannelPort = 8080;
+
+    // The packages' budgets: installed, in MB, and each file to download, in bytes.
+    private const int InstalledBudget = 34;
+
+    private const long DownloadBudget = 12_000_000;
 
     // A system user with a graphical session of its own, as GDM's login screen runs one as gdm: its user manager, kept
     // running, has graphical-session.target active, which a unit of its own pulls in. Its lines end as the shell reads them.
@@ -129,6 +135,8 @@ public sealed partial class PackageTests
         // The desktop's one file, which takes the place of a box's thermi-sensors, its service listening through the swap.
         await pc.MustAsync(tool.InstallDesktop(), cancel);
         var swapped = await pc.RunAsync("su person -c 'thermi-cli status --schema 1'", cancel);
+        // The MCP server makes its tools as it starts, each parameter's JSON as the trimmed runtime has it, and ends with its stdin.
+        var mcp = await pc.RunAsync("su person -c 'thermi-cli mcp < /dev/null'", cancel);
         // The overlay starts in a person's graphical session alone: a system user's never ran it.
         var greeter = await pc.RunAsync("systemctl --user --machine=greeter@ show -p ExecMainStartTimestampMonotonic --value thermi.service", cancel);
         // The overlay's surface on KDE Plasma, Hyprland and Sway, which thermi loads by name: what the package manager
@@ -167,6 +175,8 @@ public sealed partial class PackageTests
         // The Vulkan layer trusts the user that owns the file beside it, which the package gives to the service's on each
         // install, as a reinstall lays the file down as root's again.
         var trusted = await pc.RunAsync("stat -c %U /usr/lib/thermi/thermi-frames.owner", cancel);
+        // What the packages put on the PC, both programs and the one runtime they share, in MB.
+        var installed = await pc.MustAsync("du -sm /usr/lib/thermi | cut -f1", cancel);
         var made = await pc.RunAsync($"ls -d {StartsAtSignIn} {Extension}", cancel);
         // Installed again once what the package tool downloaded is gone, from the libraries on the PC alone.
         await pc.MustAsync(tool.Remove(), cancel);
@@ -189,6 +199,7 @@ public sealed partial class PackageTests
         var about = JsonNode.Parse(cli.Out)!;
         Assert.Equal(("stable", "system"), ((string?)about["channel"], (string?)about["updates"]));
         Assert.True(swapped.Exit == 0, $"thermi-cli once thermi took thermi-sensors' place: {swapped.Out}{swapped.Error}");
+        Assert.True(mcp.Exit == 0 && mcp.Error.Length == 0, $"thermi-cli mcp: {mcp.Error}");
         Assert.Equal("0", greeter.Out.Trim());
         // The loader tells a library it cannot preload on stderr, and runs the program all the same.
         Assert.True(surface.Exit == 0 && surface.Error.Length == 0, $"gtk4-layer-shell did not install with thermi: {surface.Error}");
@@ -201,6 +212,11 @@ public sealed partial class PackageTests
         // The fans are given back whenever the service ends, the package's own files being replaced meanwhile.
         Assert.Equal("0", givenBack.Out.Trim());
         Assert.Equal("thermi", trusted.Out.Trim());
+        // A package that brings back the runtime the trim left out (docs/adr/0048-the-linux-packages-carry-only-the-runtime-thermi-uses.md) shows here.
+        Assert.InRange(int.Parse(installed.Trim(), CultureInfo.InvariantCulture), 1, InstalledBudget);
+        Assert.All(
+            Directory.GetFiles(Built.Packages).Where(file => Path.GetExtension(file) is ".deb" or ".rpm"),
+            package => Assert.InRange(new FileInfo(package).Length, 1, DownloadBudget));
         // Nothing the packages started runs after their removal: neither unit, nor any process of the service's.
         Assert.Equal(["inactive", "inactive"], left.Out.Split('\n', StringSplitOptions.RemoveEmptyEntries));
         Assert.Equal("inactive", fallback.Out.Trim());

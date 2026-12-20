@@ -79,7 +79,13 @@ overrides:
     recommends:
       - glib2
 
+# xz, which dpkg and rpm have long read, packs thermi a tenth smaller than gzip
+# (docs/adr/0048-the-linux-packages-carry-only-the-runtime-thermi-uses.md).
+deb:
+  compression: xz
+
 rpm:
+  compression: xz
   group: Applications/System
   summary: thermi's sensor service and thermi-cli
   signature:

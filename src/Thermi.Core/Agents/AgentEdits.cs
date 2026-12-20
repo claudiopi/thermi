@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.Json.Serialization.Metadata;
 using Thermi.Core.Bridge;
 using Thermi.Core.Editing;
 using Thermi.Core.Sensors;
@@ -56,7 +57,7 @@ public static class AgentEdits
             Place => Placed(edit),
             "preset" => throw new AgentInputException("A choice of the welcome is the settings window's: an agent adds, removes and moves items."),
             null => throw new AgentInputException("An edit is a JSON object with a kind."),
-            _ => Page(edit.Deserialize<PageEdit>(Options)!, snapshot, texts, altGrKeys, os),
+            _ => Page(edit.Deserialize((JsonTypeInfo<PageEdit>)Options.GetTypeInfo(typeof(PageEdit)))!, snapshot, texts, altGrKeys, os),
         };
     }
 
@@ -86,7 +87,7 @@ public static class AgentEdits
     {
         try
         {
-            return value.ValueKind == JsonValueKind.Null ? default : value.Deserialize<T>(BridgeCalls.Options);
+            return value.ValueKind == JsonValueKind.Null ? default : value.Deserialize(BridgeCalls.TypeOf<T>());
         }
         catch (JsonException)
         {

@@ -68,6 +68,12 @@
         "resolved": "5.6.0",
         "contentHash": "Kcobt3pnOdO0A+6CKiMHZdTEluJpsfxiV20axtZdmfBQnDmiWTKPJADlgAfdTuKNAnVarrkJa0UEGwuOo91muw=="
       },
+      "Microsoft.NET.ILLink.Tasks": {
+        "type": "Direct",
+        "requested": "[10.0.14, )",
+        "resolved": "10.0.14",
+        "contentHash": "YlTamXppEQls6DYWt7RdUuwWDb0lyw/vXCaGeQpLCpsLmfwGuCkOz/vIGgMTV7ECsJcavkCOkxZXv9s8rdAHkQ=="
+      },
       "Microsoft.VisualStudio.Threading.Analyzers": {
         "type": "Direct",
         "requested": "[18.12.1, )",
@@ -218,6 +224,13 @@
         "resolved": "11.0.0",
         "contentHash": "+boRR9uSKiIPtFeRLGwO5xylhDF80xpwM+dmk5jgIqqeUKLbujGkGICMTKqQrBzKO6fIp8BU8DV6YZkQukqo3A=="
       },
+      "thermi-sensors": {
+        "type": "Project",
+        "dependencies": {
+          "System.CommandLine": "[3.0.0, )",
+          "Thermi.Core": "[0.12.1, )"
+        }
+      },
       "thermi.app": {
         "type": "Project",
         "dependencies": {
@@ -225,7 +238,7 @@
           "Serilog": "[4.4.0, )",
           "Serilog.Extensions.Logging": "[11.0.0, )",
           "Serilog.Sinks.File": "[7.0.0, )",
-          "Thermi.Core": "[0.9.0, )"
+          "Thermi.Core": "[0.12.1, )"
         }
       },
       "thermi.cli": {
@@ -233,8 +246,8 @@
         "dependencies": {
           "ModelContextProtocol.Core": "[2.4.0, )",
           "System.CommandLine": "[3.0.0, )",
-          "Thermi.App": "[0.9.0, )",
-          "Thermi.Core": "[0.9.0, )"
+          "Thermi.App": "[0.12.1, )",
+          "Thermi.Core": "[0.12.1, )"
         }
       },
       "thermi.core": {

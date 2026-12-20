@@ -1,6 +1,8 @@
 using System.ComponentModel;
 using System.Globalization;
 using System.Text.Json;
+using System.Text.Json.Serialization;
+using ModelContextProtocol;
 using Microsoft.Extensions.Logging;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
@@ -240,12 +242,37 @@ internal static class McpTools
             Changing("start_with_windows", "Says, or sets, whether the overlay starts at sign-in.", destructive: true, idempotent: true));
     }
 
+    // The SDK's own options, its enums as names, which read the tools' parameters from the context below once the trimmed
+    // runtime of Linux's packages turns JSON's reflection off (docs/adr/0048-the-linux-packages-carry-only-the-runtime-thermi-uses.md).
+    private static readonly JsonSerializerOptions Parameters = new(McpJsonUtilities.DefaultOptions)
+    {
+        TypeInfoResolverChain = { McpParameters.Default },
+    };
+
     private static McpServerToolCreateOptions Reading(string name, string description) =>
-        new() { Name = name, Description = description, ReadOnly = true, Destructive = false, Idempotent = true, OpenWorld = false };
+        new()
+        {
+            Name = name,
+            Description = description,
+            ReadOnly = true,
+            Destructive = false,
+            Idempotent = true,
+            OpenWorld = false,
+            SerializerOptions = Parameters,
+        };
 
     // Destructive where undo cannot take it back: an overlay deleted, the settings reset, a look's file deleted, the start at sign-in.
     private static McpServerToolCreateOptions Changing(string name, string description, bool destructive, bool idempotent = false) =>
-        new() { Name = name, Description = description, ReadOnly = false, Destructive = destructive, Idempotent = idempotent, OpenWorld = false };
+        new()
+        {
+            Name = name,
+            Description = description,
+            ReadOnly = false,
+            Destructive = destructive,
+            Idempotent = idempotent,
+            OpenWorld = false,
+            SerializerOptions = Parameters,
+        };
 
     private static McpServerTool Stepped(string name, string description, Func<CancellationToken, Task<AgentReply>> step) =>
         McpServerTool.Create(async (CancellationToken stop) => Result(await step(stop)), Changing(name, description, destructive: false));
@@ -260,3 +287,17 @@ internal static class McpTools
 
     private static string Version() => Core.Install.BuildVersion.Of(typeof(McpTools).Assembly);
 }
+
+/// <summary>
+/// Every type a tool's parameter takes, which the MCP SDK's own context does not hold, its enums by name as the SDK reads them
+/// where JSON's reflection is on.
+/// </summary>
+[JsonSourceGenerationOptions(UseStringEnumConverter = true)]
+[JsonSerializable(typeof(string[]))]
+[JsonSerializable(typeof(SensorKind[]))]
+[JsonSerializable(typeof(int?))]
+[JsonSerializable(typeof(double?))]
+[JsonSerializable(typeof(bool?))]
+[JsonSerializable(typeof(JsonElement))]
+[JsonSerializable(typeof(LookAction))]
+internal sealed partial class McpParameters : JsonSerializerContext;

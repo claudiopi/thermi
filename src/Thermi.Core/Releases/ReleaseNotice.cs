@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Thermi.Core.Updates;
 
 namespace Thermi.Core.Releases;
@@ -6,14 +7,12 @@ namespace Thermi.Core.Releases;
 /// <summary>What the last ask of GitHub left, kept by the person's overlay so a restart asks no sooner.</summary>
 public sealed record ReleaseNews(DateTimeOffset? LastAsk = null, ReleaseVersion? Latest = null)
 {
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { Converters = { new ReleaseVersionJson() } };
-
     /// <summary>The news a file holds, or none for no file, a broken one or one of another shape.</summary>
     public static ReleaseNews Read(string? text)
     {
         try
         {
-            return text is null ? new() : JsonSerializer.Deserialize<ReleaseNews>(text, Json) ?? new();
+            return text is null ? new() : JsonSerializer.Deserialize(text, ReleaseNewsJson.Default.ReleaseNews) ?? new();
         }
         catch (JsonException)
         {
@@ -21,8 +20,12 @@ public sealed record ReleaseNews(DateTimeOffset? LastAsk = null, ReleaseVersion?
         }
     }
 
-    public string Write() => JsonSerializer.Serialize(this, Json);
+    public string Write() => JsonSerializer.Serialize(this, ReleaseNewsJson.Default.ReleaseNews);
 }
+
+[JsonSourceGenerationOptions(JsonSerializerDefaults.Web, Converters = [typeof(ReleaseVersionJson)])]
+[JsonSerializable(typeof(ReleaseNews))]
+internal sealed partial class ReleaseNewsJson : JsonSerializerContext;
 
 /// <summary>
 /// A new version told from GitHub's releases, in a release build with no update channel
