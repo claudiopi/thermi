@@ -1,6 +1,6 @@
 {
-  "label": "tests",
   "message": "3,012",
   "schemaVersion": 1,
-  "color": "blue"
+  "color": "blue",
+  "label": "tests"
 }
