@@ -928,5 +928,67 @@
       "count": 3,
       "uniques": 1
     }
+  ],
+  "2026-12-20": [
+    {
+      "path": "/claudiopi/thermi",
+      "title": "Overview",
+      "count": 106,
+      "uniques": 35
+    },
+    {
+      "path": "/claudiopi/thermi/releases",
+      "title": "/releases",
+      "count": 10,
+      "uniques": 3
+    },
+    {
+      "path": "/claudiopi/thermi/pulls",
+      "title": "/pulls",
+      "count": 8,
+      "uniques": 5
+    },
+    {
+      "path": "/claudiopi/thermi/releases/tag/v0.9.4",
+      "title": "/releases/tag/v0.9.4",
+      "count": 6,
+      "uniques": 4
+    },
+    {
+      "path": "/claudiopi/thermi/pulse",
+      "title": "/pulse",
+      "count": 6,
+      "uniques": 3
+    },
+    {
+      "path": "/claudiopi/thermi/releases/tag/v0.11.0",
+      "title": "/releases/tag/v0.11.0",
+      "count": 4,
+      "uniques": 4
+    },
+    {
+      "path": "/claudiopi/thermi/stargazers",
+      "title": "/stargazers",
+      "count": 4,
+      "uniques": 1
+    },
+    {
+      "path": "/claudiopi/thermi/releases/tag/v0.12.0",
+      "title": "/releases/tag/v0.12.0",
+      "count": 3,
+      "uniques": 3
+    },
+    {
+      "path": "/claudiopi/thermi/network",
+      "title": "/network",
+      "count": 3,
+      "uniques": 2
+    },
+    {
+      "path": "/claudiopi/thermi/actions/runs/47862985736",
+      "title": "/actions/runs/47862985736",
+      "count": 3,
+      "uniques": 1
+    }
   ]
 }
