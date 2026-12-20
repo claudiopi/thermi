@@ -583,12 +583,6 @@ jobs:
       # and files its own way, on a file system that ignores case. Whatever the macOS tests did, after their results are
       # kept, as the check starts from an empty TestResults. A change of the page alone runs no differently on a Mac than
       # on Windows and Linux, which run them all the same.
-      - name: DIAG lock files
-        if: ${{ !cancelled() }}
-        run: |
-          git status --short | head -40
-          git diff -- '*packages.lock.json' | head -80
-          dotnet restore tests/Thermi.Tests --locked-mode 2>&1 | grep -A4 NU1004 | head -20 || true
       - name: Thermi.Tests on macOS
         if: ${{ !cancelled() && needs.plan.outputs.scope != 'page' }}
         run: pwsh -NoProfile -File scripts/check.ps1 -Ci -Part MacCore

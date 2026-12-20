@@ -45,7 +45,11 @@ if ($Rest -contains '--repository') {
 if ($Command -ne 'pack') {
     # Run from a copy, so a server left running never holds the build's files.
     $tool = Join-Path $root 'artifacts/releases'
-    dotnet build (Join-Path $root 'src/Thermi.Releases') -c Release -o (Join-Path $root 'artifacts/releases-build') --nologo -v quiet
+    # From the repo, whose global.json picks the SDK: run from elsewhere, as the tests' sessions run it, dotnet takes the
+    # newest SDK installed, whose restore would write another trimmer's version into the lock files.
+    Push-Location $root
+    try { dotnet build src/Thermi.Releases -c Release -o artifacts/releases-build --nologo -v quiet -p:RestoreLockedMode=true }
+    finally { Pop-Location }
     if ($LASTEXITCODE -ne 0) { throw 'Building thermi-releases failed.' }
     if ($Command -eq 'serve') { $tool = Join-Path $root "artifacts/releases-serve-$PID" }
     New-Item $tool -ItemType Directory -Force | Out-Null
