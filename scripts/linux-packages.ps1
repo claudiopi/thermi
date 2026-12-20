@@ -4,7 +4,7 @@ Packs thermi's Linux packages from one build per processor, on Linux: thermi-sen
 amd64 and arm64, the build's tarball for each, and the AUR's PKGBUILD that installs the same files from it.
 
 .DESCRIPTION
-Each processor's build is one dotnet publish of the service and one of thermi, self-contained, so a PC needs no .NET,
+Each processor's build is one trimmed dotnet publish of thermi, which brings the service with it, self-contained, so a PC needs no .NET,
 staged as the packages install it: thermi-sensors' tree, with thermi-cli and the service's units, user and rule from
 src/Thermi.Sensors.Linux/Packaging; thermi's, with the overlay's launcher, its user unit and launcher's entry from
 src/Thermi.Linux/Packaging, the icons of src/Thermi.Windows/thermi.ico, the GNOME Shell extension of src/Thermi.Gnome, and

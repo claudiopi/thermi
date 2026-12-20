@@ -108,8 +108,8 @@ public static class BridgeCalls
     /// </summary>
     public static JsonSerializerOptions Options => BridgeJson.Default.Options;
 
-    /// <summary>How the bridge reads and writes <typeparamref name="T"/>, which its context generated, so no reflection does.</summary>
-    public static JsonTypeInfo<T> TypeOf<T>() => (JsonTypeInfo<T>)Options.GetTypeInfo(typeof(T));
+    /// <summary>How the bridge, or options made from its, read and write <typeparamref name="T"/>, which its context generated.</summary>
+    public static JsonTypeInfo<T> TypeOf<T>(JsonSerializerOptions? options = null) => (JsonTypeInfo<T>)(options ?? Options).GetTypeInfo(typeof(T));
 
     public static string NameOf(string member) => JsonNamingPolicy.CamelCase.ConvertName(member);
 

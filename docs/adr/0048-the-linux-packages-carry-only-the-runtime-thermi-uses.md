@@ -4,17 +4,17 @@
 
 ## Context
 
-A Linux package of thermi is self-contained, so no distribution must ship .NET (ADR 0019). In 0.12.0 that made `thermi_amd64.deb` 41.6 MB to download and 98 MB installed, nearly all of it .NET's whole runtime: XML, data sets, LINQ expressions, Visual Basic's runtime and the rest, which thermi never calls, and the libraries a debugger and a crash dump need. A tester who builds a distribution that runs from RAM asked why; a small distribution, a Chromebook's Linux and a first download all pay for it.
+A Linux package of thermi is self-contained, so no distribution must ship .NET (ADR 0019). In 0.12.0 that made `thermi_amd64.deb` 41.6 MB to download and 96 MB installed in `/usr/lib/thermi`, nearly all of it .NET's whole runtime: XML, data sets, LINQ expressions, Visual Basic's runtime and the rest, which thermi never calls, and the libraries a debugger and a crash dump need. A tester who builds a distribution that runs from RAM asked why; a small distribution, a Chromebook's Linux and a first download all pay for it.
 
 Both programs run from one folder, `/usr/lib/thermi`: `thermi`, with `thermi-cli`, and `thermi-sensors` (ADR 0023). Each was published apart into it, so each brought the whole runtime and the second publish wrote over the first's same files.
 
 ## Decision
 
-- **One trimmed publish makes the folder.** `Thermi.Linux` references `Thermi.Sensors.Linux` and roots its assembly, so .NET's trimmer keeps what either program reaches and drops the rest, and `thermi-sensors` comes with its own launcher and runtime settings beside thermi's. Measured on amd64, with what the next point leaves out: 29 MB installed instead of 94.
+- **One trimmed publish makes the folder.** `Thermi.Linux` references `Thermi.Sensors.Linux` and roots its assembly, so .NET's trimmer keeps what either program reaches and drops the rest, and `thermi-sensors` comes with its own launcher and runtime settings beside thermi's. Measured on amd64, with what the next point leaves out: 29 MB installed instead of 96, and on arm64 28 instead of 102.
 - **What thermi runs is trim-safe, as the compiler checks.** The trim analyzer runs on every build of the projects in that folder, `Thermi.Core`, `Thermi.App`, `Thermi.Cli`, `Thermi.Linux` and `Thermi.Sensors.Linux`, and a warning fails it as any other does. JSON goes through the source-generated contexts, never reflection, which the trimmed runtime turns off.
 - **The runtime's debugging libraries stay out.** `libmscordbi.so` and `libmscordaccore.so`, which a debugger and a dump need, `createdump`, the GCs a setting swaps in, `libclrgc.so` and `libclrgcexp.so`, and `libcoreclrtraceptprovider.so`, LTTng's tracing. A crash still leaves systemd-coredump its core, which `dotnet-dump` reads with the runtime's libraries from Microsoft's symbol server.
 - **The `.deb` and the `.rpm` are compressed with xz**, which dpkg and rpm have read for over a decade: a tenth smaller than gzip for the same files, as nfpm packs them. The tarball stays a `.tar.gz`, whose name the README's links, the AUR's `PKGBUILD` and a rollback's packing read.
-- **A test holds the size.** The packages' tests fail when the desktop's `.deb` grows past its budget, so a package that brings back what trimming dropped is seen in its PR.
+- **A test holds the size.** The packages' tests fail when a `.deb` or `.rpm`, or the folder it installs, grows past its budget, so a package that brings back what trimming dropped is seen in its PR.
 
 ## Rejected
 
