@@ -2,6 +2,7 @@ using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
+using System.Text.Json.Serialization.Metadata;
 using Thermi.Core.Look;
 using Thermi.Core.Search;
 using Thermi.Core.Sensors;
@@ -107,6 +108,9 @@ public static class BridgeCalls
     /// </summary>
     public static JsonSerializerOptions Options => BridgeJson.Default.Options;
 
+    /// <summary>How the bridge, or options made from its, read and write <typeparamref name="T"/>, which its context generated.</summary>
+    public static JsonTypeInfo<T> TypeOf<T>(JsonSerializerOptions? options = null) => (JsonTypeInfo<T>)(options ?? Options).GetTypeInfo(typeof(T));
+
     public static string NameOf(string member) => JsonNamingPolicy.CamelCase.ConvertName(member);
 
     /// <summary>
@@ -170,10 +174,13 @@ public static class BridgeCalls
         }
 
         await task;
-        var type = method.ReturnType;
-        return type.IsGenericType
-            ? JsonSerializer.SerializeToNode(type.GetProperty("Result")!.GetValue(task), type.GetGenericArguments()[0], BridgeJson.Default)
-            : null;
+        if (!method.ReturnType.IsGenericType)
+        {
+            return null;
+        }
+
+        var result = method.ReturnType.GetGenericArguments()[0];
+        return JsonSerializer.SerializeToNode(typeof(Task<>).MakeGenericType(result).GetProperty("Result")!.GetValue(task), result, BridgeJson.Default);
     }
 }
 
@@ -183,10 +190,7 @@ internal sealed class BridgeEnums : JsonConverterFactory
     public override bool CanConvert(Type typeToConvert) => typeToConvert.IsEnum;
 
     public override JsonConverter? CreateConverter(Type typeToConvert, JsonSerializerOptions options) =>
-        ((JsonConverterFactory)Activator.CreateInstance(
-            typeof(JsonStringEnumConverter<>).MakeGenericType(typeToConvert),
-            JsonNamingPolicy.KebabCaseLower,
-            false)!).CreateConverter(typeToConvert, options);
+        new JsonStringEnumConverter(JsonNamingPolicy.KebabCaseLower, allowIntegerValues: false).CreateConverter(typeToConvert, options);
 }
 
 // An edit's kind may come anywhere in its object: WebKit hands C# the page's message as it cloned it, whose order of
