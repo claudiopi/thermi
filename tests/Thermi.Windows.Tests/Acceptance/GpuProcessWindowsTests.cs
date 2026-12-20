@@ -144,7 +144,7 @@ public sealed class GpuProcessWindowsTests
             "ended" => "firstWait=20;linger=2;tick=4",
             _ => "firstWait=20",
         };
-        await using var rig = new ChildRig(kind == "user" ? "user" : "console", periods, first: kind == "in time" ? "gpus:line" : "");
+        await using var rig = new ChildRig(kind == "user" ? "user" : "console", periods, first: kind == "in time" ? "gpus:free" : "");
         await rig.ListenAsync();
         using var child = await rig.NextChildAsync();
         switch (kind)
