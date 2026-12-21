@@ -20,4 +20,5 @@ The README says it in a line each; this page says it whole: what each part reads
 
 - Show over a game in exclusive full screen, where no overlay of this kind can draw. Borderless and windowed games work, and on Windows the FPS still shows on an overlay on another monitor and in the tray icon.
 - On Linux, the FPS of OpenGL games and of games in Steam's Flatpak or Snap.
+- On ChromeOS, more than the CPU's load and memory, and an overlay always on top: [INSTALL.md](INSTALL.md#on-chromeos).
 - On a Mac, what [INSTALL.md](INSTALL.md#on-a-mac) lists under its Not yet.
