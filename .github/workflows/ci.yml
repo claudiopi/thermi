@@ -535,13 +535,18 @@ jobs:
       - run: echo "THERMI_TEST_CAPTURES=$RUNNER_TEMP/captures" >> "$GITHUB_ENV"
       - run: pwsh -NoProfile -File scripts/check.ps1 -Ci -Part MacOS ${{ needs.plan.outputs.scope == 'page' && '-PageOnly' || '' }}
       # What TCC answered and System Events said while the tests ran, beside the captures: where System Events tells a test
-      # that osascript may not use the accessibility, only these lines say whose answer that was.
-      - name: TCC's answers
+      # that osascript may not use the accessibility, only these lines say whose answer that was. And each switch of the Mac
+      # between light and dark the window server took, with the connection that asked, as a test that shows the wrong one cannot tell a
+      # switch that was lost from one that another program undid.
+      - name: TCC's answers and the Mac's looks
         if: failure()
         run: |
           mkdir -p "$RUNNER_TEMP/captures"
           sudo log show --last 60m --style compact \
             --predicate 'subsystem == "com.apple.TCC" OR process == "tccd" OR process == "System Events"' > "$RUNNER_TEMP/captures/tcc.log" || true
+          sudo log show --last 60m --style compact \
+            --predicate '(process == "WindowServer" AND eventMessage CONTAINS "ppearanceTheme") OR eventMessage CONTAINS "AppleInterfaceStyle preference changed"' \
+            > "$RUNNER_TEMP/captures/looks.log" || true
       # When the watcher answered, and whether a dialog is still on the screen, past its answer.
       - name: No question of the local network
         if: always()
