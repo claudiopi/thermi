@@ -16,6 +16,17 @@ Every file is on the [latest release](https://github.com/claudiopi/thermi/releas
 - On GNOME, thermi's first start asks GNOME to install its Shell extension. If you decline, or you are offline, sign out and back in once to show the overlay: the settings window says so.
 - Linux runs on GNOME, KDE Plasma, Hyprland, Sway and X11 desktops.
 
+### On ChromeOS
+
+thermi runs in ChromeOS's Linux, Crostini, but shows little there:
+
+| What | Why |
+| --- | --- |
+| Install it from the Linux terminal, `sudo apt install ./thermi_amd64.deb` | ChromeOS no longer installs a `.deb` opened from Files. |
+| Only the CPU's load and the memory of Linux's own VM | Crostini shows Linux none of the Chromebook's sensors: no temperatures, fans or voltages. |
+| The overlay is a plain window, not always on top | ChromeOS keeps no Linux window above the others, and places it itself. |
+| It does not start at sign-in | Linux starts only when you open one of its apps, and runs no autostart. |
+
 ## Checking a download
 
 Each release lists every file's SHA-256 in `SHA256SUMS`. Check a download with `sha256sum -c SHA256SUMS --ignore-missing`, on a Mac `shasum -a 256 -c SHA256SUMS --ignore-missing`.
