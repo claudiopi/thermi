@@ -29,6 +29,7 @@ public static class AgentSchemas
         ["top"] = Said(Said(Of(AgentJsonContext.Default.TopAnswer, "top"), ["programs", "name"], NameSaid), ["programs", "program"], NameSaid),
         ["end"] = Said(Of(AgentJsonContext.Default.EndAnswer, "end"), ["program"], NameSaid),
         ["fans"] = Of(AgentJsonContext.Default.FansAnswer, "fans"),
+        ["bar"] = Of(AgentJsonContext.Default.BarAnswer, "each line of bar"),
         ["fans-full"] = Of(AgentJsonContext.Default.FansFullAnswer, "fans full"),
         ["games"] = Said(
             Said(Said(Of(AgentJsonContext.Default.GamesAnswer, "games"), ["sessions", "game"], NameSaid), ["sessions", "program"], NameSaid),

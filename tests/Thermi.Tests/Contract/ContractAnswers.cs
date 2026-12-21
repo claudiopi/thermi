@@ -1,4 +1,5 @@
 using Thermi.Core.Agents;
+using Thermi.Core.Bars;
 using Thermi.Core.Bridge;
 using Thermi.Core.Editing;
 using Thermi.Core.Fans;
@@ -6,6 +7,7 @@ using Thermi.Core.Frames;
 using Thermi.Core.Processes;
 using Thermi.Core.Sensors;
 using Thermi.Core.Settings;
+using Thermi.Core.Translations;
 using Thermi.Core.Tray;
 using static Thermi.Tests.Acceptance.Edited;
 
@@ -99,6 +101,14 @@ internal static class ContractAnswers
         yield return ("fans", AgentJson.Write(FansAnswer.Mac(TestRecordings.Series(TestRecordings.MacMini)[0])));
         yield return ("fans-full", AgentJson.Write(FansFullAnswer.Made(fans, FanMessage.DefaultMinutes, DateTimeOffset.UnixEpoch)));
         yield return ("fans-full", AgentJson.Write(FansFullAnswer.Refused(Refusal.FansOff)));
+
+        // A bar's line while the sensors read, and while they are stopped.
+        var english = System.Globalization.CultureInfo.GetCultureInfo("en-US");
+        foreach (var (snapshot, state) in new[] { (TestRecordings.Read(TestRecordings.Admin), ServiceState.Running), (null, ServiceState.Stopped) })
+        {
+            var input = new TrayInput(snapshot, state, english, Texts.English, false, "") { Os = HostOs.Linux };
+            yield return ("bar", BarLine.Of(new ThermiConfig(), 0, input, null).Json());
+        }
     }
 
     /// <summary>The answers the SDK reads, which leaves out <c>report</c>'s: a path for a person to share, not readings.</summary>

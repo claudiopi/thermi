@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging;
 using Thermi.App.Ping;
@@ -7,12 +8,16 @@ using Thermi.Cli.Commands;
 using Thermi.Cli.Fans;
 using Thermi.Cli.Processes;
 using Thermi.Core.Agents;
+using Thermi.Core.Bars;
 using Thermi.Core.Bridge;
 using Thermi.Core.Editing;
+using Thermi.Core.Look;
 using Thermi.Core.Ping;
 using Thermi.Core.Pipe;
 using Thermi.Core.Sensors;
 using Thermi.Core.Settings;
+using Thermi.Core.Translations;
+using Thermi.Core.Tray;
 
 namespace Thermi.Cli.Agents;
 
@@ -97,7 +102,7 @@ internal sealed partial class AgentCommands(IAgentEnvironment environment, TimeP
         AgentVerb.Fans => _fans.FansAsync(stop),
         AgentVerb.FansFull => OneAtATimeAsync(() => FullAsync(request, stop), stop),
         AgentVerb.RecordProcesses => _processes.RecordAsync(request, stop),
-        AgentVerb.Watch or AgentVerb.Mcp => throw new ArgumentException($"{request.Verb} is served, not answered.", nameof(request)),
+        AgentVerb.Watch or AgentVerb.Bar or AgentVerb.Mcp => throw new ArgumentException($"{request.Verb} is served, not answered.", nameof(request)),
         _ => throw new ArgumentOutOfRangeException(nameof(request), request.Verb, "Unknown agent command."),
     };
 
@@ -137,6 +142,57 @@ internal sealed partial class AgentCommands(IAgentEnvironment environment, TimeP
         }
 
         return new AgentReply(AgentExit.Done);
+    }
+
+    /// <summary>
+    /// <see cref="AgentVerb.Bar"/>'s line for each snapshot, and a stopped one each time the service goes quiet or does not
+    /// answer, after which it connects again; the settings are read again for each line. Only <paramref name="stop"/> ends
+    /// it, which its host cancels once a line cannot be written.
+    /// </summary>
+    public async Task<AgentReply> BarAsync(AgentRequest request, Func<string, Task> line, CancellationToken stop)
+    {
+        var history = new ItemHistory(time);
+        try
+        {
+            while (!stop.IsCancellationRequested)
+            {
+                var settings = (await SettingsAsync()).Config;
+                var feed = Sensors(() => settings);
+                await foreach (var snapshot in AgentSamples.StreamAsync(feed, time, stop))
+                {
+                    var read = await SettingsAsync();
+                    settings = read.Config;
+                    var bar = Bar(request.Overlay ?? 0, read, (snapshot, feed), history);
+                    await line(request.Plain ? bar.Text : bar.Json());
+                }
+            }
+        }
+        catch (OperationCanceledException) when (stop.IsCancellationRequested)
+        {
+            // Its reader went away.
+        }
+
+        return new AgentReply(AgentExit.Done);
+    }
+
+    // The overlay as it shows a snapshot, or the sensors stopped when none came, beside what the feed adds itself, as the
+    // clock; its min, max and average over what this bar read.
+    private BarLine Bar(int overlay, ConfigRead read, (Snapshot? Snapshot, ISensorFeed Feed) sensors, ItemHistory history)
+    {
+        var snapshot = sensors.Snapshot;
+        if (snapshot is not null)
+        {
+            history.Add(read.Config, snapshot);
+        }
+
+        var texts = Texts.For(read.Config.Language, CultureInfo.CurrentUICulture);
+        var service = snapshot is null ? ServiceState.Stopped : ServiceState.Running;
+        var input = new TrayInput(snapshot ?? sensors.Feed.Shown, service, CultureInfo.CurrentCulture, texts, false, "")
+        {
+            History = history,
+            Os = environment.Os,
+        };
+        return BarLine.Of(read.Config, overlay, input, read.Problem);
     }
 
     // A file that cannot be read says nothing of whether the person lets agents end processes: nothing is ended. No file yet

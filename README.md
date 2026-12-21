@@ -55,6 +55,7 @@ The Windows installer asks for admin rights once, for the sensor service and the
 - **FPS**: the FPS, frame time and 1 percent and 0.1 percent lows of the game in front: on Windows from the frames Windows already traces, with no hook into the game, on any GPU; on Linux for Vulkan games, Proton's too, through a small layer that only counts frames. Not on a Mac.
 - **Always on top**: even over the Windows 11 taskbar when you click it, on any monitor or, on Windows and Linux, on several at once.
 - **Calm until it matters**: past a warning a value gets an amber ring, past critical it turns red, and a sensor thermi cannot read shows `–`, never `0`.
+- **In a status bar**: Waybar shows what an overlay shows, colored by the same thresholds, with `thermi-cli bar`; polybar and i3blocks its plain lines ([how](docs/agents/README.md#in-a-status-bar)).
 - **History**: a week of minutes and a year of hours on any item's chart, or as CSV.
 - **Live settings**: every change shows at once, and Ctrl+Z takes it back. In English and Spanish.
 

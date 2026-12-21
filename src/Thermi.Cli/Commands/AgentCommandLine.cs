@@ -37,20 +37,11 @@ internal enum AgentVerb
     End,
     Fans,
     FansFull,
+    Bar,
 
     /// <summary>The tests' listings of the processes, into <see cref="AgentRequest.Out"/>, which no MCP tool serves.</summary>
     RecordProcesses,
     Mcp,
-}
-
-internal enum LookAction
-{
-    Wear,
-    Save,
-    Rename,
-    Delete,
-    Export,
-    Import,
 }
 
 /// <summary>An agent's command with what it was given; an overlay is counted from 0, as the settings and every answer count it.</summary>
@@ -104,6 +95,9 @@ internal sealed record AgentRequest(AgentVerb Verb) : IThermiRequest
 
     /// <summary>How long <c>fans full</c> holds, or null for the service's default.</summary>
     public int? Minutes { get; init; }
+
+    /// <summary>Whether <c>bar</c> prints its text alone, unescaped, for a bar that reads plain lines.</summary>
+    public bool Plain { get; init; }
 
     /// <summary>Whether it may write the settings, a look, the finder's mark of its last run or the start at sign-in.</summary>
     public bool Writes => Verb is AgentVerb.Edit or AgentVerb.FindCpuFan
@@ -173,10 +167,10 @@ internal static class AgentCommandLine
     private static void Add(RootCommand root, Dictionary<Command, Func<ParseResult, IThermiRequest>> requests)
     {
         root.Options.Add(Schema);
-        var looks = LookCommands(out var look);
+        var looks = LookCommandLine.Commands(out var look);
         root.Subcommands.Add(look);
         var all = Reads().Concat(Pictures()).Concat(Changes()).Concat(Reports()).Concat(Histories()).Concat(ProcessCommandLine.Commands())
-            .Concat(FanCommandLine.Commands()).Concat(looks).ToList();
+            .Concat(FanCommandLine.Commands()).Concat(BarCommandLine.Commands()).Concat(looks).ToList();
         foreach (var (command, request) in all)
         {
             // A host's own top-level command of the name is the one parsed, as Windows' preview, which paints a saved snapshot too.
@@ -307,45 +301,6 @@ internal static class AgentCommandLine
                 Span = new HistoryAsk(it.GetValue(gamesLast), it.GetValue(from), it.GetValue(to), null),
             },
         };
-    }
-
-    private static Dictionary<Command, Func<ParseResult, IThermiRequest>> LookCommands(out Command look)
-    {
-        var name = new Argument<string>("name") { Description = "The saved look's name." };
-        var to = new Argument<string>("to") { Description = "Its new name." };
-        var text = new Argument<string>("text") { Description = "A look file's text." };
-        var exported = new Argument<string?>("name") { Arity = ArgumentArity.ZeroOrOne, Description = "A saved look, or the overlay's own when none." };
-        var overlay = new Option<int?>("--overlay") { Description = "The overlay, counted from 0; every overlay when a look is worn without one." };
-        var parts = new Dictionary<LookAction, Command>
-        {
-            [LookAction.Wear] = new("wear", "Wears a saved look.") { name, overlay },
-            [LookAction.Save] = new("save", "Saves an overlay's look under a name.") { name, overlay },
-            [LookAction.Rename] = new("rename", "Renames a saved look.") { name, to },
-            [LookAction.Delete] = new("delete", "Deletes a saved look.") { name },
-            [LookAction.Export] = new("export", "Gives a look's file as text.") { exported, overlay },
-            [LookAction.Import] = new("import", "Wears the look of a look file's text.") { text, overlay },
-        };
-        look = new Command("look", "Wears, saves, renames, deletes, exports or imports a look.");
-        foreach (var part in parts.Values)
-        {
-            look.Subcommands.Add(part);
-        }
-
-        return parts.ToDictionary(
-            part => part.Value,
-            part => (Func<ParseResult, IThermiRequest>)(it => new AgentRequest(AgentVerb.Look)
-            {
-                Look = part.Key,
-                Text = part.Key switch
-                {
-                    LookAction.Import => it.GetValue(text),
-                    LookAction.Export => it.GetValue(exported),
-                    LookAction.Wear or LookAction.Save or LookAction.Rename or LookAction.Delete => it.GetValue(name),
-                    _ => throw new InvalidOperationException($"Unknown look action {part.Key}."),
-                },
-                To = part.Key == LookAction.Rename ? it.GetValue(to) : null,
-                Overlay = part.Key is LookAction.Rename or LookAction.Delete ? null : it.GetValue(overlay),
-            }));
     }
 
     /// <summary>A parser of a whole number from <paramref name="min"/> to <paramref name="max"/>, saying the range when it is not one.</summary>

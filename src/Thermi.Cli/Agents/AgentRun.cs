@@ -1,4 +1,6 @@
+using System.Text;
 using Microsoft.Extensions.Logging;
+using Microsoft.Win32.SafeHandles;
 using Thermi.Cli.Commands;
 using Thermi.Core.Agents;
 
@@ -13,6 +15,13 @@ internal sealed record AgentConsole(Stream In, Stream Out, TextWriter Error);
 /// </summary>
 internal static partial class AgentRun
 {
+    /// <summary>
+    /// The stream a command's stdout goes to. Console's own drops a write once its reader is gone, so a bar, which ends only
+    /// then, writes to <paramref name="stdout"/>, the handle itself, where that write fails.
+    /// </summary>
+    public static Stream Output(AgentRequest request, SafeFileHandle stdout) =>
+        request.Verb == AgentVerb.Bar && !stdout.IsInvalid ? new FileStream(stdout, FileAccess.Write, 1) : Console.OpenStandardOutput();
+
     public static async Task<int> RunAsync(AgentRequest request, IAgentEnvironment environment, AgentConsole console, ILoggerFactory logs, TimeProvider time)
     {
         using var commands = new AgentCommands(environment, time);
@@ -21,6 +30,11 @@ internal static partial class AgentRun
         {
             // The MCP transport closes stdout as the client leaves, so nothing may flush it after: on Unix that throws.
             return await McpTools.ServeAsync(commands, console.In, console.Out, logs, stop.Token);
+        }
+
+        if (request.Verb == AgentVerb.Bar)
+        {
+            return await BarAsync(commands, request, console.Out, stop.Token);
         }
 
         var output = new StreamWriter(console.Out, leaveOpen: true) { AutoFlush = true, NewLine = "\n" };
@@ -70,6 +84,28 @@ internal static partial class AgentRun
             },
             CancellationToken.None);
         return commands.WatchAsync(request.Ids, output.WriteLineAsync, token);
+    }
+
+    // A bar quits by closing its stdout, which fails the line being written; each line is flushed by itself, so nothing is left to flush then.
+    private static async Task<int> BarAsync(AgentCommands commands, AgentRequest request, Stream output, CancellationToken stop)
+    {
+        using var gone = CancellationTokenSource.CreateLinkedTokenSource(stop);
+        var reply = await commands.BarAsync(
+            request,
+            async line =>
+            {
+                try
+                {
+                    await output.WriteAsync(Encoding.UTF8.GetBytes(line + "\n"), stop);
+                    await output.FlushAsync(stop);
+                }
+                catch (IOException)
+                {
+                    await gone.CancelAsync();
+                }
+            },
+            gone.Token);
+        return (int)reply.Exit;
     }
 
     /// <summary>Logs a change an agent made, in the words the settings window reads back (<see cref="AgentActivity"/>).</summary>
