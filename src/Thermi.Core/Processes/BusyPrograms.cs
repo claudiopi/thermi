@@ -141,7 +141,7 @@ public static class BusyPrograms
 
     // The process whose program a process counts as: itself, or for a web runtime's, the first process up its parents that
     // is no runtime's and started before it, as a parent whose id was given again since is not its.
-    private static ListedProcess AppOf(ListedProcess process, Dictionary<int, ListedProcess> now, HostOs os)
+    internal static ListedProcess AppOf(ListedProcess process, Dictionary<int, ListedProcess> now, HostOs os)
     {
         var app = process;
         for (var steps = 0; steps < now.Count && OsPrograms.IsRuntime(ProgramOf(app, os)); steps++)

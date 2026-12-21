@@ -1,3 +1,4 @@
+using Thermi.Core.Bridge;
 using Thermi.Core.Look;
 using Thermi.Core.Sensors;
 
@@ -68,7 +69,7 @@ public sealed record ProcessView(
             return new(Thermi, cpu, processes.Sum(process => process.Memory), processes, rows.Min(row => row.Kept));
         }
 
-        var parts = ThermiParts.Of([.. rows.SelectMany(row => row.Processes)], read.Window);
+        var parts = ThermiParts.Of([.. rows.SelectMany(row => row.Processes)], read.Window, read.Os);
         var whole = ProgramOf(Of([.. rows.SelectMany(row => row.Processes)]), read.Measured, read.Memory, format);
         return whole with
         {
@@ -118,10 +119,10 @@ public sealed record ProcessView(
 
 /// <summary>
 /// How the page's view was read: whether its CPU was measured over two reads, whether thermi runs raised, which ends nothing,
-/// the PC's memory in bytes, which each program's is a share of, none where it is unknown, and the settings window's own
-/// process, whose part of thermi's row it is.
+/// the PC's memory in bytes, which each program's is a share of, none where it is unknown, the settings window's own
+/// process, whose part of thermi's row it is, and the OS, whose web views' processes join the process they serve.
 /// </summary>
-public sealed record PageRead(bool Measured, bool Raised, long Memory, int Window = 0);
+public sealed record PageRead(bool Measured, bool Raised, long Memory, int Window, HostOs Os);
 
 /// <summary>
 /// One program as the page shows it: its name, which any program chooses, its share of the whole PC's CPU in % for its bar and as

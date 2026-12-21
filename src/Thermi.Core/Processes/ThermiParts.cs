@@ -1,3 +1,4 @@
+using Thermi.Core.Bridge;
 using Thermi.Core.Translations;
 
 namespace Thermi.Core.Processes;
@@ -36,35 +37,15 @@ public static class ThermiParts
     public static bool Holds(string program) => ByFile.ContainsKey(program);
 
     /// <summary>
-    /// Each of thermi's <paramref name="processes"/> by its part: <paramref name="window"/> and what it started are the
-    /// window's, any other is its eldest thermi ancestor's, by executable name, since a Mac's bundle makes every program thermi.
+    /// Each of thermi's <paramref name="processes"/> by its part, a web view's by the process it serves: <paramref name="window"/>'s
+    /// is the window's, as an overlay its fix started is not; any other's by its executable's name, as a Mac's bundle makes each
+    /// of them thermi.
     /// </summary>
-    public static ILookup<ThermiPart, ListedProcess> Of(IReadOnlyList<ListedProcess> processes, int window)
+    public static ILookup<ThermiPart, ListedProcess> Of(IReadOnlyList<ListedProcess> processes, int window, HostOs os)
     {
         var byId = processes.GroupBy(process => process.Id).ToDictionary(same => same.Key, same => same.First());
-        return processes.ToLookup(process => PartOf(process, byId, window));
-    }
-
-    // Up its parents, as long as each started before the one it started, as a parent whose id was given again since is not its.
-    private static ThermiPart PartOf(ListedProcess process, Dictionary<int, ListedProcess> byId, int window)
-    {
-        var eldest = process;
-        for (var steps = 0; steps <= byId.Count; steps++)
-        {
-            if (eldest.Id == window)
-            {
-                return ThermiPart.Window;
-            }
-
-            if (!byId.TryGetValue(eldest.Parent, out var parent) || parent.Started > eldest.Started || parent.Id == eldest.Id)
-            {
-                break;
-            }
-
-            eldest = parent;
-        }
-
-        var file = eldest.Name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? eldest.Name[..^".exe".Length] : eldest.Name;
-        return ByFile.GetValueOrDefault(file, ThermiPart.Overlay);
+        return processes.ToLookup(process => BusyPrograms.AppOf(process, byId, os) is var app && app.Id == window
+            ? ThermiPart.Window
+            : ByFile.GetValueOrDefault(Path.GetFileNameWithoutExtension(app.Name), ThermiPart.Overlay));
     }
 }

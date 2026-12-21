@@ -86,7 +86,7 @@ internal sealed class WindowProcesses(IProcesses? processes, TimeProvider time, 
         return rows.Sum(row => ProgramEnding.End(processes, row, now, _window, log).NotEnded);
     }
 
-    private PageRead Read(IProcesses listed) => new(_measured, listed.Raised, GC.GetGCMemoryInfo().TotalAvailableMemoryBytes, _window);
+    private PageRead Read(IProcesses listed) => new(_measured, listed.Raised, GC.GetGCMemoryInfo().TotalAvailableMemoryBytes, _window, listed.Os);
 
     /// <summary>The OS's own monitor of its processes, none where thermi lists none or the OS has none.</summary>
     public SystemMonitor? Monitor => processes?.Monitor;

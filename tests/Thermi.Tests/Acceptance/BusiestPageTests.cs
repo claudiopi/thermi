@@ -53,8 +53,8 @@ public sealed class BusiestPageTests
             ["cmd"] = new(null, "Windows Command Processor"),
             ["devenv"] = new(null, "Microsoft Visual Studio"),
         };
-        var byCpu = ProcessView.Of(new ProgramCount(rows, false), ProgramSort.Cpu, new PageRead(true, false, 8L << 30), Format);
-        var byName = ProcessView.Of(new ProgramCount(rows, false), ProgramSort.Name, new PageRead(true, false, 8L << 30), Format, faces);
+        var byCpu = ProcessView.Of(new ProgramCount(rows, false), ProgramSort.Cpu, new PageRead(true, false, 8L << 30, 0, HostOs.Windows), Format);
+        var byName = ProcessView.Of(new ProgramCount(rows, false), ProgramSort.Name, new PageRead(true, false, 8L << 30, 0, HostOs.Windows), Format, faces);
 
         switch (kind)
         {
@@ -96,7 +96,7 @@ public sealed class BusiestPageTests
         // The overlay, the window with its web view's processes, the service with its CPU's and GPUs', and the recorder's thermi-cli.
         (ThermiPart?, int)[] expected = os switch
         {
-            HostOs.Windows => [(ThermiPart.Overlay, 1), (ThermiPart.Window, 4), (ThermiPart.Sensors, 3), (ThermiPart.Cli, 1)],
+            HostOs.Windows => [(ThermiPart.Overlay, 2), (ThermiPart.Window, 4), (ThermiPart.Sensors, 3), (ThermiPart.Cli, 1)],
             HostOs.Linux => [(ThermiPart.Overlay, 1), (ThermiPart.Window, 4), (ThermiPart.Sensors, 2), (ThermiPart.Cli, 1)],
             HostOs.MacOS => [(ThermiPart.Overlay, 1), (ThermiPart.Window, 1), (ThermiPart.Sensors, 1), (ThermiPart.Cli, 1)],
             _ => throw new ArgumentOutOfRangeException(nameof(os)),
@@ -185,8 +185,8 @@ public sealed class BusiestPageTests
     }
 
     // The listing with what the recorder ran apart from thermi-cli: the settings window, whose own process is this id, and its
-    // web view's processes, which a Mac runs in WebKit's services; and on Linux, which recorded thermi-cli alone, the overlay
-    // and the sensor service, run by its own user, with its CPU's process.
+    // web view's processes, which a Mac runs in WebKit's services, and on Windows an overlay its fix started; and on Linux,
+    // which recorded thermi-cli alone, the overlay and the sensor service, run by its own user, with its CPU's process.
     private static ProcessListing WithThermi(ProcessListing listing, HostOs os, int second)
     {
         var start = listing.Processes.Max(process => process.Started);
@@ -202,6 +202,7 @@ public sealed class BusiestPageTests
             [
                 Of(Window, Thermi, "thermi", null), Of(Window + 1, Window, "msedgewebview2", null),
                 Of(Window + 2, Window + 1, "msedgewebview2", null), Of(Window + 3, Window + 1, "msedgewebview2", null),
+                Of(Window + 4, Window, "thermi", null),
             ],
             HostOs.Linux =>
             [
