@@ -1,5 +1,6 @@
 using System.CommandLine;
 using System.Runtime.Versioning;
+using Microsoft.Win32.SafeHandles;
 using Thermi.App.Finder;
 using Thermi.App.Logging;
 using Thermi.Cli.Agents;
@@ -46,7 +47,8 @@ internal static class Program
         using var logs = ThermiLog.Create(ThermiLog.AgentsPath, time, trace: false);
         var environment = new MacAgentEnvironment(logs.CreateLogger("Thermi.Agents"), time);
         await using var input = Console.OpenStandardInput();
-        await using var output = Console.OpenStandardOutput();
+        using var stdout = new SafeFileHandle(1, ownsHandle: false);
+        await using var output = AgentRun.Output(request, stdout);
         return await ThermiLog.RunLoggedAsync(
             environment.Log,
             () => AgentRun.RunAsync(request, environment, new AgentConsole(input, output, Console.Error), logs, time));

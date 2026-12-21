@@ -28,6 +28,7 @@ Bug fixes, dependency updates and docs need no spec: a bug fix starts with a tes
 | [018. The owner's dashboard](018-admin/spec.md) | `approved` | Approved on 06/12/2026, in progress: `admin.thermi.app`, one private page behind Cloudflare Access that gathers GitHub, the landing, the update server, mentions and the stores each day and shows them at a glance (ADR 0043). |
 | [019. Fan control](019-fan-control/spec.md) | `done` | From 0.11.0: the board's and the GPUs' fans set by a preset, a curve from any temperature, or a fixed speed, from a page of the settings window once an administrator turns it on and calibrates them, by the sensor service within limits it keeps, and given back to the board on every way out, on Windows and Linux (ADR 0044). Its release checks on the physical PCs, T13, are run by hand; until the physical Linux PC's passes, fan control on Linux is beta. |
 | [020. A summary of each game session](020-game-sessions/spec.md) | `done` | From 0.11.0: when a game closes, its session's game, time, average FPS, 1 % low, longest frame and the CPU's and GPU's highest temperatures and average power are kept beside the history, listed in the FPS item's options and answered by `thermi-cli games`. Its release check with a real game, T7, is run by hand. |
+| [021. thermi in a status bar](021-bar/spec.md) | `done` | Asked for on 20/12/2026: `thermi-cli bar` prints an overlay as it shows now, once a second, as Waybar's custom module reads it, or as plain lines for other bars. |
 
 ## The folder
 

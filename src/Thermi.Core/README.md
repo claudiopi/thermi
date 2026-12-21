@@ -30,6 +30,7 @@ It depends on nothing, Windows included: its target framework is `net10.0`, and 
 | `Archive` | The history kept on disk: each minute's summary, the hours rolled up from them, the file format, a span read back as periods, which series an item's chart reads, and the CSV. |
 | `Bridge` | The interface the settings page calls, and its wire. |
 | `Agents` | The answers of `thermi-cli`, the agents' contract; what the person lets agents do; and the window's AI agents section, how to connect one and what they changed. |
+| `Bars` | An overlay as one line of a status bar, as `thermi-cli bar` prints it. |
 | `Privacy` | What counts as personal in a text, one rule for a report's placeholders and the repo's recordings. |
 | `Tray` | What the tray icons and the menus show, as data. |
 | `Translations` | Every text a user reads, English and Spanish. |

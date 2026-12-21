@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Globalization;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Win32.SafeHandles;
 using Thermi.App.Finder;
 using Thermi.App.Gestures;
 using Thermi.App.Logging;
@@ -173,7 +174,8 @@ internal static class Program
         using var logs = raised ? new NullLoggerFactory() : ThermiLog.Create(ThermiLog.AgentsPath, time, trace: false);
         var environment = AgentEnvironment.Of(logs, time) with { Raised = () => raised };
         await using var input = Console.OpenStandardInput();
-        await using var output = Console.OpenStandardOutput();
+        using var stdout = new SafeFileHandle(PInvoke.GetStdHandle(STD_HANDLE.STD_OUTPUT_HANDLE), ownsHandle: false);
+        await using var output = AgentRun.Output(request, stdout);
         return await ThermiLog.RunLoggedAsync(
             environment.Log,
             () => AgentRun.RunAsync(request, environment, new AgentConsole(input, output, Console.Error), logs, time));

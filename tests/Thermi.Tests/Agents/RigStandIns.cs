@@ -1,3 +1,6 @@
+using System.IO.Pipes;
+using System.Text;
+using Microsoft.Win32.SafeHandles;
 using Thermi.Core.Pipe;
 using Thermi.Core.Sensors;
 using Thermi.Core.Tray;
@@ -83,5 +86,39 @@ internal sealed class HeldStdin : Stream
     {
         await Task.Delay(Timeout.InfiniteTimeSpan, TimeProvider.System, CancellationToken.None);
         return 0;
+    }
+}
+
+/// <summary>
+/// A stdout on a pipe of the OS's, whose reader closes it after a number of lines, as a bar does as it quits, so the next
+/// write fails only as a real pipe's does.
+/// </summary>
+internal sealed class ClosingStdout(int lines) : IDisposable
+{
+    private readonly AnonymousPipeServerStream _pipe = new(PipeDirection.In);
+
+    /// <summary>The pipe's end the command writes to, which the pipe owns.</summary>
+#pragma warning disable S3869 // A handle that owns nothing, while the pipe that owns it outlives the run.
+    public SafeFileHandle Handle => new(_pipe.ClientSafePipeHandle.DangerousGetHandle(), ownsHandle: false);
+#pragma warning restore S3869
+
+    public void Dispose() => _pipe.Dispose();
+
+    /// <summary>Closes the writer's end once the command ended, so a command that wrote fewer lines ends the reading too.</summary>
+    public void Ended() => _pipe.DisposeLocalCopyOfClientHandle();
+
+    /// <summary>Reads the lines, then closes the reader's end.</summary>
+    public string ReadLines()
+    {
+        var read = new StringBuilder();
+        using (var reader = new StreamReader(_pipe, Encoding.UTF8))
+        {
+            for (var at = 0; at < lines && reader.ReadLine() is { } line; at++)
+            {
+                read.Append(line).Append('\n');
+            }
+        }
+
+        return read.ToString();
     }
 }

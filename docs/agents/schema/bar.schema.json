@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "thermi-cli each line of bar, schema 1",
+  "type": "object",
+  "properties": {
+    "text": {
+      "type": "string"
+    },
+    "tooltip": {
+      "type": "string"
+    },
+    "class": {
+      "type": "string"
+    },
+    "alt": {
+      "type": "string"
+    },
+    "schema": {
+      "type": "integer"
+    }
+  },
+  "required": [
+    "text",
+    "tooltip",
+    "class",
+    "alt"
+  ]
+}

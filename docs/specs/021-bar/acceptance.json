@@ -1,0 +1,26 @@
+{
+  "spec": "021-bar",
+  "steps": [
+    {
+      "id": "A1",
+      "covers": ["R2", "R3", "R4", "R5", "R6"],
+      "description": "Given a recording and settings, when the bar's line is made for an overlay, for a table of: an item at warning or at critical, a label with markup, a settings file that cannot be read, and another overlay, one that does not exist or none, then its text holds the overlay's pills as its scene shows them, its class and alt the worst level, its tooltip a line per item with the level of each that alerts, and markup escaped.",
+      "check": "TheBarLineIsTheOverlayAsItShows",
+      "passes": true
+    },
+    {
+      "id": "A2",
+      "covers": ["R1", "R2", "R6", "R7", "R8"],
+      "description": "Given stdin closed at once, a service that goes quiet and then answers again, a second overlay showing the CPU load's minimum, and a threshold the person sets on it meanwhile, when `thermi-cli bar --overlay 1` runs until its stdout closes, then it prints a line for each second, the quiet seconds say stopped with class stopped, the overlay's line comes back, the minimum holds over what it read, the threshold's level shows from the next line, and it ends with 0.",
+      "check": "TheBarOutlivesTheServiceAndItsStdin",
+      "passes": true
+    },
+    {
+      "id": "A3",
+      "covers": ["R9"],
+      "description": "Given a recording, when `thermi-cli bar --plain` runs, then each line is the JSON line's text, unescaped, and nothing else.",
+      "check": "TheBarWritesPlainLines",
+      "passes": true
+    }
+  ]
+}

@@ -151,6 +151,12 @@ internal sealed class AgentRig : IDisposable
     /// <summary>Whether the door judges the caller a network logon by its own token, as the service does.</summary>
     public bool DoorReadsOnly { get; set; }
 
+    /// <summary>Whether whoever runs the command gives it no stdin, which reads as closed at once.</summary>
+    public bool StdinClosed { get; set; }
+
+    /// <summary>How many lines whoever reads stdout takes before closing it; null reads them all.</summary>
+    public int? StdoutLines { get; set; }
+
     public IAgentEnvironment Environment => new RigEnvironment(this);
 
     public StartAtSignIn Startup { get; } = new();
@@ -163,12 +169,18 @@ internal sealed class AgentRig : IDisposable
             return new AgentEnd(2, "", string.Join('\n', errors));
         }
 
-        await using var input = new HeldStdin();
-        using var output = new MemoryStream();
+        await using Stream input = StdinClosed ? new MemoryStream() : new HeldStdin();
+        using var closing = StdoutLines is { } lines ? new ClosingStdout(lines) : null;
+        await using var memory = new MemoryStream();
+        using var handle = closing?.Handle;
+        await using var output = handle is null ? memory : AgentRun.Output(request, handle);
+        var reading = closing is null ? null : Task.Run(closing.ReadLines);
         await using var error = new StringWriter();
         var run = AgentRun.RunAsync(request, Environment, new AgentConsole(input, output, error), NullLoggerFactory.Instance, Folder.Clock);
         await Folder.StepWhileAsync(run);
-        return new AgentEnd(await run, Encoding.UTF8.GetString(output.ToArray()), error.ToString());
+        closing?.Ended();
+        var written = reading is null ? Encoding.UTF8.GetString(memory.ToArray()) : await reading;
+        return new AgentEnd(await run, written, error.ToString());
     }
 
     private void Loaded(CancellationToken stop)

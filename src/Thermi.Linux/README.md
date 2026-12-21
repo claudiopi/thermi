@@ -46,6 +46,8 @@ The running overlay holds the bus name `io.github.claudiopi.thermi.Overlay`, and
 | `Window` | `thermi settings`: one GTK 4 window per session with the page in WebKitGTK, served from the install's `web` folder, the window's end of its link with the overlay over the session's bus, and the bridge's host on Linux: the portal's look, the GNOME extension's and the service's fixes behind the desktop's prompts, and the overlay's user unit; and `thermi sign-in`, which starts the overlay at sign-in where the desktop brings no graphical session for systemd. |
 | `X11` | The overlay's surfaces on X11: GTK windows as docks, above every window but a full-screen one, which the root window's changes tell as the person's window goes full screen or comes back, off the taskbar and the pager, taking the pointer only through their input shape, faded and with menus as on layer surfaces; the work area from the panels' struts, the pointer read for Fade and drags, thermi's hotkeys as X11's own grabs, and the apps' windows as EWMH lists them, for the game in front. |
 
+On Waybar, and other bars, `thermi-cli bar` shows an overlay in the bar: the config to copy is in `docs/agents/README.md`.
+
 ## What the tests rely on
 
 The tests drive thermi as a person's desktop does and wait for what it says it did, never for a time, so these are a contract: a change here changes `tests/Thermi.Linux.Tests` with it.
