@@ -497,6 +497,7 @@ export interface ProgramView {
   processes: number;
   kept?: KeptFromEnd;
   instances?: ProgramView[];
+  part?: ThermiPart;
   shown?: string;
 }
 
@@ -627,6 +628,8 @@ export interface TextStyle {
 }
 
 export type TextWeight = 'regular' | 'semibold' | 'bold';
+
+export type ThermiPart = 'overlay' | 'window' | 'sensors' | 'elevated' | 'cli';
 
 export interface Threshold {
   warning?: number;

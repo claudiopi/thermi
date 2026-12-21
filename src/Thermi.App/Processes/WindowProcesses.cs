@@ -7,10 +7,13 @@ namespace Thermi.App.Processes;
 /// <summary>
 /// Every program as the settings window's page reads them, each second while it shows them, and their end. Between
 /// two reads it keeps only the last listing, whose CPU times the next is measured from, and lets it go when the page says
-/// it is done, or when it is too old to measure from.
+/// it is done, or when it is too old to measure from. It runs in the settings window's own process, <paramref name="window"/>
+/// where another is named.
 /// </summary>
-internal sealed class WindowProcesses(IProcesses? processes, TimeProvider time, ILogger log)
+internal sealed class WindowProcesses(IProcesses? processes, TimeProvider time, ILogger log, int? window = null)
 {
+    private readonly int _window = window ?? Environment.ProcessId;
+
     // Older than this, a listing measures a CPU share over seconds nobody watched, so the next read starts again.
     private static readonly TimeSpan Stale = TimeSpan.FromSeconds(5);
 
@@ -38,7 +41,7 @@ internal sealed class WindowProcesses(IProcesses? processes, TimeProvider time, 
         var at = time.GetTimestamp();
         if (_count is { } counted && _last is { } shown && time.GetElapsedTime(shown.At, at) < Soonest)
         {
-            return ProcessView.Of(counted, by, _measured, processes.Raised, GC.GetGCMemoryInfo().TotalAvailableMemoryBytes, format, _faces);
+            return ProcessView.Of(counted, by, Read(processes), format, _faces);
         }
 
         var now = processes.List();
@@ -53,7 +56,7 @@ internal sealed class WindowProcesses(IProcesses? processes, TimeProvider time, 
         var between = time.GetElapsedTime(from, at);
         _count = BusyPrograms.Count(before, now, between, processes.Os, by, int.MaxValue, processes.Raised);
         _measured = between > TimeSpan.Zero;
-        return ProcessView.Of(_count, by, _measured, processes.Raised, GC.GetGCMemoryInfo().TotalAvailableMemoryBytes, format, _faces);
+        return ProcessView.Of(_count, by, Read(processes), format, _faces);
     }
 
     /// <summary>
@@ -80,8 +83,10 @@ internal sealed class WindowProcesses(IProcesses? processes, TimeProvider time, 
             return null;
         }
 
-        return rows.Sum(row => ProgramEnding.End(processes, row, now, Environment.ProcessId, log).NotEnded);
+        return rows.Sum(row => ProgramEnding.End(processes, row, now, _window, log).NotEnded);
     }
+
+    private PageRead Read(IProcesses listed) => new(_measured, listed.Raised, GC.GetGCMemoryInfo().TotalAvailableMemoryBytes, _window, listed.Os);
 
     /// <summary>The OS's own monitor of its processes, none where thermi lists none or the OS has none.</summary>
     public SystemMonitor? Monitor => processes?.Monitor;

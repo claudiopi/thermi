@@ -1,3 +1,4 @@
+using Thermi.Core.Bridge;
 using Thermi.Core.Look;
 using Thermi.Core.Sensors;
 
@@ -17,27 +18,27 @@ public sealed record ProcessView(
     // Under 10 %, a tenth: on a PC of many logical processors a busy program's share is often under one.
     private const double Tenths = 10;
 
+    /// <summary>The name of thermi's row, which joins each of its programs.</summary>
+    public const string Thermi = "thermi";
+
     /// <summary>
-    /// The view of <paramref name="count"/>, every program counted, sorted by <paramref name="sort"/>, with each one's share of
-    /// the PC's <paramref name="memory"/> in bytes, none where it is unknown; by name, by the title each row shows, its
-    /// program's in <paramref name="faces"/> once read, a shell's under the shell, or else its name.
+    /// The view of <paramref name="count"/>, every program counted, sorted by <paramref name="sort"/>, as <paramref name="read"/>
+    /// read it; by name, by the title each row shows, its program's in <paramref name="faces"/> once read, a shell's under the
+    /// shell, or else its name.
     /// </summary>
     public static ProcessView Of(
-        ProgramCount count,
-        ProgramSort sort,
-        bool measured,
-        bool raised,
-        long memory,
-        ValueFormat format,
-        IReadOnlyDictionary<string, ProgramFace>? faces = null)
+        ProgramCount count, ProgramSort sort, PageRead read, ValueFormat format, IReadOnlyDictionary<string, ProgramFace>? faces = null)
     {
+        var (measured, memory) = (read.Measured, read.Memory);
         IReadOnlyList<ProgramView> Part(IEnumerable<BusyProgram> programs)
         {
-            // A shell's rows join under the shell; any other program's rows of one name, the person's and another user's
-            // kept alike, are one.
+            // A shell's rows join under the shell, and thermi's programs under thermi; any other program's rows of one name, the
+            // person's and another user's kept alike, are one.
             var views = programs
-                .GroupBy(program => program.Program is { } shell && OsPrograms.IsHost(shell) ? shell : program.Name, StringComparer.Ordinal)
-                .Select(same => (same.Key, View: GroupOf(same.Key, [.. same], OsPrograms.IsHost(same.Key), measured, memory, format)));
+                .GroupBy(KeyOf, StringComparer.Ordinal)
+                .Select(same => (same.Key, View: same.Key == Thermi
+                    ? PartsOf([.. same], read, format)
+                    : GroupOf(same.Key, [.. same], OsPrograms.IsHost(same.Key), measured, memory, format)));
             var sorted = sort == ProgramSort.Cpu ? views.OrderByDescending(each => each.View.Cpu)
                 : sort == ProgramSort.Memory ? views.OrderByDescending(each => each.View.Memory)
                 : views.OrderBy(each => faces?.GetValueOrDefault(each.Key)?.Title ?? each.View.Name, StringComparer.OrdinalIgnoreCase);
@@ -50,7 +51,31 @@ public sealed record ProcessView(
             sort,
             measured,
             count.OwnOnly,
-            raised);
+            read.Raised);
+    }
+
+    private static string KeyOf(BusyProgram program) =>
+        program.Program is { } of && OsPrograms.IsHost(of) ? of
+        : ThermiParts.Holds(program.Program ?? program.Name) ? Thermi
+        : program.Name;
+
+    // thermi's programs as one row opening to its parts, so its total never reads as one program's.
+    private static ProgramView PartsOf(List<BusyProgram> rows, PageRead read, ValueFormat format)
+    {
+        var shares = rows.SelectMany(row => row.Processes.Zip(row.Shares)).DistinctBy(each => each.First).ToDictionary(each => each.First, each => each.Second);
+        BusyProgram Of(IReadOnlyList<ListedProcess> processes)
+        {
+            var cpu = Math.Min(100, processes.Sum(process => shares.GetValueOrDefault(process)));
+            return new(Thermi, cpu, processes.Sum(process => process.Memory), processes, rows.Min(row => row.Kept));
+        }
+
+        var parts = ThermiParts.Of([.. rows.SelectMany(row => row.Processes)], read.Window, read.Os);
+        var whole = ProgramOf(Of([.. rows.SelectMany(row => row.Processes)]), read.Measured, read.Memory, format);
+        return whole with
+        {
+            Instances = [.. Enum.GetValues<ThermiPart>().Where(parts.Contains)
+                .Select(part => ProgramOf(Of([.. parts[part]]), read.Measured, read.Memory, format) with { Part = part })],
+        };
     }
 
     // Rows of one program as one: a shell's with its processes each a row of its own inside, so a hundred alike take one line.
@@ -93,6 +118,13 @@ public sealed record ProcessView(
 }
 
 /// <summary>
+/// How the page's view was read: whether its CPU was measured over two reads, whether thermi runs raised, which ends nothing,
+/// the PC's memory in bytes, which each program's is a share of, none where it is unknown, the settings window's own
+/// process, whose part of thermi's row it is, and the OS, whose web views' processes join the process they serve.
+/// </summary>
+public sealed record PageRead(bool Measured, bool Raised, long Memory, int Window, HostOs Os);
+
+/// <summary>
 /// One program as the page shows it: its name, which any program chooses, its share of the whole PC's CPU in % for its bar and as
 /// text, its share of the PC's memory in % for its bar and its memory as text, how many processes it runs, and why it is
 /// not offered to end, if so.
@@ -102,6 +134,9 @@ public sealed record ProgramView(
 {
     /// <summary>A shell's processes, each a row of its own the person may end alone, where it runs more than one.</summary>
     public IReadOnlyList<ProgramView>? Instances { get; init; }
+
+    /// <summary>Which of thermi's parts this row is, inside thermi's row.</summary>
+    public ThermiPart? Part { get; init; }
 
     /// <summary>A shell's process's start as its row showed it, which its end must still find, as text: its ticks pass a page's numbers.</summary>
     public string? Shown { get; init; }

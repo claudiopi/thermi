@@ -11,14 +11,18 @@ const program = (name: string, cpu: number, more: Partial<ProgramView> = {}): Pr
   ...more,
 });
 
-// The busiest page as C# answers it: a browser, a shell's two processes joined in a row that opens, and the system's kept
-// apart on a tab of their own. Its rows read, sort by a header's click, open the shell's, and an End asks first and says
-// how it went; axe finds nothing wrong.
+// The busiest page as C# answers it: a browser, a shell's two processes joined in a row that opens, and the system's and
+// thermi's kept apart on a tab of their own, thermi's open at first to its parts. Its rows read, sort by a header's click,
+// open the shell's, and an End asks first and says how it went; axe finds nothing wrong.
 test('TheBusiestAreListedSortedAndEnded', async ({ page }) => {
   const shells = [program('node (1)', 2, { shown: '1' }), program('node (2)', 1, { shown: '2' })];
+  const thermi = [program('thermi', 1, { kept: 'thermi', part: 'overlay' }), program('thermi', 1, { kept: 'thermi', part: 'window', processes: 4 })];
   const listed: ProcessView = {
     programs: [program('chrome', 30, { processes: 12 }), program('node', 3, { processes: 2, instances: shells })],
-    kept: [program('svchost', 4, { kept: 'os-needs', processes: 40 })],
+    kept: [
+      program('svchost', 4, { kept: 'os-needs', processes: 40 }),
+      program('thermi', 2, { kept: 'thermi', processes: 5, instances: thermi }),
+    ],
     sort: 'cpu',
     measured: true,
     ownOnly: false,
@@ -35,6 +39,8 @@ test('TheBusiestAreListedSortedAndEnded', async ({ page }) => {
   await expect(kept).toHaveCount(0);
   await main.getByRole('tab', { name: text('ProcessText.ProcessesKept') }).click();
   await expect(kept.getByRole('row', { name: /svchost/ })).toBeVisible();
+  await expect(kept.getByRole('button', { name: text('ProcessText.ProcessesExpand', 'thermi') })).toHaveAttribute('aria-expanded', 'true');
+  await expect(kept.getByRole('row', { name: text('ThermiPart.Window') }).getByText(text('ProcessText.ThermiWindowCloses'))).toBeVisible();
   expect(await axeViolations(page)).toEqual([]);
   await main.getByRole('tab', { name: text('ProcessText.ProcessesYours') }).click();
 

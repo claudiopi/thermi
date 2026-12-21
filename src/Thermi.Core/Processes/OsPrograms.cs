@@ -32,11 +32,6 @@ public static class OsPrograms
     // Linux cuts a process's own name to 15 characters, which is all thermi reads of another user's.
     private const int LinuxNameLength = 15;
 
-    private static readonly HashSet<string> Thermis = new(StringComparer.OrdinalIgnoreCase)
-    {
-        "thermi", "thermi-cli", "thermi-sensors", "thermi-elevated",
-    };
-
     // Whatever a person uses to read or see the screen, on any OS.
     private static readonly HashSet<string> Assistive = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -103,7 +98,7 @@ public static class OsPrograms
 
     /// <summary>Why <paramref name="process"/>, of the program <paramref name="program"/>, is never ended on <paramref name="os"/>, or null.</summary>
     public static KeptFromEnd? Kept(ListedProcess process, string program, HostOs os) =>
-        Thermis.Contains(program) ? KeptFromEnd.Thermi
+        ThermiParts.Holds(program) ? KeptFromEnd.Thermi
         : IsApples(process.Path) && process.Path!.Contains(XpcServices, StringComparison.Ordinal) ? KeptFromEnd.ServesAnApp
         : HoldsTheSession(program, os) || Needed(process, program, os) ? KeptFromEnd.OsNeeds
         : null;

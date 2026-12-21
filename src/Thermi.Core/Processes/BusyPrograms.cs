@@ -23,6 +23,9 @@ public sealed record BusyProgram(string Name, double Cpu, long Memory, IReadOnly
 {
     /// <summary>The program of a shell's row, which has one row for each of its processes; its own name for any other's.</summary>
     public string? Program { get; init; }
+
+    /// <summary>Each of <see cref="Processes"/>' share of the whole PC's CPU, in %, in their order: none where they were not counted.</summary>
+    public IReadOnlyList<double> Shares { get; init; } = [];
 }
 
 /// <summary>
@@ -138,7 +141,7 @@ public static class BusyPrograms
 
     // The process whose program a process counts as: itself, or for a web runtime's, the first process up its parents that
     // is no runtime's and started before it, as a parent whose id was given again since is not its.
-    private static ListedProcess AppOf(ListedProcess process, Dictionary<int, ListedProcess> now, HostOs os)
+    internal static ListedProcess AppOf(ListedProcess process, Dictionary<int, ListedProcess> now, HostOs os)
     {
         var app = process;
         for (var steps = 0; steps < now.Count && OsPrograms.IsRuntime(ProgramOf(app, os)); steps++)
@@ -160,9 +163,11 @@ public static class BusyPrograms
         var program = ProgramOf(app, os);
         var kept = processes.Min(process => OsPrograms.Kept(process, program, os));
         var why = raised ? KeptFromEnd.Raised : kept ?? (processes[0].Right == EndRight.NotYours ? KeptFromEnd.NotYours : null);
-        return new BusyProgram(key.TrimEnd('\0'), Math.Clamp(processes.Sum(share), 0, 100), processes.Sum(process => process.Memory), processes, why)
+        var shares = processes.Select(share).ToList();
+        return new BusyProgram(key.TrimEnd('\0'), Math.Clamp(shares.Sum(), 0, 100), processes.Sum(process => process.Memory), processes, why)
         {
             Program = Shown(program),
+            Shares = shares,
         };
     }
 

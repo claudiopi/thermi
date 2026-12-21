@@ -1,5 +1,5 @@
 import { type CSSProperties, useEffect, useState } from 'react';
-import type { Bridge, ProcessView, ProgramFace, ProgramSort, ProgramView, SystemMonitor } from '../bridge/bridge.g';
+import type { Bridge, ProcessView, ProgramFace, ProgramSort, ProgramView, SystemMonitor, ThermiPart } from '../bridge/bridge.g';
 import { bridge } from '../bridge/useWindow';
 import { Button, Card, Dialog, Icon, Tabs } from '../kit';
 import { useNews } from '../status/useNews';
@@ -55,6 +55,14 @@ function useProcesses(sort: ProgramSort): { view: ProcessView | null | undefined
   }, [sort]);
   return { view, failed };
 }
+
+const partKeys: Record<ThermiPart, TextKey> = {
+  overlay: 'ThermiPart.Overlay',
+  window: 'ThermiPart.Window',
+  sensors: 'ThermiPart.Sensors',
+  elevated: 'ThermiPart.Elevated',
+  cli: 'ThermiPart.Cli',
+};
 
 const keptKeys: Record<NonNullable<ProgramView['kept']>, TextKey> = {
   'os-needs': 'KeptFromEnd.OsNeeds',
@@ -143,7 +151,7 @@ function ProgramRow(props: { program: ProgramView; onEnd: (program: ProgramView)
           ) : (
             <span className="t-proc-open-room" />
           )}
-          <ProgramName name={program.name} />
+          {program.part === undefined ? <ProgramName name={program.name} /> : <span className="t-proc-name-text">{t(partKeys[program.part])}</span>}
         </span>
       </th>
       <td className="t-proc-num">
@@ -154,7 +162,9 @@ function ProgramRow(props: { program: ProgramView; onEnd: (program: ProgramView)
       </td>
       <td className="t-proc-num t-proc-count">{program.processes}</td>
       <td className="t-proc-end">
-        {program.kept === undefined ? (
+        {program.part !== undefined ? (
+          program.part === 'window' && <span className="t-proc-kept">{t('ProcessText.ThermiWindowCloses')}</span>
+        ) : program.kept === undefined ? (
           <Button
             className="t-small-button"
             label={t(all ? 'ProcessText.EndAllLabel' : 'ProcessText.EndProgramLabel', program.name)}
@@ -170,14 +180,17 @@ function ProgramRow(props: { program: ProgramView; onEnd: (program: ProgramView)
   );
 }
 
-/** A program's row, and for a shell's many processes joined in it, each of them below while the person opens it. */
+/**
+ * A program's row, and for a shell's many processes joined in it, each of them below while the person opens it; thermi's
+ * opens at first to its parts, as its total alone reads as one program's.
+ */
 function ProgramRows({ program, onEnd }: { program: ProgramView; onEnd: (program: ProgramView) => void }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(program.instances?.[0]?.part !== undefined);
   if (program.instances === undefined) return <ProgramRow program={program} onEnd={onEnd} />;
   return (
     <>
       <ProgramRow program={program} onEnd={onEnd} open={open} onOpen={() => setOpen(!open)} />
-      {open && program.instances.map((each) => <ProgramRow key={each.name} program={each} onEnd={onEnd} inner />)}
+      {open && program.instances.map((each) => <ProgramRow key={each.part ?? each.name} program={each} onEnd={onEnd} inner />)}
     </>
   );
 }
