@@ -348,7 +348,10 @@ public sealed partial class OverlayTests
         Assert.Equal((0, 1), (noDisplay, notices.Count("no-overlay")));
 
         // With an X server on its DISPLAY too, as Xwayland in ChromeOS's Linux, the overlay shows there, through X11.
+        // Not where Sway or Hyprland, which tile an X client's docks, would make it cover the screen.
         await XServers.StartXvfbAsync(desktop.Session, [Monitor], cancel);
+        await EndsAsync(new Dictionary<string, string> { ["SWAYSOCK"] = Path.Combine(desktop.Session.RuntimeFolder, "sway-ipc.sock") });
+        await EndsAsync(new Dictionary<string, string> { ["HYPRLAND_INSTANCE_SIGNATURE"] = "tiled" });
         var shown = await desktop.ShowThermiAsync([], cancel);
         shown.Kill();
         await shown.WaitForExitAsync(cancel);
