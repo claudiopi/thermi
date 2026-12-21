@@ -74,7 +74,22 @@ internal static class DesktopSession
             return SurfaceKind.X11;
         }
 
-        return !layer ? SurfaceKind.NoLayerShell : LayerShellLibrary.Supported() ? SurfaceKind.Layer : SurfaceKind.None;
+        var wayland = !layer ? SurfaceKind.NoLayerShell : LayerShellLibrary.Supported() ? SurfaceKind.Layer : SurfaceKind.None;
+        return wayland == SurfaceKind.Layer || !TakeX11(display) ? wayland : SurfaceKind.X11;
+    }
+
+    // A compositor with no layer surfaces may run an X server beside it, as ChromeOS's Linux runs Xwayland, where windows
+    // kept above the others show as on any X11 desktop.
+    private static bool TakeX11(Gdk.Display wayland)
+    {
+        if (Environment.GetEnvironmentVariable("DISPLAY") is not { Length: > 0 } name || Gdk.Display.Open(name) is not { } x11)
+        {
+            return false;
+        }
+
+        Gdk.DisplayManager.Get().SetDefaultDisplay(x11);
+        wayland.Close();
+        return true;
     }
 
     /// <summary>

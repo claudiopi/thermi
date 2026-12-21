@@ -7,6 +7,7 @@ using Thermi.Core.Settings;
 using Thermi.Linux.Agents;
 using Thermi.Linux.Gnome;
 using Thermi.Linux.Tests.Desktops;
+using Thermi.Linux.Tests.Desktops.X11;
 
 namespace Thermi.Linux.Tests.Acceptance;
 
@@ -319,6 +320,7 @@ public sealed partial class OverlayTests
     // Weston offers neither the extension nor layer surfaces: thermi shows nothing, says why in one notice, and not again
     // the next time it starts. A start with no notices to say it on says nothing, so the next says it; one whose GTK cannot
     // start, with no display, is no desktop without surfaces, and says nothing of them. Its unit does not start it again.
+    // Weston's DISPLAY names no X server until the test starts one.
     private static async Task NeitherSurfaceShowsAsync(TestDesktop desktop, CancellationToken cancel)
     {
         await desktop.WriteSettingsAsync(ThermiConfig.New, cancel);
@@ -344,5 +346,11 @@ public sealed partial class OverlayTests
 
         await notices.SyncAsync(cancel);
         Assert.Equal((0, 1), (noDisplay, notices.Count("no-overlay")));
+
+        // With an X server on its DISPLAY too, as Xwayland in ChromeOS's Linux, the overlay shows there, through X11.
+        await XServers.StartXvfbAsync(desktop.Session, [Monitor], cancel);
+        var shown = await desktop.ShowThermiAsync([], cancel);
+        shown.Kill();
+        await shown.WaitForExitAsync(cancel);
     }
 }
