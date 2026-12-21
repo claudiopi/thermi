@@ -82,7 +82,9 @@ internal static class DesktopSession
     // kept above the others show as on any X11 desktop.
     private static bool TakeX11(Gdk.Display wayland)
     {
+#pragma warning disable CA2000 // GTK's default display, which lives as long as the process.
         if (Environment.GetEnvironmentVariable("DISPLAY") is not { Length: > 0 } name || Gdk.Display.Open(name) is not { } x11)
+#pragma warning restore CA2000
         {
             return false;
         }
