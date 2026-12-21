@@ -1,8 +1,8 @@
 # 015-processes: Tasks
 
-**Status**: approved by a person on 2026-12-04. Progress: 8 of 9 tasks. Current block: B6. On 2026-12-04 the owner replaced the panel, the OS's own menu, with a page of the settings window (spec's Design).
+**Status**: approved by a person on 2026-12-04. Progress: 9 of 10 tasks. Current block: B6. On 2026-12-04 the owner replaced the panel, the OS's own menu, with a page of the settings window (spec's Design).
 
-Each step's layer: A1, A2 and A6 in `Thermi.Tests`, on Core's rules, with listings recorded on each OS under a spinner's load; A9 in `Thermi.Tests` on the settings; A3 in `Thermi.Windows.Tests`, on a desktop of the tests' own, unelevated, with a test program that spins a core and runs a child, the page read through the window's bridge; A4 in `Thermi.Linux.Tests` under `OwnSession`; A5 in `Thermi.MacOS.Tests` in the session made for tests, which skips elsewhere; A7 and A8 in `Thermi.Tests`, on `thermi-cli`'s commands over a test environment that lists and ends the test's own processes; A10 and A11 in the page's Playwright tests.
+Each step's layer: A1, A2 and A6 in `Thermi.Tests`, on Core's rules, with listings recorded on each OS under a spinner's load; A9 in `Thermi.Tests` on the settings; A3 in `Thermi.Windows.Tests`, on a desktop of the tests' own, unelevated, with a test program that spins a core and runs a child, the page read through the window's bridge; A4 in `Thermi.Linux.Tests` under `OwnSession`; A5 in `Thermi.MacOS.Tests` in the session made for tests, which skips elsewhere; A7 and A8 in `Thermi.Tests`, on `thermi-cli`'s commands over a test environment that lists and ends the test's own processes; A10 and A11 in the page's Playwright tests; A12 in `Thermi.Tests`, on the page's side of the bridge, with listings recorded on each OS.
 
 ## B1. Red first
 
@@ -30,3 +30,7 @@ Each step's layer: A1, A2 and A6 in `Thermi.Tests`, on Core's rules, with listin
 - [ ] T7. `docs/RELEASES.md`'s "The busiest processes" run on each OS, with a screen reader, and "Costs at rest" with the page opened and closed (R2, R10, R15).
 - [x] T8. The docs the code makes false: `docs/agents/README.md` for `top`, `end` and the switch, `docs/ARCHITECTURE.md`, `docs/PRIVACY.md` on what thermi reads of other processes, the projects' READMEs and `AGENTS.md`'s map.
 - [x] T9. ADR 0039 accepted, this spec `approved` with T1's tests, and its budget set.
+
+## B7. thermi's own row
+
+- [x] T10. thermi's row opens at first to its parts, on the owner's ask of 2026-12-20: Core's `ProcessView` joins thermi's programs and names each process's part, the settings window's from its own process, which `WindowProcesses` gives; their texts in every translation; the page draws the parts inside the row, open at first, which `TheBusiestAreListedSortedAndEnded` shows; and "The busiest processes" of `docs/RELEASES.md` looks at them on each OS (R16).

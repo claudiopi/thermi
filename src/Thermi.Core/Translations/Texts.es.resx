@@ -3543,6 +3543,25 @@
   <data name="KeptFromEnd.NotYours" xml:space="preserve">
     <value>De otro usuario o de un administrador</value>
   </data>
+  <data name="ThermiPart.Overlay" xml:space="preserve">
+    <value>Overlay</value>
+    <comment>The word thermi's Spanish uses for it everywhere.</comment>
+  </data>
+  <data name="ThermiPart.Window" xml:space="preserve">
+    <value>Ventana de ajustes</value>
+  </data>
+  <data name="ThermiPart.Sensors" xml:space="preserve">
+    <value>Servicio de sensores</value>
+  </data>
+  <data name="ThermiPart.Elevated" xml:space="preserve">
+    <value>Servicio de administrador</value>
+  </data>
+  <data name="ThermiPart.Cli" xml:space="preserve">
+    <value>thermi-cli, para agentes</value>
+  </data>
+  <data name="ProcessText.ThermiWindowCloses" xml:space="preserve">
+    <value>Termina al cerrar esta ventana</value>
+  </data>
   <data name="KeptFromEnd.ServesAnApp" xml:space="preserve">
     <value>Termina con la app a la que sirve</value>
   </data>

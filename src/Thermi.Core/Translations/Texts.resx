@@ -3486,6 +3486,24 @@
   <data name="KeptFromEnd.NotYours" xml:space="preserve">
     <value>Another user's or an administrator's</value>
   </data>
+  <data name="ThermiPart.Overlay" xml:space="preserve">
+    <value>Overlay</value>
+  </data>
+  <data name="ThermiPart.Window" xml:space="preserve">
+    <value>Settings window</value>
+  </data>
+  <data name="ThermiPart.Sensors" xml:space="preserve">
+    <value>Sensor service</value>
+  </data>
+  <data name="ThermiPart.Elevated" xml:space="preserve">
+    <value>Administrator's service</value>
+  </data>
+  <data name="ThermiPart.Cli" xml:space="preserve">
+    <value>thermi-cli, for agents</value>
+  </data>
+  <data name="ProcessText.ThermiWindowCloses" xml:space="preserve">
+    <value>Ends when this window closes</value>
+  </data>
   <data name="KeptFromEnd.ServesAnApp" xml:space="preserve">
     <value>Ends with the app it serves</value>
   </data>

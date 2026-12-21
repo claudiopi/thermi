@@ -80,4 +80,7 @@ public enum ProcessText
 
     /// <summary>Why the programs under <see cref="ProcessesKept"/> offer no End.</summary>
     ProcessesKeptHint,
+
+    /// <summary>What thermi's settings window part says, as its web view's processes end with it.</summary>
+    ThermiWindowCloses,
 }

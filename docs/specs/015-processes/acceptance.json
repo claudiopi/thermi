@@ -77,6 +77,13 @@
       "description": "Given the busiest page, when C# names the OS's own monitor and when it names none, then the page offers a button by the monitor's name that opens it, and none where none is found.",
       "check": "ThePageOpensTheOsMonitor",
       "passes": true
+    },
+    {
+      "id": "A12",
+      "covers": ["R16"],
+      "description": "Given the processes recorded on Windows, Linux and a Mac with thermi's overlay, its sensor service and thermi-cli, and the settings window added with its web view's processes, when the page's side lists them for a table of: WebView2's processes, WebKitGTK's in its sandbox, and a Mac's app whose web view runs in WebKit's services, then thermi is one row among those the person may not end, whose parts are the overlay, the settings window with its web view's processes, the sensor service with its children and thermi-cli, each with its own processes' CPU and memory, and WebKit's services are no part of it.",
+      "check": "ThermisRowOpensToItsParts",
+      "passes": true
     }
   ]
 }
