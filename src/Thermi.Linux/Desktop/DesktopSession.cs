@@ -20,7 +20,10 @@ internal enum SurfaceKind
     /// <summary>A Wayland compositor with neither, and no X server to fall back on: nothing shows, and thermi says why.</summary>
     None,
 
-    /// <summary>A Wayland compositor other than GNOME's where gtk4-layer-shell is not installed, and no X server to fall back on: nothing shows, and thermi says why.</summary>
+    /// <summary>
+    /// A Wayland compositor other than GNOME's where gtk4-layer-shell is not installed, and no X server to fall back on:
+    /// nothing shows, and thermi says why.
+    /// </summary>
     NoLayerShell,
 
     /// <summary>GTK would not start, with no display or a broken one: no desktop is there to show anything on.</summary>
@@ -50,9 +53,9 @@ internal static class DesktopSession
 
     /// <summary>
     /// Starts what the overlay paints with, and says the session's surfaces: GNOME's extension, else GTK's display, Wayland
-    /// where its compositor serves one and X11 otherwise, or where it serves no layer surfaces and an X server runs beside
-    /// it. GTK starts here, gtk4-layer-shell loaded before it, as it must
-    /// be to take GTK's Wayland calls.
+    /// where its compositor serves one and X11 otherwise, X11 too where Wayland serves no layer surfaces and an X server
+    /// runs beside it, as Xwayland in ChromeOS's Linux. gtk4-layer-shell loads before GTK starts,
+    /// as it must to take GTK's Wayland calls.
     /// </summary>
     public static SurfaceKind Start()
     {
@@ -82,9 +85,7 @@ internal static class DesktopSession
         return wayland == SurfaceKind.Layer || !TakeX11(display) ? wayland : SurfaceKind.X11;
     }
 
-    // A compositor with no layer surfaces may run an X server beside it, as ChromeOS's Linux runs Xwayland, where windows
-    // kept above the others show as on any X11 desktop. Sway and Hyprland tile an X client's docks as any other window,
-    // so there the overlay would cover the screen.
+    // Sway and Hyprland tile an X client's docks as any other window, so there the overlay would cover the screen.
     private static bool TakeX11(Gdk.Display wayland)
     {
         if (Environment.GetEnvironmentVariable("SWAYSOCK") is { Length: > 0 }
