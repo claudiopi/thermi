@@ -990,5 +990,67 @@
       "count": 3,
       "uniques": 1
     }
+  ],
+  "2026-12-21": [
+    {
+      "path": "/claudiopi/thermi",
+      "title": "Overview",
+      "count": 99,
+      "uniques": 29
+    },
+    {
+      "path": "/claudiopi/thermi/releases",
+      "title": "/releases",
+      "count": 10,
+      "uniques": 4
+    },
+    {
+      "path": "/claudiopi/thermi/pulls",
+      "title": "/pulls",
+      "count": 9,
+      "uniques": 6
+    },
+    {
+      "path": "/claudiopi/thermi/releases/tag/v0.12.0",
+      "title": "/releases/tag/v0.12.0",
+      "count": 8,
+      "uniques": 6
+    },
+    {
+      "path": "/claudiopi/thermi/pulse",
+      "title": "/pulse",
+      "count": 6,
+      "uniques": 3
+    },
+    {
+      "path": "/claudiopi/thermi/releases/tag/v0.11.0",
+      "title": "/releases/tag/v0.11.0",
+      "count": 4,
+      "uniques": 4
+    },
+    {
+      "path": "/claudiopi/thermi/releases/tag/v0.9.4",
+      "title": "/releases/tag/v0.9.4",
+      "count": 4,
+      "uniques": 3
+    },
+    {
+      "path": "/claudiopi/thermi/stargazers",
+      "title": "/stargazers",
+      "count": 4,
+      "uniques": 1
+    },
+    {
+      "path": "/claudiopi/thermi/blob/main/docs/how-this-was-built.md",
+      "title": "/blob/main/docs/how-this-was-built.md",
+      "count": 3,
+      "uniques": 3
+    },
+    {
+      "path": "/claudiopi/thermi/network",
+      "title": "/network",
+      "count": 3,
+      "uniques": 2
+    }
   ]
 }
