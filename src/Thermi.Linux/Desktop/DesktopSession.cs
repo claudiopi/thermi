@@ -1,4 +1,6 @@
+using Thermi.Linux.Hyprland;
 using Thermi.Linux.LayerShell;
+using Thermi.Linux.Sway;
 
 namespace Thermi.Linux.Desktop;
 
@@ -11,13 +13,19 @@ internal enum SurfaceKind
     /// <summary>A Wayland compositor with layer surfaces: KDE Plasma, Sway, Hyprland and the other wlroots ones.</summary>
     Layer,
 
-    /// <summary>An X11 window manager, through windows kept above the others.</summary>
+    /// <summary>
+    /// An X11 window manager, through windows kept above the others; or an X server beside a Wayland compositor with no
+    /// layer surfaces, as in ChromeOS's Linux.
+    /// </summary>
     X11,
 
-    /// <summary>A Wayland compositor with neither: nothing shows, and thermi says why.</summary>
+    /// <summary>A Wayland compositor with neither, and no X server to fall back on: nothing shows, and thermi says why.</summary>
     None,
 
-    /// <summary>A Wayland compositor other than GNOME's where gtk4-layer-shell is not installed: nothing shows, and thermi says why.</summary>
+    /// <summary>
+    /// A Wayland compositor other than GNOME's where gtk4-layer-shell is not installed, and no X server to fall back on:
+    /// nothing shows, and thermi says why.
+    /// </summary>
     NoLayerShell,
 
     /// <summary>GTK would not start, with no display or a broken one: no desktop is there to show anything on.</summary>
@@ -46,9 +54,16 @@ internal static class DesktopSession
     }
 
     /// <summary>
+    /// Whether <see cref="Start"/> took an X server beside a Wayland compositor, whose session is still Wayland's: the X
+    /// server hears keys and sees windows only of its own clients.
+    /// </summary>
+    public static bool BesideWayland { get; private set; }
+
+    /// <summary>
     /// Starts what the overlay paints with, and says the session's surfaces: GNOME's extension, else GTK's display, Wayland
-    /// where its compositor serves one and X11 otherwise. GTK starts here, gtk4-layer-shell loaded before it, as it must
-    /// be to take GTK's Wayland calls.
+    /// where its compositor serves one and X11 otherwise, X11 too where Wayland serves no layer surfaces and an X server
+    /// runs beside it, as Xwayland in ChromeOS's Linux. gtk4-layer-shell loads before GTK starts,
+    /// as it must to take GTK's Wayland calls.
     /// </summary>
     public static SurfaceKind Start()
     {
@@ -74,7 +89,29 @@ internal static class DesktopSession
             return SurfaceKind.X11;
         }
 
-        return !layer ? SurfaceKind.NoLayerShell : LayerShellLibrary.Supported() ? SurfaceKind.Layer : SurfaceKind.None;
+        var wayland = !layer ? SurfaceKind.NoLayerShell : LayerShellLibrary.Supported() ? SurfaceKind.Layer : SurfaceKind.None;
+        return wayland == SurfaceKind.Layer || !TakeX11(display) ? wayland : SurfaceKind.X11;
+    }
+
+    // Sway and Hyprland tile an X client's docks as any other window, so there the overlay would cover the screen.
+    private static bool TakeX11(Gdk.Display wayland)
+    {
+        if (SwayApps.Find() is not null || HyprlandApps.Find() is not null)
+        {
+            return false;
+        }
+
+#pragma warning disable CA2000 // GTK's default display, which lives as long as the process.
+        if (Environment.GetEnvironmentVariable("DISPLAY") is not { Length: > 0 } name || Gdk.Display.Open(name) is not { } x11)
+#pragma warning restore CA2000
+        {
+            return false;
+        }
+
+        Gdk.DisplayManager.Get().SetDefaultDisplay(x11);
+        wayland.Close();
+        BesideWayland = true;
+        return true;
     }
 
     /// <summary>

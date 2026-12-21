@@ -50,7 +50,8 @@ internal sealed class ThermiDesk : IDisposable
         else
         {
             Tray = new DesktopTray(new StatusNotifierIcons(bus, _objects, parts.Log, parts.Pointer, parts.Time), tray);
-            IHotkeyGrab grab = start.Kind == SurfaceKind.X11
+            // Beside Wayland, an X server hears a key only while one of its own windows has the focus.
+            IHotkeyGrab grab = start.Kind == SurfaceKind.X11 && !DesktopSession.BesideWayland
                 ? new X11Hotkeys(parts.Log)
                 : new PortalHotkeys(() => Texts.For(parts.Settings.Config.Language, CultureInfo.CurrentUICulture), parts.Log);
             Hotkeys = new DesktopHotkeys(grab, keys);

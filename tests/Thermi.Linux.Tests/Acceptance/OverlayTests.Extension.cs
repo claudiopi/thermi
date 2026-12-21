@@ -6,7 +6,10 @@ using Thermi.Core.Bridge;
 using Thermi.Core.Settings;
 using Thermi.Linux.Agents;
 using Thermi.Linux.Gnome;
+using Thermi.Linux.Overlay;
 using Thermi.Linux.Tests.Desktops;
+using Thermi.Linux.Tests.Desktops.X11;
+using Thermi.Linux.Tests.Frames;
 
 namespace Thermi.Linux.Tests.Acceptance;
 
@@ -319,14 +322,15 @@ public sealed partial class OverlayTests
     // Weston offers neither the extension nor layer surfaces: thermi shows nothing, says why in one notice, and not again
     // the next time it starts. A start with no notices to say it on says nothing, so the next says it; one whose GTK cannot
     // start, with no display, is no desktop without surfaces, and says nothing of them. Its unit does not start it again.
+    // Weston's DISPLAY names no X server until the test starts one.
     private static async Task NeitherSurfaceShowsAsync(TestDesktop desktop, CancellationToken cancel)
     {
         await desktop.WriteSettingsAsync(ThermiConfig.New, cancel);
-        async Task EndsAsync(Dictionary<string, string>? variables)
+        async Task EndsAsync(Dictionary<string, string>? variables, int code = OverlayStart.CannotShowCode)
         {
             var thermi = await desktop.Session.StartAsync(Built.Program("thermi"), [], variables, cancel);
             await thermi.WaitForExitAsync(cancel);
-            Assert.NotEqual(0, thermi.ExitCode);
+            Assert.Equal(code, thermi.ExitCode);
         }
 
         // Failed, with no start pending, where a restart would wait in auto-restart.
@@ -334,7 +338,7 @@ public sealed partial class OverlayTests
         await (await units.StartWaitingAsync(cancel)).WaitForExitAsync(cancel);
         Assert.Equal("failed", await units.SystemctlAsync(["show", "-p", "SubState", "--value", "thermi.service"], cancel));
         var notices = await NoticeWatch.StartAsync(desktop, cancel);
-        await EndsAsync(new Dictionary<string, string> { ["WAYLAND_DISPLAY"] = "", ["DISPLAY"] = "" });
+        await EndsAsync(new Dictionary<string, string> { ["WAYLAND_DISPLAY"] = "", ["DISPLAY"] = "" }, 1);
         await notices.SyncAsync(cancel);
         var noDisplay = notices.Count("no-overlay");
         for (var start = 0; start < 2; start++)
@@ -344,5 +348,29 @@ public sealed partial class OverlayTests
 
         await notices.SyncAsync(cancel);
         Assert.Equal((0, 1), (noDisplay, notices.Count("no-overlay")));
+
+        // With an X server on its DISPLAY too, as Xwayland in ChromeOS's Linux, the overlay shows there, through X11.
+        // Not where Sway or Hyprland runs, which tile an X client's docks and would make it cover the screen.
+        await XServers.StartXvfbAsync(desktop.Session, [Monitor], cancel);
+        var sway = Path.Combine(desktop.Session.RuntimeFolder, "sway-ipc.sock");
+        await File.WriteAllTextAsync(sway, "", cancel);
+        await EndsAsync(new Dictionary<string, string> { ["SWAYSOCK"] = sway });
+        File.Delete(sway);
+        await TiledByHyprlandAsync(desktop.Session, EndsAsync, cancel);
+        var shown = await desktop.ShowThermiAsync([], cancel);
+        shown.Kill();
+        await shown.WaitForExitAsync(cancel);
+    }
+
+    // A Hyprland that runs, as thermi finds one: its instance's folder, whose lock names a process called Hyprland.
+    private static async Task TiledByHyprlandAsync(OwnSession session, Func<Dictionary<string, string>?, int, Task> ends, CancellationToken cancel)
+    {
+        var hyprland = await DesktopSocketTests.RunningAsAsync(session, "Hyprland", cancel);
+        var instance = Directory.CreateDirectory(Path.Combine(session.RuntimeFolder, "hypr", "tiled")).FullName;
+        await File.WriteAllTextAsync(Path.Combine(instance, "hyprland.lock"), $"{hyprland.Id}\nwayland-1\n", cancel);
+        await ends(null, OverlayStart.CannotShowCode);
+        hyprland.Kill();
+        await hyprland.WaitForExitAsync(cancel);
+        Directory.Delete(instance, recursive: true);
     }
 }
