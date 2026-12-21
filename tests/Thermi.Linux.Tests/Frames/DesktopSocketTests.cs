@@ -169,7 +169,7 @@ public sealed partial class DesktopSocketTests
     }
 
     // A script runs under the name it is given, as the compositor would, and says it runs once it does.
-    private static async Task<SessionProcess> RunningAsAsync(OwnSession session, string name, CancellationToken cancel)
+    internal static async Task<SessionProcess> RunningAsAsync(OwnSession session, string name, CancellationToken cancel)
     {
         var program = Path.Combine(session.RuntimeFolder, name);
         await File.WriteAllTextAsync(program, "#!/bin/sh\necho running\nsleep 999 &\nwait\n", cancel);

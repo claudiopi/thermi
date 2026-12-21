@@ -1,4 +1,6 @@
+using Thermi.Linux.Hyprland;
 using Thermi.Linux.LayerShell;
+using Thermi.Linux.Sway;
 
 namespace Thermi.Linux.Desktop;
 
@@ -52,6 +54,12 @@ internal static class DesktopSession
     }
 
     /// <summary>
+    /// Whether <see cref="Start"/> took an X server beside a Wayland compositor, whose session is still Wayland's: the X
+    /// server hears keys and sees windows only of its own clients.
+    /// </summary>
+    public static bool BesideWayland { get; private set; }
+
+    /// <summary>
     /// Starts what the overlay paints with, and says the session's surfaces: GNOME's extension, else GTK's display, Wayland
     /// where its compositor serves one and X11 otherwise, X11 too where Wayland serves no layer surfaces and an X server
     /// runs beside it, as Xwayland in ChromeOS's Linux. gtk4-layer-shell loads before GTK starts,
@@ -88,8 +96,7 @@ internal static class DesktopSession
     // Sway and Hyprland tile an X client's docks as any other window, so there the overlay would cover the screen.
     private static bool TakeX11(Gdk.Display wayland)
     {
-        if (Environment.GetEnvironmentVariable("SWAYSOCK") is { Length: > 0 }
-            || Environment.GetEnvironmentVariable("HYPRLAND_INSTANCE_SIGNATURE") is { Length: > 0 })
+        if (SwayApps.Find() is not null || HyprlandApps.Find() is not null)
         {
             return false;
         }
@@ -103,6 +110,7 @@ internal static class DesktopSession
 
         Gdk.DisplayManager.Get().SetDefaultDisplay(x11);
         wayland.Close();
+        BesideWayland = true;
         return true;
     }
 

@@ -60,6 +60,8 @@ internal static class OverlayStart
         games.Apps = kind switch
         {
             SurfaceKind.Shell => new ShellApps(bus, processes, trace.Time),
+            // Beside KWin's Wayland, Xwayland sees only its own clients' windows, and KWin tells them all.
+            SurfaceKind.X11 when DesktopSession.BesideWayland && KWinApps.Runs(bus) => new KWinApps(bus, processes, trace.Time, log),
             SurfaceKind.X11 when Gdk.Display.GetDefault() is { } display => new X11FrontApps(display, processes),
             SurfaceKind.Layer when KWinApps.Runs(bus) => new KWinApps(bus, processes, trace.Time, log),
             // Hyprland's is found only while it runs, and a SWAYSOCK systemd kept from a Sway on another seat may remain.

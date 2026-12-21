@@ -68,7 +68,7 @@ thermi runs on Linux, all of it but FPS, which spec 007 adds: a service reads th
 
 - R20. thermi's icon and the items' tray icons of spec 002 show on every desktop: in GNOME's top bar through the extension, and elsewhere in the desktop's tray as StatusNotifierItems, with the same menus, values and colors, and kept across restarts.
   Exception: Off GNOME the icons show only where a StatusNotifier tray runs, as Plasma's does; on Sway, Xfce, MATE and Cinnamon it takes a bar or panel with one. GNOME's top bar shows no tooltips, so there an icon's hottest value and what it hides are its screen reader's name alone.
-- R21. The four hotkeys of spec 002 work on every desktop: through the extension on GNOME, through the desktop's GlobalShortcuts portal on KDE Plasma and Hyprland, which asks the person once, and by grabbing the keys on X11. A combination another program holds is refused as on Windows.
+- R21. The four hotkeys of spec 002 work on every desktop: through the extension on GNOME, through the desktop's GlobalShortcuts portal on KDE Plasma and Hyprland, which asks the person once, and by grabbing the keys on X11, but through the portal where thermi shows through an X server beside a Wayland compositor, which hears only the keys sent to its own windows. A combination another program holds is refused as on Windows.
   Exception: Sway offers no GlobalShortcuts portal, and Wayland lets no program grab keys, so on Sway thermi takes no hotkey and refuses them all.
 - R22. thermi's notices, "Notify me when critical" and the extension's, are the desktop's own notifications, and their buttons do what they do on Windows.
 
