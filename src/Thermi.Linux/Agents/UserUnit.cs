@@ -42,7 +42,8 @@ internal sealed class UserUnit(TimeProvider time, string systemctl = UserUnit.Sy
         }
     }
 
-    /// <summary>Where <see cref="EnableOnceAsync"/> marks that it turned start at sign-in on: beside the settings.</summary>
+    /// <summary>Where <see cref="EnableOnceAsync"/> marks that it turned start at sign-in on: beside the settings.
+    /// The packages' postremove.sh removes it by this name.</summary>
     public static string Marker { get; } = Path.Combine(Path.GetDirectoryName(ConfigStore.DefaultPath)!, "start-at-sign-in");
 
     /// <summary>

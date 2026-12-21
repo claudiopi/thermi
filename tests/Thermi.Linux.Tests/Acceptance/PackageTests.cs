@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json.Nodes;
+using Thermi.Linux.Agents;
 
 namespace Thermi.Linux.Tests.Acceptance;
 
@@ -37,6 +38,8 @@ public sealed partial class PackageTests
 
     // The person's own: the link that starts the overlay at sign-in, and the extension the Shell installs for them.
     private const string StartsAtSignIn = "/home/person/.config/systemd/user/graphical-session.target.wants/thermi.service";
+    // Beside the settings, that thermi's first start turned start at sign-in on, which it does once.
+    private static readonly string TurnedOn = $"/home/person/.config/thermi/{Path.GetFileName(UserUnit.Marker)}";
     private const string Extension = "/home/person/.local/share/gnome-shell/extensions/thermi@claudiopi.github.io";
 
     private const string SignInEntry = "/etc/xdg/autostart/io.github.claudiopi.thermi-sign-in.desktop";
@@ -162,9 +165,11 @@ public sealed partial class PackageTests
         // The overlay as the window starts it where no graphical session came, as on Xfce or Sway: a unit of its own, which
         // a removal stops as it does thermi.service, never left running on deleted files.
         await pc.MustAsync($"{Lingers} && systemd-run --user --machine=person@ --unit={Fallback} /usr/bin/sleep infinity", cancel);
-        // What thermi makes in the person's home: start at sign-in turned on, and the extension the Shell installed from
-        // extensions.gnome.org; a reinstall, as an update or a downgrade, keeps both.
-        await pc.MustAsync($"systemctl --user --machine=person@ enable thermi.service && su person -c 'mkdir -p {Extension}'", cancel);
+        // What thermi makes in the person's home: start at sign-in turned on, with its mark, and the extension the Shell
+        // installed from extensions.gnome.org; a reinstall, as an update or a downgrade, keeps them.
+        await pc.MustAsync(
+            $"systemctl --user --machine=person@ enable thermi.service && su person -c 'mkdir -p {Extension} ~/.config/thermi && touch {TurnedOn}'",
+            cancel);
         // Reinstalled as the service ends by itself, whose socket the post-install starts again.
         await pc.MustAsync(Ending, cancel);
         await pc.MustAsync(tool.Reinstall(), cancel);
@@ -177,20 +182,21 @@ public sealed partial class PackageTests
         var trusted = await pc.RunAsync("stat -c %U /usr/lib/thermi/thermi-frames.owner", cancel);
         // What the packages put on the PC, both programs and the one runtime they share, in MB.
         var installed = await pc.MustAsync("du -sm /usr/lib/thermi | cut -f1", cancel);
-        var made = await pc.RunAsync($"ls -d {StartsAtSignIn} {Extension}", cancel);
+        var made = await pc.RunAsync($"ls -d {StartsAtSignIn} {TurnedOn} {Extension}", cancel);
         // Installed again once what the package tool downloaded is gone, from the libraries on the PC alone.
         await pc.MustAsync(tool.Remove(), cancel);
         var left = await pc.RunAsync("systemctl is-active thermi-sensors.socket thermi-sensors.service || true; pgrep -x thermi-sensors || true", cancel);
         var fallback = await pc.RunAsync($"systemctl --user --machine=person@ is-active {Fallback}", cancel);
         var signIn = await pc.RunAsync($"ls {SignInEntry} {SwaySignIn}", cancel);
-        var unmade = await pc.RunAsync($"ls -d {StartsAtSignIn} {Extension} 2>/dev/null || true", cancel);
+        var unmade = await pc.RunAsync($"ls -d {StartsAtSignIn} {TurnedOn} {Extension} 2>/dev/null || true", cancel);
         await pc.ForgetDownloadsAsync(cancel);
         await pc.MustAsync(tool.InstallDesktop(offline: true), cancel);
         // Installed again after a removal, which left apt its files' record, the socket listens as on a first install.
         var listens = await pc.RunAsync("systemctl is-active thermi-sensors.socket", cancel);
-        await pc.MustAsync("mkdir -p /home/person/.config/thermi && echo '{}' > /home/person/.config/thermi/config.json", cancel);
+        // The settings, and the first start's mark with no link beside it: start at sign-in as the person turned it off.
+        await pc.MustAsync($"su person -c 'mkdir -p ~/.config/thermi && echo {{}} > ~/.config/thermi/config.json && touch {TurnedOn}'", cancel);
         await pc.MustAsync(tool.Purge(), cancel);
-        var kept = await pc.RunAsync("cat /home/person/.config/thermi/config.json", cancel);
+        var kept = await pc.RunAsync($"cat /home/person/.config/thermi/config.json && ls {TurnedOn}", cancel);
         var linked = await pc.RunAsync("ls /etc/systemd/system/sockets.target.wants/thermi-sensors.socket", cancel);
 
         Assert.Equal("lo", reached.Out.Trim());
@@ -230,8 +236,9 @@ public sealed partial class PackageTests
         Assert.True(arm64.Exit == 0, $"No arm64 package of the same version: {arm64.Error}");
         Assert.True(profile.Exit == 0, $"thermi's AppArmor profile: {profile.Out}{profile.Error}");
         Assert.True(metainfo.Exit == 0, $"thermi's AppStream metainfo: {metainfo.Out}{metainfo.Error}");
-        // A purge, or a removal where the package manager has none, leaves each person's settings and no socket to listen.
-        Assert.Equal("{}", kept.Out.Trim());
+        // A purge, or a removal where the package manager has none, leaves each person's settings, their own turning start
+        // at sign-in off too, and no socket to listen.
+        Assert.Equal($"{{}}\n{TurnedOn}", kept.Out.Trim());
         Assert.NotEqual(0, linked.Exit);
     }
 

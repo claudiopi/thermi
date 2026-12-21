@@ -1,14 +1,15 @@
 #!/bin/sh
 # On a removal alone, not an update or a reinstall: the sign-in link and the GNOME Shell extension in each home go, which
-# would load with nothing to show. Each is removed as its owner (runuser), so a symlink planted in a home cannot redirect
-# root. Settings and logs stay: a package never reaches into a home.
+# would load with nothing to show, and with the link the mark that thermi's first start made it (UserUnit.Marker), or thermi
+# installed again would not make it. Each is removed as its owner (runuser), so a symlink planted in a home cannot redirect
+# root. Settings and logs stay, and a mark with no link: the person turned start at sign-in off.
 set -e
 if [ "$1" = remove ] || [ "$1" = purge ] || [ "$1" = 0 ]; then
     getent passwd | while IFS=: read -r user _ uid _ _ home _; do
         [ "$uid" -ge 1000 ] && [ -d "$home" ] || continue
         link="$home/.config/systemd/user/graphical-session.target.wants/thermi.service"
         if [ -L "$link" ] && [ "$(readlink "$link")" = /usr/lib/systemd/user/thermi.service ]; then
-            runuser -u "$user" -- rm -f -- "$link" 2>/dev/null || true
+            runuser -u "$user" -- rm -f -- "$link" "$home/.config/thermi/start-at-sign-in" 2>/dev/null || true
         fi
         extension="$home/.local/share/gnome-shell/extensions/thermi@claudiopi.github.io"
         if [ -d "$extension" ] && [ ! -L "$extension" ]; then
