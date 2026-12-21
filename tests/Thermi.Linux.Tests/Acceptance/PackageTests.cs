@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json.Nodes;
+using Thermi.Linux.Agents;
 
 namespace Thermi.Linux.Tests.Acceptance;
 
@@ -38,7 +39,7 @@ public sealed partial class PackageTests
     // The person's own: the link that starts the overlay at sign-in, and the extension the Shell installs for them.
     private const string StartsAtSignIn = "/home/person/.config/systemd/user/graphical-session.target.wants/thermi.service";
     // Beside the settings, that thermi's first start turned start at sign-in on, which it does once.
-    private const string TurnedOn = "/home/person/.config/thermi/start-at-sign-in";
+    private static readonly string TurnedOn = $"/home/person/.config/thermi/{Path.GetFileName(UserUnit.Marker)}";
     private const string Extension = "/home/person/.local/share/gnome-shell/extensions/thermi@claudiopi.github.io";
 
     private const string SignInEntry = "/etc/xdg/autostart/io.github.claudiopi.thermi-sign-in.desktop";
@@ -164,8 +165,8 @@ public sealed partial class PackageTests
         // The overlay as the window starts it where no graphical session came, as on Xfce or Sway: a unit of its own, which
         // a removal stops as it does thermi.service, never left running on deleted files.
         await pc.MustAsync($"{Lingers} && systemd-run --user --machine=person@ --unit={Fallback} /usr/bin/sleep infinity", cancel);
-        // What thermi makes in the person's home: start at sign-in turned on, and the extension the Shell installed from
-        // extensions.gnome.org; a reinstall, as an update or a downgrade, keeps both.
+        // What thermi makes in the person's home: start at sign-in turned on, with its mark, and the extension the Shell
+        // installed from extensions.gnome.org; a reinstall, as an update or a downgrade, keeps them.
         await pc.MustAsync(
             $"systemctl --user --machine=person@ enable thermi.service && su person -c 'mkdir -p {Extension} ~/.config/thermi && touch {TurnedOn}'",
             cancel);
