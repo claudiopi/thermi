@@ -219,7 +219,10 @@ function New-Inputs([string]$Stage, [string]$Files) {
         Write-Text (Get-Script $_.FullName) (Join-Path $Stage 'scripts' 'thermi-sensors' $_.Name) '755'
     }
     foreach ($step in $thermiSteps.GetEnumerator()) {
-        $parts = @(foreach ($script in $step.Value) { Get-Script (Join-Path $Files 'packaging' $script) })
+        $scripts = @($step.Value | ForEach-Object { Join-Path $Files 'packaging' $_ })
+        # A rollback's version may be from before the step, which its nfpm.yaml then does not name.
+        if (-not ($scripts | Where-Object { Test-Path $_ })) { continue }
+        $parts = @(foreach ($script in $scripts) { Get-Script $script })
         # One shell runs them in turn, so only the first keeps its shebang.
         $joined = for ($at = 0; $at -lt $parts.Count; $at++) { $at -eq 0 ? $parts[$at] : ($parts[$at] -replace '\A#![^\n]*\n', '') }
         Write-Text ($joined -join "`n") (Join-Path $Stage 'scripts' 'thermi' $step.Key) '755'
