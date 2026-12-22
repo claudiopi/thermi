@@ -39,7 +39,8 @@ public sealed class RunnerLossTests : IDisposable
 
     // A main run whose one Mac job found no runner; a pull request's where one Mac job found none and another failed its
     // tests, as it is and with GitHub's word of a lost runner on that one too, which ran its steps; the main run rerun
-    // already, its job with no word of a runner, and as a pull request's run a newer push stands for.
+    // already, its job with no word of a runner, and as a pull request's run a newer push stands for, which GitHub lists after
+    // it, as it did two of one second.
     // Rows: each a condition of a rerun, but the real failure as GitHub recorded it, which the owner asked for as the edge.
     [Theory]
     [InlineData("47158739001", Change.None, "🍎 Thermi.Tests on macOS")]
@@ -105,7 +106,7 @@ public sealed class RunnerLossTests : IDisposable
                 break;
             case Change.PullRequestPushedSince:
                 read["event"] = "pull_request";
-                read["newest"] = read["id"]!.GetValue<long>() + 1;
+                read["runs"] = new JsonArray(read["id"]!.GetValue<long>(), read["id"]!.GetValue<long>() + 1);
                 break;
             case Change.None:
             default:
