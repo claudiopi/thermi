@@ -76,10 +76,13 @@ public sealed partial class PackageTests
     private static readonly string Greeter = $"useradd -r -m -d /var/lib/greeter greeter && {Graphical("greeter", "/var/lib/greeter")}";
 
     // The person signed in to a desktop: logind's session of the class a person's has, through a PAM service of the test's
-    // own, as an image may lack login's, open once the unit runs its program, and their graphical session.
+    // own, as an image may lack login's, and their graphical session. The session is open once its program runs, which says
+    // so: systemd 255 never ends the start of a unit of PAM's that waits for it, as Type=exec does.
     private static readonly string SignsIn = $$"""
         printf 'auth required pam_permit.so\naccount required pam_permit.so\nsession required pam_systemd.so class=user\n' > /etc/pam.d/signs-in
-        systemd-run --quiet --unit=signed-in --uid=person -p PAMName=signs-in -p Type=exec /usr/bin/sleep infinity
+        mkfifo -m 666 /run/signs-in
+        systemd-run --quiet --uid=person -p PAMName=signs-in /bin/sh -c 'echo in > /run/signs-in; exec sleep infinity'
+        timeout 30 head -n 1 /run/signs-in
         {{Graphical("person", "/home/person")}}
         """.ReplaceLineEndings("\n");
 
