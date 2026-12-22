@@ -23,6 +23,7 @@ thermi runs in ChromeOS's Linux, Crostini, but shows little there:
 | What | Why |
 | --- | --- |
 | Install it from the Linux terminal, `sudo apt install ./thermi_amd64.deb` | ChromeOS no longer installs a `.deb` opened from Files. |
+| On an ARM Chromebook, `sudo apt install ./thermi_arm64.deb` | Each package is for one kind of processor: `dpkg --print-architecture`, in the same terminal, prints `amd64` or `arm64`, the one to take. |
 | Only the CPU's load and the memory of Linux's own VM | Crostini shows Linux none of the Chromebook's sensors: no temperatures, fans or voltages. |
 | The overlay is a plain window, not always on top | ChromeOS keeps no Linux window above the others, and places it itself. |
 | It does not start at sign-in | Linux starts only when you open one of its apps, and runs no autostart. |
