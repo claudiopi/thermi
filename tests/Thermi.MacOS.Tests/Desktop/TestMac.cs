@@ -237,21 +237,14 @@ internal sealed class TestMac : IAsyncDisposable
     public async Task MenuBarHidesAsync(bool hides, CancellationToken cancel)
     {
         await PreferAsync("write", "NSGlobalDomain", ["_HIHideMenuBar", "-bool", hides ? "true" : "false"], cancel).ConfigureAwait(false);
-        var script = Path.Combine(Session.Temporary, "menubar.js");
-        await File.WriteAllTextAsync(script, MenuBarChanged, cancel).ConfigureAwait(false);
-        await Session.RunAsync("osascript", ["-l", "JavaScript", script], cancel: cancel).ConfigureAwait(false);
+        await TellAsync([], cancel).ConfigureAwait(false);
     }
 
     /// <summary>
     /// What System Settings tells every app once the appearance changed, or with <paramref name="what"/> another of its
     /// looks, as the accent's colors, which AppKit reads them again on.
     /// </summary>
-    public async Task ThemeChangedAsync(CancellationToken cancel, string what = "AppleInterfaceThemeChangedNotification")
-    {
-        var script = Path.Combine(Session.Temporary, "menubar.js");
-        await File.WriteAllTextAsync(script, MenuBarChanged, cancel).ConfigureAwait(false);
-        await Session.RunAsync("osascript", ["-l", "JavaScript", script, what], cancel: cancel).ConfigureAwait(false);
-    }
+    public Task ThemeChangedAsync(CancellationToken cancel, string what = "AppleInterfaceThemeChangedNotification") => TellAsync([what], cancel);
 
     /// <summary>
     /// A preference of <paramref name="domain"/> written or deleted, as <c>defaults</c> takes <paramref name="verb"/> and
@@ -284,6 +277,11 @@ internal sealed class TestMac : IAsyncDisposable
             return Task.CompletedTask;
         });
         restores.Add(TellChangedAsync);
+        if (_preferences.Keys.Any(domain => domain != "com.apple.dock"))
+        {
+            restores.Add(() => TellAsync([], CancellationToken.None));
+        }
+
         if (_monitorWas is { } was)
         {
             restores.Add(() => MoveMonitorAsync([was], CancellationToken.None));
@@ -324,7 +322,7 @@ internal sealed class TestMac : IAsyncDisposable
         }
     }
 
-    // The Dock reads its preferences as it starts, and apps the appearance and the menu bar's hiding when the Mac says they changed.
+    // The Dock reads its preferences as it starts, and apps the appearance when the Mac says it changed.
     private async Task TellChangedAsync()
     {
         if (_preferences.ContainsKey("com.apple.dock"))
@@ -337,10 +335,15 @@ internal sealed class TestMac : IAsyncDisposable
             await Appearance.PutBackAsync(Session).ConfigureAwait(false);
             await Session.RunAsync("notifyutil", ["-p", "AppleInterfaceThemeChangedNotification"]).ConfigureAwait(false);
             await ThemeChangedAsync(CancellationToken.None).ConfigureAwait(false);
-            var script = Path.Combine(Session.Temporary, "menubar.js");
-            await File.WriteAllTextAsync(script, MenuBarChanged).ConfigureAwait(false);
-            await Session.RunAsync("osascript", ["-l", "JavaScript", script]).ConfigureAwait(false);
         }
+    }
+
+    // Every app told that a look changed, the menu bar's hiding where none is named.
+    private async Task TellAsync(string[] what, CancellationToken cancel)
+    {
+        var script = Path.Combine(Session.Temporary, "menubar.js");
+        await File.WriteAllTextAsync(script, MenuBarChanged, cancel).ConfigureAwait(false);
+        await Session.RunAsync("osascript", ["-l", "JavaScript", script, .. what], cancel: cancel).ConfigureAwait(false);
     }
 
     // The second monitor moved, and where it was.
