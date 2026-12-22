@@ -1,6 +1,6 @@
 {
-  "label": "CI",
   "color": "red",
   "schemaVersion": 1,
-  "message": "failing"
+  "message": "failing",
+  "label": "CI"
 }
