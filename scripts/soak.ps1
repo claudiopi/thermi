@@ -55,12 +55,13 @@ $share = 0.02
 # How many standard errors, or deviations, a change must pass to be more than the samples' scatter.
 $sure = 3
 $recent = 30
-# Private megabytes each part may hold once settled: on Windows measure.ps1's for each process; on Linux what the overlay
-# and the service held after 100 minutes on a 24-core PC, 84 and 65 MB, with a margin. Linux counts more as private than Windows: the JIT's
+# Private megabytes each part may hold once settled: on Windows measure.ps1's for each process; on Linux what each
+# held flat on a 24-core PC, with a margin: the overlay 84 MB after 100 minutes, and the service up to 76 in soaks of hours,
+# as it grows by a few MB at once, now and then, in its first hours, then holds. Linux counts more as private than Windows: the JIT's
 # code twice, as W^X maps it, and the libraries' pages it relocated.
 $budgets = @{
     Windows = @{ Overlay = 48; Service = 80; 'GPU process' = 48; 'CPU process' = 30 }
-    Linux = @{ Overlay = 92; Service = 72 }
+    Linux = @{ Overlay = 92; Service = 80 }
 }
 
 if ($IsWindows) {

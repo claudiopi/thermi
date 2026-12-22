@@ -27,4 +27,13 @@ Both programs run from one folder, `/usr/lib/thermi`: `thermi`, with `thermi-cli
 - The `.deb` of `thermi` goes from 41.6 MB to 10.5 on amd64, and from 39.4 to 9.7 on arm64; `thermi-sensors`' likewise.
 - A new use of reflection in the shared projects fails the build on every OS, not only on Linux: a type serialized must be in a context, and a type reached by name must say so with its annotations.
 - Tests run thermi untrimmed; the packages' tests and the release checks run the trimmed folder, so a path only reflection reached and no analyzer saw shows there. The MCP SDK was one: it reads each tool's parameters through JSON's reflection where its options hold no context for their types, which no analyzer warns of, so `thermi-cli mcp` gives it a context of thermi's own, and the packages' tests start it.
+- Trimming drops the code .NET ships compiled ahead: `System.Private.CoreLib.dll` goes from 15.6 MB to 3.1, and the JIT compiles what thermi runs of it. Measured on a busy 24-core PC, 0.12.0's service beside 0.12.1-beta.242's, each started by hand as the person, so its megabytes compare with the other's and not with the installed service's budget:
+
+  | The service | 0.12.0 | Trimmed |
+  | --- | --- | --- |
+  | Its socket appears, in three starts | after 58 to 129 ms | after 150 to 186 ms |
+  | Anonymous memory after 3 hours | 43 MB | 54 MB |
+  | All its private memory after 3 hours | 84 MB | 84 MB |
+
+  The JIT is the likely cause of the 11 MB, not a proven one, and the gap varies by run: in this one it was 7 MB within 3 minutes and 11 after a step in minute 105, and in another, of 6 minutes, about 1. The overlay's and the window's starts were not measured.
 - Attaching a debugger to an installed thermi needs those libraries put back by hand.
