@@ -107,6 +107,9 @@ public sealed partial class PackageTests
 
     private const string Lingers = "loginctl enable-linger person && systemctl start \"user@$(id -u person).service\"";
 
+    // When the overlay last started in the person's session, 0 for never.
+    private const string OverlayStarted = "systemctl --user --machine=person@ show -p ExecMainStartTimestampMonotonic --value thermi.service";
+
     // The user's own manager, kept running, with graphical-session.target active, which a unit of its own pulls in.
     // Its lines end as the shell reads them.
     private static string Graphical(string user, string home) => $$"""
@@ -179,6 +182,7 @@ public sealed partial class PackageTests
         // The overlay as the window starts it where no graphical session came, as on Xfce or Sway: a unit of its own, which
         // a removal stops as it does thermi.service, never left running on deleted files.
         await pc.MustAsync($"{Lingers} && systemd-run --user --machine=person@ --unit={Fallback} /usr/bin/sleep infinity", cancel);
+        await pc.MustAsync(SignsIn, cancel);
         // What thermi makes in the person's home: start at sign-in turned on, with its mark, and the extension the Shell
         // installed from extensions.gnome.org; a reinstall, as an update or a downgrade, keeps them.
         await pc.MustAsync(
@@ -187,6 +191,8 @@ public sealed partial class PackageTests
         // Reinstalled as the service ends by itself, whose socket the post-install starts again.
         await pc.MustAsync(Ending, cancel);
         await pc.MustAsync(tool.Reinstall(), cancel);
+        // Nor does it start the overlay for the person signed in, who may have closed it.
+        var closed = await pc.RunAsync(OverlayStarted, cancel);
         // What a person sees, which pacman, ignoring a failed install script, would not say.
         var relistens = await pc.RunAsync("systemctl is-active thermi-sensors.socket", cancel);
         var givenBack = await pc.RunAsync("cat /var/lib/thermi/given-back", cancel);
@@ -204,15 +210,19 @@ public sealed partial class PackageTests
         var signIn = await pc.RunAsync($"ls {SignInEntry} {SwaySignIn}", cancel);
         var unmade = await pc.RunAsync($"ls -d {StartsAtSignIn} {TurnedOn} {Extension} 2>/dev/null || true", cancel);
         await pc.ForgetDownloadsAsync(cancel);
-        await pc.MustAsync(SignsIn, cancel);
         await pc.MustAsync(tool.InstallDesktop(offline: true), cancel);
         // The overlay starts at once for the person signed in, as on a first install: the start that turns start at sign-in on.
-        var shown = await pc.RunAsync("systemctl --user --machine=person@ show -p ExecMainStartTimestampMonotonic --value thermi.service", cancel);
+        var shown = await pc.RunAsync(OverlayStarted, cancel);
         // Installed again after a removal, which left apt its files' record, the socket listens as on a first install.
         var listens = await pc.RunAsync("systemctl is-active thermi-sensors.socket", cancel);
         // The settings, and the first start's mark with no link beside it: start at sign-in as the person turned it off.
-        await pc.MustAsync("systemctl --user --machine=person@ disable --now thermi.service", cancel);
+        // Stopped before, as its first start may turn it on still.
+        await pc.MustAsync("systemctl --user --machine=person@ stop thermi.service && systemctl --user --machine=person@ disable thermi.service", cancel);
         await pc.MustAsync($"su person -c 'mkdir -p ~/.config/thermi && echo {{}} > ~/.config/thermi/config.json && touch {TurnedOn}'", cancel);
+        // The next update is one again, which starts nothing.
+        var exited = await pc.RunAsync(OverlayStarted, cancel);
+        await pc.MustAsync(tool.Reinstall(), cancel);
+        var updated = await pc.RunAsync(OverlayStarted, cancel);
         await pc.MustAsync(tool.Purge(), cancel);
         var kept = await pc.RunAsync($"cat /home/person/.config/thermi/config.json && ls {TurnedOn}", cancel);
         var linked = await pc.RunAsync("ls /etc/systemd/system/sockets.target.wants/thermi-sensors.socket", cancel);
@@ -250,7 +260,10 @@ public sealed partial class PackageTests
         Assert.True(made.Exit == 0, $"A reinstall took away what thermi made in the home: {made.Error}");
         Assert.Equal("", unmade.Out.Trim());
         Assert.Equal("active", listens.Out.Trim());
+        Assert.Equal("0", closed.Out.Trim());
         Assert.NotEqual(0, long.Parse(shown.Out.Trim(), CultureInfo.InvariantCulture));
+        // systemd forgets a unit that ended and nothing names, so when it last started may be gone.
+        Assert.Contains(updated.Out.Trim(), new[] { "0", exited.Out.Trim() });
         Assert.True(signed.Exit == 0, $"No signed repository of thermi's: {signed.Error}");
         Assert.True(arm64.Exit == 0, $"No arm64 package of the same version: {arm64.Error}");
         Assert.True(profile.Exit == 0, $"thermi's AppArmor profile: {profile.Out}{profile.Error}");
@@ -276,8 +289,9 @@ public sealed partial class PackageTests
         // The build and a newer one, each published as the release workflow publishes a version from the packages it packed:
         // the build as a release is, to both channels, and the newer one as a merge is, to beta, then promoted.
         var (first, next) = (Built.PackedVersion(Built.Packages), Built.PackedVersion(Built.Newer));
-        await levers.RunAsync(["publish", first, "--channel", "stable"], cancel);
-        await levers.RunAsync(["publish", first, "--channel", "beta"], cancel);
+        var earlier = await levers.PackedEarlierAsync(cancel);
+        await levers.RunAsync(["publish", first, "--channel", "stable"], cancel, earlier);
+        await levers.RunAsync(["publish", first, "--channel", "beta"], cancel, earlier);
         levers.Snapshot();
         // The first version from the channel's own files, which adds the repository, then pointed at the channel the test serves.
         // What the test runs is installed before, as an install once the repository is added answers yes to its key for dnf.
