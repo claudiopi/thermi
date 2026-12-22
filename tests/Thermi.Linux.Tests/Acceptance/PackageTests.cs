@@ -72,15 +72,15 @@ public sealed partial class PackageTests
 
     private const long DownloadBudget = 12_000_000;
 
-    // A system user with a graphical session of its own, as GDM's login screen runs one as gdm: its user manager, kept
-    // running, has graphical-session.target active, which a unit of its own pulls in. Its lines end as the shell reads them.
-    private static readonly string Greeter = """
-        useradd -r -m -d /var/lib/greeter greeter && mkdir -p /var/lib/greeter/.config/systemd/user
-        printf '[Unit]\nWants=graphical-session.target\n[Service]\nType=oneshot\nRemainAfterExit=yes\nExecStart=/bin/true\n' \
-            > /var/lib/greeter/.config/systemd/user/greeter-session.service
-        chown -R greeter /var/lib/greeter && loginctl enable-linger greeter && systemctl start "user@$(id -u greeter).service"
-        systemctl --user --machine=greeter@ start greeter-session.service
-        systemctl --user --machine=greeter@ is-active graphical-session.target
+    // A system user with a graphical session of its own, as GDM's login screen runs one as gdm.
+    private static readonly string Greeter = $"useradd -r -m -d /var/lib/greeter greeter && {Graphical("greeter", "/var/lib/greeter")}";
+
+    // The person signed in to a desktop: logind's session of the class a person's has, through a PAM service of the test's
+    // own, as an image may lack login's, open once the unit runs its program, and their graphical session.
+    private static readonly string SignsIn = $$"""
+        printf 'auth required pam_permit.so\naccount required pam_permit.so\nsession required pam_systemd.so class=user\n' > /etc/pam.d/signs-in
+        systemd-run --quiet --unit=signed-in --uid=person -p PAMName=signs-in -p Type=exec /usr/bin/sleep infinity
+        {{Graphical("person", "/home/person")}}
         """.ReplaceLineEndings("\n");
 
     // The service as it ends by itself 10 s after its last client: its process gone, the fans still to be given back, which
@@ -103,6 +103,17 @@ public sealed partial class PackageTests
     private const string Fallback = "thermi-overlay.service";
 
     private const string Lingers = "loginctl enable-linger person && systemctl start \"user@$(id -u person).service\"";
+
+    // The user's own manager, kept running, with graphical-session.target active, which a unit of its own pulls in.
+    // Its lines end as the shell reads them.
+    private static string Graphical(string user, string home) => $$"""
+        mkdir -p {{home}}/.config/systemd/user
+        printf '[Unit]\nWants=graphical-session.target\n[Service]\nType=oneshot\nRemainAfterExit=yes\nExecStart=/bin/true\n' \
+            > {{home}}/.config/systemd/user/desktop-session.service
+        chown -R {{user}} {{home}} && loginctl enable-linger {{user}} && systemctl start "user@$(id -u {{user}}).service"
+        systemctl --user --machine={{user}}@ daemon-reload && systemctl --user --machine={{user}}@ start desktop-session.service
+        systemctl --user --machine={{user}}@ is-active graphical-session.target
+        """.ReplaceLineEndings("\n");
 
     public enum Distribution
     {
@@ -190,10 +201,14 @@ public sealed partial class PackageTests
         var signIn = await pc.RunAsync($"ls {SignInEntry} {SwaySignIn}", cancel);
         var unmade = await pc.RunAsync($"ls -d {StartsAtSignIn} {TurnedOn} {Extension} 2>/dev/null || true", cancel);
         await pc.ForgetDownloadsAsync(cancel);
+        await pc.MustAsync(SignsIn, cancel);
         await pc.MustAsync(tool.InstallDesktop(offline: true), cancel);
+        // The overlay starts at once for the person signed in, as on a first install: the start that turns start at sign-in on.
+        var shown = await pc.RunAsync("systemctl --user --machine=person@ show -p ExecMainStartTimestampMonotonic --value thermi.service", cancel);
         // Installed again after a removal, which left apt its files' record, the socket listens as on a first install.
         var listens = await pc.RunAsync("systemctl is-active thermi-sensors.socket", cancel);
         // The settings, and the first start's mark with no link beside it: start at sign-in as the person turned it off.
+        await pc.MustAsync("systemctl --user --machine=person@ disable --now thermi.service", cancel);
         await pc.MustAsync($"su person -c 'mkdir -p ~/.config/thermi && echo {{}} > ~/.config/thermi/config.json && touch {TurnedOn}'", cancel);
         await pc.MustAsync(tool.Purge(), cancel);
         var kept = await pc.RunAsync($"cat /home/person/.config/thermi/config.json && ls {TurnedOn}", cancel);
@@ -232,6 +247,7 @@ public sealed partial class PackageTests
         Assert.True(made.Exit == 0, $"A reinstall took away what thermi made in the home: {made.Error}");
         Assert.Equal("", unmade.Out.Trim());
         Assert.Equal("active", listens.Out.Trim());
+        Assert.NotEqual(0, long.Parse(shown.Out.Trim(), CultureInfo.InvariantCulture));
         Assert.True(signed.Exit == 0, $"No signed repository of thermi's: {signed.Error}");
         Assert.True(arm64.Exit == 0, $"No arm64 package of the same version: {arm64.Error}");
         Assert.True(profile.Exit == 0, $"thermi's AppArmor profile: {profile.Out}{profile.Error}");
