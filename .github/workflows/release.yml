@@ -184,6 +184,7 @@ jobs:
         with:
           name: build-${{ matrix.processor }}
           path: artifacts/release/${{ matrix.processor }}
+          retention-days: 3
 
   # On Living: every executable thermi builds is signed, then the catalog is made over the signed files and signed too, so
   # a version runs only with every file thermi shipped.
@@ -229,6 +230,7 @@ jobs:
         with:
           name: zip-${{ matrix.processor }}
           path: zips
+          retention-days: 3
 
   # The release's MSIs, built from the signed files, then signed on Living themselves, for people to install by hand.
   msi:
@@ -266,6 +268,7 @@ jobs:
         with:
           name: msi-${{ matrix.processor }}
           path: msi
+          retention-days: 3
 
   sign-msi:
     needs: msi
@@ -324,6 +327,7 @@ jobs:
           path: |
             out/*.dmg
             out/*.zip
+          retention-days: 3
           if-no-files-found: error
 
   # Windows' zips and MSIs and the Mac's app get build provenance; Windows' zips and the LGPL sources go up first, and

@@ -298,7 +298,7 @@ Revoke it on both channels, as above. From then on every manifest takes only the
 
 1. Run `keys --out <a new, empty folder>`: it never writes over a key. Keep only its `release` pair; the backup pair stays the one every PC trusts.
 2. Put the new private key in `THERMI_UPDATES_KEY` and its public one in `THERMI_UPDATES_RELEASE_PUB`, and merge. The run's publish refuses, since the channel is revoked.
-3. Download the run's `zip-*` artifacts, and its `msi-*` ones for stable. On your PC run `scripts/channel-sync.ps1 down -Version <version>`, then `publish` with `--key <backup.key.pem>`, then `scripts/channel-sync.ps1 up`. For stable, `gh release create v<version> <the MSIs>`.
+3. Within 3 days, before GitHub deletes them, download the run's `zip-*` artifacts, and its `msi-*` ones for stable. On your PC run `scripts/channel-sync.ps1 down -Version <version>`, then `publish` with `--key <backup.key.pem>`, then `scripts/channel-sync.ps1 up`. For stable, `gh release create v<version> <the MSIs>`.
 4. After 45 days, the manifests' lifetime, run `unrevoke` on each channel on your PC with the backup key, between `down` and `up`.
 
 A PC offline through all of it still trusts the stolen key, and needs the MSI of a later version.

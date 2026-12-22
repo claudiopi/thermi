@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.RegularExpressions;
 using Thermi.Core.Bridge;
 using Thermi.Core.Fans;
@@ -76,6 +77,26 @@ public sealed partial class RepoRulesTests
 
     private static string Name(string code) =>
         Regex.Match(code, "public const string Name = \"(?<name>[^\"]+)\";", RegexOptions.None, TimeSpan.FromMilliseconds(Linear)).Groups["name"].Value;
+
+    // GitHub keeps an artifact 90 days unless told, and once they fill the account's storage every repository's uploads fail.
+    // Most only pass from a job to the next, or show a person what a run made: 3 days are enough for both, and for a rerun.
+    [Fact]
+    public void ArtifactsGoWithinDays()
+    {
+        const int Enough = 3;
+        var kept = Directory.EnumerateFiles(Path.Combine(Root, ".github", "workflows"))
+            .Select(path => (Path: Relative(path), Lines: File.ReadAllLines(path)))
+            .SelectMany(file => file.Lines.Index()
+                .Where(line => line.Item.Contains("actions/upload-artifact@", StringComparison.Ordinal))
+                .Where(line => !file.Lines.Skip(line.Index + 1)
+                    .TakeWhile(next => next.Trim() is { Length: > 0 } said && !said.StartsWith("- ", StringComparison.Ordinal))
+                    .Select(next => Regex.Match(next, @"^ +retention-days: (?<days>\d+)(?<why> # .+)?$", RegexOptions.None, TimeSpan.FromMilliseconds(Linear)))
+                    .Any(days => days.Success
+                        && (days.Groups["why"].Success || int.Parse(days.Groups["days"].Value, CultureInfo.InvariantCulture) <= Enough)))
+                .Select(line => $"{file.Path}:{line.Index + 1} keeps its artifact too long"));
+
+        AssertNone(kept, $"set retention-days to {Enough} at most, or to more with why, as the run that reads it later, in a comment on its line");
+    }
 
     // A crash-test build's ways to fail are compiled only under its constant, and no build a person installs from a
     // release, a preview, a pull request or an update carries one: each publish of a workflow or a script but the install
