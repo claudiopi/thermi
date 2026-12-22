@@ -30,6 +30,7 @@ public sealed class RunnerLossTests : IDisposable
         NoWordOfARunner,
         EveryFailedJobLost,
         PullRequestPushedSince,
+        PullRequestListedAfterAnOlder,
     }
 
     public void Dispose()
@@ -39,8 +40,8 @@ public sealed class RunnerLossTests : IDisposable
 
     // A main run whose one Mac job found no runner; a pull request's where one Mac job found none and another failed its
     // tests, as it is and with GitHub's word of a lost runner on that one too, which ran its steps; the main run rerun
-    // already, its job with no word of a runner, and as a pull request's run a newer push stands for, which GitHub lists after
-    // it, as it did two of one second.
+    // already, its job with no word of a runner, as a pull request's run a newer push stands for, and as the
+    // newest of a pull request's, each listed after the other run, as GitHub lists two of one second in any order.
     // Rows: each a condition of a rerun, but the real failure as GitHub recorded it, which the owner asked for as the edge.
     [Theory]
     [InlineData("47158739001", Change.None, "🍎 Thermi.Tests on macOS")]
@@ -49,6 +50,7 @@ public sealed class RunnerLossTests : IDisposable
     [InlineData("47158739001", Change.RerunAlready, "")]
     [InlineData("47158739001", Change.NoWordOfARunner, "")]
     [InlineData("47158739001", Change.PullRequestPushedSince, "")]
+    [InlineData("47158739001", Change.PullRequestListedAfterAnOlder, "🍎 Thermi.Tests on macOS")]
     public async Task OnlyARunThatFoundNoRunnerRunsAgain(string run, Change change, string rerun)
     {
         var told = await RunAsync(await ReadAsync(run, change));
@@ -107,6 +109,10 @@ public sealed class RunnerLossTests : IDisposable
             case Change.PullRequestPushedSince:
                 read["event"] = "pull_request";
                 read["runs"] = new JsonArray(read["id"]!.GetValue<long>(), read["id"]!.GetValue<long>() + 1);
+                break;
+            case Change.PullRequestListedAfterAnOlder:
+                read["event"] = "pull_request";
+                read["runs"] = new JsonArray(read["id"]!.GetValue<long>() - 1, read["id"]!.GetValue<long>());
                 break;
             case Change.None:
             default:

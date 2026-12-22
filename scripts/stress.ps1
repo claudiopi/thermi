@@ -73,7 +73,11 @@ function Get-JobFailure([int]$Round, [string]$Job, [string[]]$Log) {
 function Read-Jobs {
     $pages = Invoke-Gh api "repos/$Repo/actions/runs/$Run/jobs?per_page=100&filter=latest" --paginate --slurp | ConvertFrom-Json
     foreach ($job in $pages | ForEach-Object { $_.jobs } | Where-Object name -match $inRound) {
-        $said = @(if ($job.conclusion -in $failing) { Invoke-Gh api "repos/$Repo/check-runs/$($job.id)/annotations" | ConvertFrom-Json })
+        $said = @(if ($job.conclusion -in $failing) {
+                # Without them the job counts as one that ran, a failure: the report names what it can.
+                try { Invoke-Gh api "repos/$Repo/check-runs/$($job.id)/annotations" | ConvertFrom-Json }
+                catch { Write-Warning "What GitHub said of job $($job.id) could not be read: $_" }
+            })
         $job | Add-Member annotations $said -PassThru
     }
 }
