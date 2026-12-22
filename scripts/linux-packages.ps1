@@ -205,6 +205,7 @@ function Get-Script([string]$Path) { (Get-Content $Path -Raw).Replace('@REPOSITO
 # its scripts runs the service's and the overlay's, but a removal stops the overlay before the service it reads. The
 # .rpm's post-transaction ends with the service's post-install, run again once every other script of the swap has.
 $thermiSteps = [ordered]@{
+    'preinstall.sh' = @('Thermi.Linux/preinstall.sh')
     'postinstall.sh' = 'Thermi.Sensors.Linux/postinstall.sh', 'Thermi.Linux/postinstall.sh'
     'preremove.sh' = 'Thermi.Linux/preremove.sh', 'Thermi.Sensors.Linux/preremove.sh'
     'postremove.sh' = 'Thermi.Sensors.Linux/postremove.sh', 'Thermi.Linux/postremove.sh'
