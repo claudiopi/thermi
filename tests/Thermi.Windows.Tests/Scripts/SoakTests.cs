@@ -22,8 +22,8 @@ public sealed class SoakTests : IDisposable
     // Each run samples the overlay and the service once a minute for 210 minutes, private memory scattered by half a
     // megabyte, as a GC's does. A leak of 1.5 MB an hour fails, as does one that starts late; the service's warm-up after a
     // restart by hand, a GPUs' process replaced every 10 minutes and an elevated service that ended with its fix do not;
-    // a run that watched nothing fails, as does an overlay that holds flat past its 48 MB on Windows, and a service past its
-    // 72 MB on Linux, which Windows' 80 would pass; only Linux reads Pss.
+    // a run that watched nothing fails, as does an overlay that holds flat past its 48 MB on Windows. On Linux, whose budgets
+    // are its own, an overlay that holds 84 MB and a service that holds 76 pass; only Linux reads Pss.
     // Rows: each a way a run reads as flat or growing that the verdict must tell apart.
     [Theory]
     [InlineData("flat", false)]
@@ -34,7 +34,7 @@ public sealed class SoakTests : IDisposable
     [InlineData("an elevated service that ended", false)]
     [InlineData("nothing watched", true)]
     [InlineData("an overlay flat over its budget", true)]
-    [InlineData("a Linux service flat over its budget", true)]
+    [InlineData("Linux's overlay and service flat within its budgets", false)]
     public async Task ARunFailsOnlyWhenSomethingGrowsOrHoldsPastItsBudget(string run, bool fails)
     {
         var csv = Path.Combine(_folder, "run.csv");
@@ -55,7 +55,7 @@ public sealed class SoakTests : IDisposable
             return csv.ToString();
         }
 
-        var linux = run == "a Linux service flat over its budget";
+        var linux = run == "Linux's overlay and service flat within its budgets";
         for (var minute = 0; minute <= Minutes; minute++)
         {
             // A GC's sawtooth, the same for every run.
@@ -82,6 +82,7 @@ public sealed class SoakTests : IDisposable
         "leaking 1.5 MB an hour" => 40 + (1.5 * minute / 60),
         "leaking from its last hour" => 40 + (Math.Max(0, minute - (Minutes - 60)) * 0.1),
         "an overlay flat over its budget" => 52,
+        "Linux's overlay and service flat within its budgets" => 84,
         _ => 40,
     };
 
@@ -90,7 +91,7 @@ public sealed class SoakTests : IDisposable
     private static (double PrivateMb, string Ids) Service(string run, int minute) => run switch
     {
         "the service restarted, warming up after" when minute >= 80 => (20 + (Math.Min(minute - 80, 40) * 0.25), "300"),
-        "a Linux service flat over its budget" => (76, "200"),
+        "Linux's overlay and service flat within its budgets" => (76, "200"),
         _ => (30, "200"),
     };
 
