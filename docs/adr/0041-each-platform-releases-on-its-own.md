@@ -48,7 +48,7 @@ In 0036's **Trust**, "A manifest offers the Mac's app in a field of its own, `ma
 
 ## Note, 2026-12-23
 
-A release by hand no longer makes a version's GitHub release, nor touches one. The ruleset of the tags `v*` lets only the owner create one, so the workflow could not: Windows and the Mac would have failed at that step after they were built and signed, while Linux, in a job of its own, would have published a version with no release. The way out that keeps the ruleset whole is the narrower lever. `ready` now fails, before any platform publishes, when GitHub has no release of the version, and `release` by hand serves a platform that missed a version already out.
+A release by hand no longer makes a version's GitHub release, nor touches one. The ruleset of the tags `v*` lets only the owner create one, so the workflow could not: Windows and the Mac would have failed at that step after they were built and signed, while Linux, in a job of its own, would have published a version with no release. The way out that keeps the ruleset whole is the narrower lever. `ready` now fails, before any platform publishes, unless GitHub has a release of the version made from the very commit the run builds, as main keeps a tag's version until someone raises it, and `release` by hand serves a platform that missed a version already out.
 
 It no longer uploads there either: it builds anew, so its files, under the tag's names, would replace signed files people already have, and `SHA256SUMS` would no longer match them. The channels serve their own.
 

@@ -13,8 +13,9 @@ each beta spends Certum's signatures: at most one beta a UTC day, from the first
 stable; a run by hand pulls its lever, a beta of main's head now, or a release to stable alone, as a release's version
 on beta would hold back every beta of that version after it. A run by hand or a tag's call acts on the platforms it
 picks whose gate is on, so a tag never publishes a platform it did not build for its channel; a run by hand that
-reaches none fails, and so does a release by hand of a version GitHub has no release of (RELEASED, the tags of those it
-has), before any platform publishes: only a tag makes one, as a ruleset keeps a workflow from creating a v* tag.
+reaches none fails, and so does a release by hand of any commit (HEAD) but the one GitHub's release of its version was
+made from (RELEASED, each release's <tag>@<commit>), before any platform publishes: only a tag makes a release, as a
+ruleset keeps a workflow from creating a v* tag, and main still names the tag's version until someone raises it.
 #>
 $ErrorActionPreference = 'Stop'
 
@@ -41,8 +42,9 @@ if ($byHand -and $on.Values -notcontains $true) {
     exit 1
 }
 
-if ($byHand -and $lever -eq 'release' -and "v$version" -notin ($env:RELEASED -split ' ')) {
-    "::error::v$version has no release on GitHub, so no platform releases it by hand: push the tag v$version, which releases it on every platform."
+if ($byHand -and $lever -eq 'release' -and "v$version@$env:HEAD" -notin ($env:RELEASED -split ' ')) {
+    "::error::GitHub has no release v$version made from this commit, so no platform publishes it by hand. If v$version is released, run this on " +
+        "its tag; if its tag's run failed, run that run's failed jobs again; if it has no tag, push one, which releases it on every platform."
     exit 1
 }
 

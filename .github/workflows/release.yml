@@ -75,7 +75,7 @@ jobs:
   # gate is read from the repository's public variables, which a job with no approval reads (scripts/release-gates.ps1);
   # the secrets live in the release environment, out of its sight, and the signing key on Living. A platform off is
   # skipped with a notice and the others go on; a run by hand that reaches none fails, as do a release by hand of a
-  # version no tag released and variables set with what they need missing.
+  # commit no tag released and variables set with what they need missing.
   ready:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -121,11 +121,15 @@ jobs:
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
+          OWNER: ${{ github.repository_owner }}
+          NAME: ${{ github.event.repository.name }}
         run: |
-          $tags = gh release list --exclude-drafts --limit 1000 --json tagName --jq '[.[].tagName] | join(" ")'
+          $query = 'query($owner: String!, $name: String!) { repository(owner: $owner, name: $name) {
+            releases(first: 100, orderBy: { field: CREATED_AT, direction: DESC }) { nodes { tagName isDraft tagCommit { oid } } } } }'
+          $each = '[.data.repository.releases.nodes[] | select(.isDraft | not) | "\(.tagName)@\(.tagCommit.oid)"] | join(" ")'
+          $releases = gh api graphql -f owner=$env:OWNER -f name=$env:NAME -f query=$query --jq $each
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          "tags=$tags" >> $env:GITHUB_OUTPUT
+          "releases=$releases" >> $env:GITHUB_OUTPUT
       - id: check
         shell: pwsh
         env:
@@ -145,7 +149,7 @@ jobs:
           PICK_WINDOWS: ${{ inputs.windows }}
           PICK_MAC: ${{ inputs.mac }}
           PICK_LINUX: ${{ inputs.linux }}
-          RELEASED: ${{ steps.released.outputs.tags }}
+          RELEASED: ${{ steps.released.outputs.releases }}
         run: ./scripts/release-plan.ps1
       # What a person checks on the installed build before it goes out, in the summary the owner reads while the run waits
       # for approval.
