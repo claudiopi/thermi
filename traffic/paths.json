@@ -1114,5 +1114,67 @@
       "count": 2,
       "uniques": 2
     }
+  ],
+  "2026-12-23": [
+    {
+      "path": "/claudiopi/thermi",
+      "title": "Overview",
+      "count": 87,
+      "uniques": 29
+    },
+    {
+      "path": "/claudiopi/thermi/releases/tag/v0.12.0",
+      "title": "/releases/tag/v0.12.0",
+      "count": 14,
+      "uniques": 11
+    },
+    {
+      "path": "/claudiopi/thermi/releases",
+      "title": "/releases",
+      "count": 9,
+      "uniques": 4
+    },
+    {
+      "path": "/claudiopi/thermi/pulls",
+      "title": "/pulls",
+      "count": 8,
+      "uniques": 6
+    },
+    {
+      "path": "/claudiopi/thermi/releases/tag/v0.11.0",
+      "title": "/releases/tag/v0.11.0",
+      "count": 4,
+      "uniques": 4
+    },
+    {
+      "path": "/claudiopi/thermi/pulse",
+      "title": "/pulse",
+      "count": 4,
+      "uniques": 2
+    },
+    {
+      "path": "/claudiopi/thermi/stargazers",
+      "title": "/stargazers",
+      "count": 4,
+      "uniques": 1
+    },
+    {
+      "path": "/claudiopi/thermi/blob/main/docs/how-this-was-built.md",
+      "title": "/blob/main/docs/how-this-was-built.md",
+      "count": 3,
+      "uniques": 3
+    },
+    {
+      "path": "/claudiopi/thermi/discussions",
+      "title": "/discussions",
+      "count": 2,
+      "uniques": 2
+    },
+    {
+      "path": "/claudiopi/thermi/graphs/code-frequency",
+      "title": "/graphs/code-frequency",
+      "count": 2,
+      "uniques": 2
+    }
   ]
 }
