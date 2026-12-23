@@ -24,7 +24,7 @@ foreach ($channel in @(if ($Version) { 'stable', 'beta' })) {
         exit 1
     }
     if ($Version -in @(([Text.Encoding]::UTF8.GetString($answer.RawContentStream.ToArray()) | ConvertFrom-Json).published)) {
-        "::error::thermi $Version is published already, from another run's packages: run again only that run's failed jobs, " +
+        "::error::thermi $Version is published already, from another run's packages: run again only that run's failed jobs, within 3 days, " +
             "or, to push its AUR package, run release.yml by hand on the tag with release and Linux alone; or release a new version."
         exit 1
     }

@@ -47,7 +47,7 @@ Mi Basket's live update showed what an owner needs on top of a safe download: ch
 | A zip that writes outside its folder | Every entry's path is resolved and must stay inside the new folder; absolute paths, `..` and links are refused. |
 | A non-admin user steering the update | Everything lives under `C:\Program Files\thermi`, which the installer creates and only administrators, SYSTEM and Windows' installer may change, so no user can make a folder or link there first; its owner and access are checked before each use, as for the driver's folder, the watchdog's included. The one control code only moves a switch earlier. A user who takes the pipe's name as a new version starts only puts the switch off, and the watchdog lets the pipe's server identify it, never act as it. |
 | A broken release | Beta first, then a gradual rollout; the watchdog rolls back a version that does not serve, by counting what happens; a power cut mid-switch starts the old version; `rollback` and `disable` reach every PC within a minute of the edge. |
-| Theft through the release pipeline | Every publish waits for the owner's approval; Authenticode keys never leave SignPath's HSM. A build missing a public value fails rather than ship one that never updates or takes any catalog. The levers open each channel's history only when one of thermi's keys signed it, so whoever can write the bucket cannot have a lever sign what they planted, and a run that would sign over another's upload is refused. |
+| Theft through the release pipeline | Only `main` and tags `v*` deploy to the GitHub environments that sign and publish, `signing` and `release`, and the rulesets guard both: `main` takes only a pull request whose checks pass, and only the owner creates, moves or deletes a `v*` tag. No publish waits for an approval, so whoever holds the owner's GitHub account can publish, with no second step to stop them (the note of 2026-12-07). Authenticode keys never leave SignPath's HSM. A build missing a public value fails rather than ship one that never updates or takes any catalog. The levers open each channel's history only when one of thermi's keys signed it, so whoever can write the bucket cannot have a lever sign what they planted, and a run that would sign over another's upload is refused. |
 | Code or UI from the network at run time | None: the update is the only download beside the driver's pinned installer, and the window shows no text from the manifest. |
 
 **Privacy.** A check is one anonymous HTTPS GET of the channel's manifest, no query, no cookie, no identifier, `thermi` as the whole User-Agent. Cloudflare sees the PC's IP address, as any download does. Nothing else ever leaves the PC but the ping an item asks for (`docs/adr/0020-ping.md`): thermi learns nothing about who updated, and a failure stays in the PC's event log.
@@ -75,7 +75,7 @@ Mi Basket's live update showed what an owner needs on top of a safe download: ch
 - Two versions are kept on disk, about 70 MB each, since each carries its runtime. A .NET security release is a thermi release.
 - A breaking change to the pipe takes a new pipe name, served beside the old one for a release, since for a while a new service serves an old overlay; a test holds the pipe's lines to a golden file, so such a change is never made by accident.
 - A change to the settings file's format keeps a copy of the file in the earlier format, and a rollback reads it: edits made in the newer format do not survive a rollback across it.
-- The owner signs the channels again at least every 45 days, through an approved monthly run.
+- The owner signs the channels again at least every 45 days, through a monthly run.
 - The release depends on R2, SignPath and a GitHub environment holding the manifest key. If any is gone, PCs stay on what they run and people can install the MSI by hand.
 
 ## What it replaces in earlier ADRs
@@ -93,8 +93,16 @@ A program that sends data to a system the person did not choose must let them tu
 
 On Linux, the system's package manager updates thermi from the repository its package added, and nothing of thermi's checks a server, so the installer has no such box; where thermi's repository was added, the welcome says so in one line, the only other place that speaks of updates.
 
+## Note, 2026-12-07
+
+Publishing no longer waits for the owner's approval. This ADR first had each publish wait for it in the `release` environment; with a beta a day, that was a click a day for what the owner had already merged or tagged. So `release` has no required reviewer, as `signing` has none (`docs/adr/0035-thermi-signs-on-its-own-pc-with-certum.md`): what merges to `main` reaches beta with the day's build, and a `v*` tag reaches stable, at a 10 % rollout.
+
+What limits who publishes is what comes before: only `main` and tags `v*` deploy to either environment, and the rulesets of `main` and of the tags say who changes those.
+
+The risk that stays is the owner's GitHub account. Whoever holds it can merge, tag and change the rulesets, and so publish a signed version to every PC that updates, with no second step. The gradual rollout only slows it. The owner can still revoke the manifest key with the backup one, which GitHub never holds, but that stops the next manifests on Windows and the Mac, not a version a PC already took.
+
 ## Note, 2026-12-23
 
 A stable release now reaches every PC and Mac at once. Until now a tag's went out at a 10 % rollout, for the owner to raise by hand, and nobody raised 0.11.0's or 0.12.0's, so most PCs and Macs stayed a version behind. A step that only works when someone remembers it protects less than it holds back. The betas try most of a release before its tag, though nothing makes a tag wait for a beta of its last commits.
 
-The gradual rollout stays, with each PC's number and `promote`, for a change risky enough to watch: Windows' and the Mac's beta promoted to stable at a small rollout, before its tag. Linux's repositories have none. What a release from a tag gives up is the time a small percentage bought: a bad one that serves, which the watchdog does not catch, now reaches every PC that checks before `rollback` or `disable` is pulled.
+The gradual rollout stays, with each PC's number and `promote`, for a change risky enough to watch: Windows' and the Mac's beta promoted to stable at a small rollout, before its tag. Linux's repositories have none. What a release from a tag gives up is the time a small percentage bought: a bad one that serves, which the watchdog does not catch, now reaches every PC that checks before `rollback` or `disable` is pulled. The same goes for a version published from a stolen GitHub account, which the note above counted on the rollout to slow.

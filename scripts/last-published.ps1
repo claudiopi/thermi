@@ -14,7 +14,7 @@ $ErrorActionPreference = 'Stop'
 
 # The head of the newest of $Runs, as GitHub lists a workflow's runs, whose jobs, as $JobsOf gives them for a run's id,
 # hold a publish or a linux job that passed, its own or a called workflow's, named "<caller> / <job>", and the UTC day
-# that job ended: a run waits for approval, or behind another, past the day it was created on.
+# that job ended: a run waits behind another past the day it was created on.
 function Find-Published([object[]]$Runs, [scriptblock]$JobsOf) {
     foreach ($run in $Runs | Sort-Object { [DateTimeOffset]$_.created_at } -Descending) {
         $passed = @(& $JobsOf $run.id) | Where-Object { $_.name -match '(^|/ )(publish|linux)$' -and $_.conclusion -eq 'success' }

@@ -135,6 +135,7 @@ jobs:
         with:
           name: build-${{ matrix.processor }}
           path: artifacts/preview-${{ matrix.processor }}
+          retention-days: 3
           if-no-files-found: error
 
   sign:
@@ -180,6 +181,7 @@ jobs:
         with:
           name: ${{ needs.version.outputs.signed == 'true' && 'unsigned' || 'preview' }}-msi-${{ matrix.processor }}
           path: out
+          retention-days: 3
           if-no-files-found: error
 
   sign-msi:
@@ -249,6 +251,7 @@ jobs:
             out/*.deb
             out/*.rpm
             out/*.tar.gz
+          retention-days: 3
           if-no-files-found: error
       # The AUR's PKGBUILD for these tarballs, which release.yml pushes once they are served; not a file of the release.
       - if: needs.version.outputs.linux == 'true'
@@ -258,6 +261,7 @@ jobs:
           path: |
             out/aur/PKGBUILD
             out/aur/*.install
+          retention-days: 3
           if-no-files-found: error
 
   # Signed with thermi's Developer ID and notarized, from the repository's secrets (docs/RELEASES.md); a preview without
@@ -314,6 +318,7 @@ jobs:
           path: |
             out/*.dmg
             out/*.zip
+          retention-days: 3
           if-no-files-found: error
 
   notes:
@@ -357,6 +362,7 @@ jobs:
         with:
           name: release
           path: out
+          retention-days: 3
           if-no-files-found: error
 
   # The only job that writes: the release, and on a run by hand its tag, which starts no workflow as the run's token

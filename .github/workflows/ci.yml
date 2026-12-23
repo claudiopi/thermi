@@ -70,6 +70,7 @@ jobs:
         with:
           name: ci-plan
           path: TestResults/plan
+          retention-days: 30 # main's run reads it when this one stands for it (scripts/ci-plan.ps1)
 
   # Restore, format, build, the notices, the SDK's package, the test count, and Thermi.Tests with its projects' coverage
   # floors.
@@ -101,6 +102,7 @@ jobs:
         with:
           name: stats-core
           path: TestResults/stats
+          retention-days: 30 # main's run reads it when this one stands for it (scripts/ci-plan.ps1)
           if-no-files-found: ignore
 
   # The Windows tests that run in parallel.
@@ -129,6 +131,7 @@ jobs:
         with:
           name: stats-windows
           path: TestResults/stats
+          retention-days: 30 # main's run reads it when this one stands for it (scripts/ci-plan.ps1)
           if-no-files-found: ignore
       # The app's coverage of each test process, which the dashboard merges with the other Windows job's.
       - if: always() && !inputs.round
@@ -136,6 +139,7 @@ jobs:
         with:
           name: coverage-windows
           path: TestResults/app/*.json
+          retention-days: 30 # main's run reads it when this one stands for it (scripts/ci-plan.ps1)
           if-no-files-found: ignore
 
   # The slow Windows tests, which run one at a time: those that count the whole process's handles and windows, as
@@ -165,6 +169,7 @@ jobs:
         with:
           name: stats-windows-alone
           path: TestResults/stats
+          retention-days: 30 # main's run reads it when this one stands for it (scripts/ci-plan.ps1)
           if-no-files-found: ignore
       # The app's coverage of each test process, which the dashboard merges with the other Windows job's.
       - if: always() && !inputs.round
@@ -172,6 +177,7 @@ jobs:
         with:
           name: coverage-windows-alone
           path: TestResults/app/*.json
+          retention-days: 30 # main's run reads it when this one stands for it (scripts/ci-plan.ps1)
           if-no-files-found: ignore
 
   # Thermi.Tests on Linux: Core, the CLI and the repo rules hold on every OS that thermi runs on, as Linux's .NET reads
@@ -196,6 +202,7 @@ jobs:
         with:
           name: stats-linux-core
           path: TestResults/stats
+          retention-days: 30 # main's run reads it when this one stands for it (scripts/ci-plan.ps1)
           if-no-files-found: ignore
 
   # The tests that need Linux: the sensor service, its socket, thermi against compositors of the tests' own, and the
@@ -387,7 +394,7 @@ jobs:
           path: |
             TestResults/app/**/*.dmp
             TestResults/app/**/*_hang.log
-          retention-days: 7
+          retention-days: 7 # a person debugs from the dump
           if-no-files-found: ignore
       # The prepared images the tests ended with, under a name of theirs and their ids, when the tests made one: each of
       # an older recipe went, and one a run failed to make stays as restored. The stress rounds, which run on main, save
@@ -431,6 +438,7 @@ jobs:
         with:
           name: stats-linux
           path: TestResults/stats
+          retention-days: 30 # main's run reads it when this one stands for it (scripts/ci-plan.ps1)
           if-no-files-found: ignore
       # The app's coverage of the Linux tests' process, which the dashboard shows apart from the Windows tests'; none when
       # the plan ran only the tests that show the page, which measure part of it.
@@ -439,6 +447,7 @@ jobs:
         with:
           name: coverage-linux
           path: TestResults/app/*.json
+          retention-days: 30 # main's run reads it when this one stands for it (scripts/ci-plan.ps1)
           if-no-files-found: ignore
       # A Stress round's too, the one run made to catch a failure that does not come back.
       - if: failure()
@@ -446,6 +455,7 @@ jobs:
         with:
           name: scenes-linux${{ inputs.round && format('-round-{0}', inputs.round) || '' }}
           path: TestResults/scenes
+          retention-days: 3
           if-no-files-found: ignore
 
   # The tests that need macOS, and the build of thermi.app with .NET for macOS, which needs Xcode. The runner is a session
@@ -568,6 +578,7 @@ jobs:
         with:
           name: mac-captures${{ inputs.round && format('-round-{0}', inputs.round) || '' }}
           path: ${{ runner.temp }}/captures
+          retention-days: 3
           if-no-files-found: ignore
       # What the job measured, for the 📊 Stats dashboard.
       - if: always() && !inputs.round
@@ -575,6 +586,7 @@ jobs:
         with:
           name: stats-macos
           path: TestResults/stats
+          retention-days: 30 # main's run reads it when this one stands for it (scripts/ci-plan.ps1)
           if-no-files-found: ignore
       # The app's coverage of the macOS tests' process, which the dashboard shows apart from the other OSes'; none when
       # the plan ran only the tests that show the page, which measure part of it.
@@ -583,6 +595,7 @@ jobs:
         with:
           name: coverage-macos
           path: TestResults/app/*.json
+          retention-days: 30 # main's run reads it when this one stands for it (scripts/ci-plan.ps1)
           if-no-files-found: ignore
       # Thermi.Tests on Apple silicon: Core, the CLI and the repo rules hold on the Mac too, whose .NET reads paths, cultures
       # and files its own way, on a file system that ignores case. Whatever the macOS tests did, after their results are
@@ -596,6 +609,7 @@ jobs:
         with:
           name: stats-macos-core
           path: TestResults/stats
+          retention-days: 30 # main's run reads it when this one stands for it (scripts/ci-plan.ps1)
           if-no-files-found: ignore
 
   # thermi.app as a person installs it, in its .dmg (scripts/macos-app.ps1): signed with thermi's Developer ID and
@@ -651,6 +665,7 @@ jobs:
           path: |
             artifacts/macos/*.dmg
             artifacts/macos/*.zip
+          retention-days: 3
           if-no-files-found: ignore
       - name: Open the .dmg and start thermi
         shell: pwsh
@@ -828,12 +843,14 @@ jobs:
         with:
           name: dmg-captures
           path: artifacts/dmg-captures
+          retention-days: 3
           if-no-files-found: ignore
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: mac-recording
           path: artifacts/mac-recording
+          retention-days: 3
           if-no-files-found: ignore
 
   # The settings window's page: its build with its type check, the test count, lint, react-doctor, unit tests, dead code
@@ -864,6 +881,7 @@ jobs:
         with:
           name: stats-web
           path: TestResults/stats
+          retention-days: 30 # main's run reads it when this one stands for it (scripts/ci-plan.ps1)
           if-no-files-found: ignore
 
   # The page's tests on Linux, in WebKit and Chromium, as Linux's window runs the page in WebKitGTK: in Playwright's own
@@ -925,6 +943,7 @@ jobs:
         with:
           name: stats-admin
           path: TestResults/stats
+          retention-days: 30 # main's run reads it when this one stands for it (scripts/ci-plan.ps1)
           if-no-files-found: ignore
 
   # The MSIs of this build for both processors, unsigned and with updates off, so a change that breaks one fails here and
@@ -995,6 +1014,7 @@ jobs:
         with:
           name: stats-msi
           path: TestResults/stats
+          retention-days: 30 # main's run reads it when this one stands for it (scripts/ci-plan.ps1)
           if-no-files-found: ignore
 
   pr-title:
@@ -1077,6 +1097,7 @@ jobs:
         with:
           name: stats-github
           path: TestResults/stats/github.json
+          retention-days: 30 # main's run reads it when this one stands for it (scripts/ci-plan.ps1)
           overwrite: true
       - name: The stats branch
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
