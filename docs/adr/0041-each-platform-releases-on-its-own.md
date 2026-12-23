@@ -25,7 +25,7 @@ A stable version goes out today from a tag, through `.github/workflows/preview.y
 **How the owner picks.**
 
 - **Every platform: a tag.** A tag `v<major>.<minor>.<patch>` builds every platform in `preview.yml`, each listed and set up as its channel's build, signed, and makes GitHub's latest release of them. Then it calls `release.yml` with the platforms it built so, which publishes those same files to the stable channel of each platform on, at a 10 % rollout, and since 2026-12-23 to every PC and Mac at once (the note of that day in `docs/adr/0008-updates.md`), Windows and the Mac alike. The release is out before any manifest offers it.
-- **One platform, or some: by hand.** `release.yml` run by hand has a box per platform, all checked: `release` and each lever act on the platforms checked and on. `release` builds `Directory.Build.props`' version anew for them and puts their files on that version's GitHub release, which it never marks latest, as only a tag carries every platform's files.
+- **One platform, or some: by hand.** `release.yml` run by hand has a box per platform, all checked: `release` and each lever act on the platforms checked and on. `release` builds `Directory.Build.props`' version anew for them and puts their files on that version's GitHub release, which it never marks latest, as only a tag carries every platform's files. Since 2026-12-23 only for a version a tag released already (the note below).
 - **The day's beta** of main's head goes to each platform's beta, and **the monthly signing** signs each platform's channels.
 
 ## Rejected
@@ -40,8 +40,14 @@ A stable version goes out today from a tag, through `.github/workflows/preview.y
 - A tag's run publishes from the `release` environment, which must allow tags `v*` to deploy.
 - Listing `mac` turns on the updates of every Mac release built after it, so it waits for spec 008's T31, the overlay's hand-over (`docs/adr/0036-mac-updates-that-go-back.md`); Windows' channel turns on without it.
 - Once a Mac build that names `v1/macos/` ships, the folder never moves.
-- Windows' and the Mac's files go to their channels from one job, which also makes a release by hand's GitHub release, so a failed build of one holds back the other's publish in that run, until it is run again; their manifests stay apart.
+- Windows' and the Mac's files go to their channels from one job, which also puts a release by hand's files on its GitHub release, so a failed build of one holds back the other's publish in that run, until it is run again; their manifests stay apart.
 
 ## What it replaces in earlier ADRs
 
 In 0036's **Trust**, "A manifest offers the Mac's app in a field of its own, `mac`, apart from Windows' `packages`" becomes: in a manifest of its own, under the server's `macos/`, in that field.
+
+## Note, 2026-12-23
+
+A release by hand no longer makes a version's GitHub release. The ruleset of the tags `v*` lets only the owner create one, so the workflow could not: Windows and the Mac would have failed at that step after they were built and signed, while Linux, in a job of its own, would have published a version with no release. The way out that keeps the ruleset whole is the narrower lever. `ready` now fails, before any platform publishes, when GitHub has no release of the version, and `release` by hand serves a platform that missed a version already out.
+
+What it gives up is releasing one platform ahead of the others: a version starts from a tag, on every platform listed.

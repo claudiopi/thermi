@@ -13,7 +13,8 @@ each beta spends Certum's signatures: at most one beta a UTC day, from the first
 stable; a run by hand pulls its lever, a beta of main's head now, or a release to stable alone, as a release's version
 on beta would hold back every beta of that version after it. A run by hand or a tag's call acts on the platforms it
 picks whose gate is on, so a tag never publishes a platform it did not build for its channel; a run by hand that
-reaches none fails.
+reaches none fails, and so does a release by hand of a version GitHub has no release of (RELEASED, the tags of those it
+has), before any platform publishes: only a tag makes one, as a ruleset keeps a workflow from creating a v* tag.
 #>
 $ErrorActionPreference = 'Stop'
 
@@ -37,6 +38,11 @@ foreach ($platform in 'windows', 'mac', 'linux') {
 }
 if ($byHand -and $on.Values -notcontains $true) {
     '::error::No platform checked has its channel set up, so this run has nothing to do: docs/RELEASES.md says how to set them up.'
+    exit 1
+}
+
+if ($byHand -and $lever -eq 'release' -and "v$version" -notin ($env:RELEASED -split ' ')) {
+    "::error::v$version has no release on GitHub, so no platform releases it by hand: push the tag v$version, which releases it on every platform."
     exit 1
 }
 
