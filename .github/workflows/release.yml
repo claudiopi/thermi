@@ -237,7 +237,8 @@ jobs:
           name: zip-${{ matrix.processor }}
           path: zips
 
-  # The release's MSIs, built from the signed files, then signed on Living themselves, for people to install by hand.
+  # A release by hand's machine MSIs, built from the signed files, then signed on Living themselves, for the channel: a
+  # per-user install runs one to install for everyone.
   msi:
     needs: [ready, sign]
     if: needs.ready.outputs.lever == 'release'
@@ -268,7 +269,6 @@ jobs:
           # A release names its channel, so its MSIs ask whether to check for updates (spec 004, R36).
           if (-not (Test-Metadata $folder 'ThermiUpdatesFrom')) { throw 'The signed build names no update channel.' }
           Build-Msi $folder $env:PROCESSOR $env:VERSION "msi/thermi-$env:VERSION-$env:PROCESSOR.msi"
-          Build-Msi $folder $env:PROCESSOR $env:VERSION "msi/thermi-$env:VERSION-$env:PROCESSOR-user.msi" -PerUser
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: msi-${{ matrix.processor }}
@@ -283,7 +283,7 @@ jobs:
       out: signed-msi
 
   # The Mac's app of the same version, signed with thermi's Developer ID and notarized from the repository's secrets
-  # (scripts/macos-app.ps1): its zip goes to the Mac's channel, for the levers, and a release's .dmg on its GitHub release.
+  # (scripts/macos-app.ps1): its zip goes to the Mac's channel, for the levers.
   # Built pointed at the Mac's channel, under the server's macos/, trusting its two public keys and only apps of the
   # Developer ID's team, so a Mac's service swaps the app as soon as a version passes and each thermi hands over to it
   # at a quiet moment (docs/adr/0036-mac-updates-that-go-back.md).
@@ -329,7 +329,6 @@ jobs:
         with:
           name: mac
           path: |
-            out/*.dmg
             out/*.zip
           if-no-files-found: error
 
@@ -348,7 +347,7 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 30
     permissions:
-      contents: write
+      contents: read
       id-token: write
       attestations: write
     steps:
@@ -423,17 +422,6 @@ jobs:
             pwsh scripts/updates.ps1 @publish --folder channels/macos --base-url "$($env:FROM)macos/" --app "out/thermi-$env:VERSION-macos-arm64.zip"
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }
-      # A release by hand puts its MSIs, the Mac's .dmg and the LGPL sources on the GitHub release its tag made, before the
-      # manifests that offer them.
-      - if: needs.ready.outputs.lever == 'release' && needs.ready.outputs.tag != 'true'
-        shell: pwsh
-        env:
-          GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ needs.ready.outputs.version }}
-        run: |
-          $files = @(Get-ChildItem out/*.msi, out/*.dmg, "channels/zips/$env:VERSION/*-source.tar.gz" -ErrorAction SilentlyContinue).FullName
-          gh release upload "v$env:VERSION" @files --clobber
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - if: needs.ready.outputs.windows == 'true'
         shell: pwsh
         run: ./scripts/channel-sync.ps1 up
