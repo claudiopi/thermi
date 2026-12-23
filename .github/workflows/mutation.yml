@@ -53,6 +53,7 @@ jobs:
         with:
           name: mutation-share-${{ matrix.share }}
           path: TestResults/mutation
+          retention-days: 3
           if-no-files-found: ignore
 
   core:
@@ -82,13 +83,14 @@ jobs:
         with:
           name: bughunt-seconds
           path: TestResults/bughunt-seconds.json
-          retention-days: 90
+          retention-days: 90 # the next Bug hunt splits its files by it (scripts/mutation.ps1)
       # Caught and missed, which CI's 📊 Stats dashboard reads from the last run.
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: stats-bughunt-core
           path: TestResults/stats/bughunt-*.json
+          retention-days: 30 # the CI's dashboard shows the last Bug hunt's (scripts/stats-github.ps1)
           if-no-files-found: ignore
 
   web:
@@ -111,6 +113,7 @@ jobs:
         with:
           name: mutation-web
           path: TestResults/mutation-web
+          retention-days: 3
           if-no-files-found: ignore
       # Caught and missed, which CI's 📊 Stats dashboard reads from the last run.
       - if: always()
@@ -118,4 +121,5 @@ jobs:
         with:
           name: stats-bughunt-web
           path: TestResults/stats/bughunt-*.json
+          retention-days: 30 # the CI's dashboard shows the last Bug hunt's (scripts/stats-github.ps1)
           if-no-files-found: ignore
