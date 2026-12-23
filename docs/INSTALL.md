@@ -51,6 +51,8 @@ From 0.10, thermi updates itself:
 
 Remove thermi from Installed apps on Windows, or run `sudo apt remove thermi` or `sudo dnf remove thermi` on Linux; a Mac's steps are below. Your settings stay, and on Windows so does the PawnIO driver, with its own entry in Installed apps: [PRIVACY.md](PRIVACY.md) lists what else stays.
 
+On Windows and Linux, removing thermi also forgets the update channel: installed again, thermi is on Stable, so pick Beta again if you used it. A Mac keeps the channel you picked.
+
 ## On a Mac
 
 The Mac is new in 0.9.3. The sensors, `thermi-cli`, the overlay and its drags, and the settings window were tried by hand on a Mac; its menus, tooltips, hotkeys and notices are built and wait for a person's hand, as [the spec's tasks](specs/008-macos/tasks.md) list.
