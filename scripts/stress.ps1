@@ -4,23 +4,25 @@
     The Stress workflow's report (.github/workflows/stress.yml): every test that failed in any of its rounds, read from the
     logs of the jobs that failed, with the rounds and jobs it failed in and its first message, in the run's summary.
     A failed job that names no test is listed under its own name and the step that failed: a flaky step is a flaky test of
-    the CI. A test that failed in every round is broken rather than flaky, and its row says so.
+    the CI. A test that failed in every round its job ran in is broken rather than flaky, and its row says so.
+    A round whose job GitHub found no runner for says nothing of its tests: the summary counts it apart, and it fails the
+    report only when the job found none in any round.
 .EXAMPLE
     pwsh scripts/stress.ps1 -Run 46963885851
 .EXAMPLE
-    pwsh scripts/stress.ps1 -Logs <folder> -Rounds 3 -Out <file>
-    Judges saved logs instead of a run's, each named "<round> <job>.log", and writes what it found as JSON: what its test
-    replays.
+    pwsh scripts/stress.ps1 -Logs <folder> -Out <file>
+    Judges a saved run: jobs.json, its jobs as GitHub answers for them with each one's annotations, and the logs of those
+    that failed, each named "<id>.log". Writes what it found as JSON: what its test replays.
 #>
 param(
     [long]$Run,
     [string]$Repo = $env:GITHUB_REPOSITORY,
     [string]$Logs,
-    [int]$Rounds,
     [string]$Out
 )
 
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'no-runner.ps1')
 
 function Invoke-Gh {
     $output = gh @args
@@ -67,15 +69,42 @@ function Get-JobFailure([int]$Round, [string]$Job, [string[]]$Log) {
     }
 }
 
-# One entry a test, however many jobs of a round it failed in, as Core's tests run on Windows and on Linux.
-function Get-Flaky([object[]]$Failures, [int]$Rounds) {
+# A run's jobs of every round, as the API answers for them, with what GitHub said of each that failed.
+function Read-Jobs {
+    $pages = Invoke-Gh api "repos/$Repo/actions/runs/$Run/jobs?per_page=100&filter=latest" --paginate --slurp | ConvertFrom-Json
+    foreach ($job in $pages | ForEach-Object { $_.jobs } | Where-Object name -match $inRound) {
+        $said = @(if ($job.conclusion -in $failing) {
+                # Without them the job counts as one that ran, a failure: the report names what it can.
+                try { Invoke-Gh api "repos/$Repo/check-runs/$($job.id)/annotations" | ConvertFrom-Json }
+                catch { Write-Warning "What GitHub said of job $($job.id) could not be read: $_" }
+            })
+        $job | Add-Member annotations $said -PassThru
+    }
+}
+
+# A job's log, or nothing where it cannot be read.
+function Read-Log([long]$Id) {
+    if ($Logs) { return Get-Content (Join-Path $Logs "$Id.log") -ErrorAction SilentlyContinue }
+    try {
+        # GitHub answers with a redirect to its storage, which refuses the token gh sends on along; PowerShell drops it there.
+        (Invoke-WebRequest "https://api.github.com/repos/$Repo/actions/jobs/$Id/logs" -Headers $auth).Content -split "`n"
+    }
+    catch { Write-Warning "The log of job $Id could not be read: $($_.Exception.Response.StatusCode ?? $_.Exception.Message)" }
+}
+
+# One entry a test, however many jobs of a round it failed in, as Core's tests run on Windows and on Linux, against the
+# rounds that ran any of those jobs.
+function Get-Flaky([object[]]$Failures, [object[]]$Ran) {
     @($Failures | Group-Object Test | ForEach-Object {
             $failed = @($_.Group.Round | Sort-Object -Unique)
+            $jobs = @($_.Group.Job | Sort-Object -Unique)
+            $of = @($Ran | Where-Object Job -in $jobs | ForEach-Object Round | Sort-Object -Unique).Count
             [pscustomobject]@{
                 Test = $_.Name
-                Jobs = @($_.Group.Job | Sort-Object -Unique)
+                Jobs = $jobs
                 Rounds = $failed
-                Every = $failed.Count -ge $Rounds
+                Of = $of
+                Every = $failed.Count -ge $of
                 Message = "$($_.Group.Message | Where-Object { $_ } | Select-Object -First 1)"
             }
         } | Sort-Object { $_.Rounds.Count } -Descending)
@@ -84,47 +113,49 @@ function Get-Flaky([object[]]$Failures, [int]$Rounds) {
 # A log's words in markdown, unable to close their code or mention anyone: they come from programs outside the repo.
 function Format-Cell([string]$Said) { ($Said -replace '`', "'" -replace '@', "@`u{200B}").Trim() -replace '\|', '\|' }
 
-# The run's summary: a row a test, in the job's summary on GitHub.
-function Write-Report([object[]]$Flaky, [int]$Rounds) {
+# The run's summary, in the job's on GitHub: a line a job some rounds found no runner for, and a row a test.
+function Write-Report([object[]]$Flaky, [object[]]$Lost, [int]$Rounds) {
     $lines = @("### 🎲 $($Flaky.Count) failed in $Rounds rounds of every test job", '')
+    foreach ($job in $Lost | Group-Object Job) {
+        $missed = @($job.Group.Round | Sort-Object)
+        $lines += "$($job.Name) did not run in $($missed.Count) of them, as GitHub found no runner for it: $($missed -join ', ').", ''
+    }
     if ($Flaky) {
         $lines += '| Test | Jobs | Rounds failed | First message |', '| --- | --- | --- | --- |'
         $lines += $Flaky | ForEach-Object {
             $message = if ($_.Message) { "``$(Format-Cell $_.Message)``" }
             $broken = if ($_.Every) { ', broken' }
-            "| ``$(Format-Cell $_.Test)`` | $($_.Jobs -join '; ') | $($_.Rounds.Count) of ${Rounds}: $($_.Rounds -join ', ')$broken | $message |"
+            "| ``$(Format-Cell $_.Test)`` | $($_.Jobs -join '; ') | $($_.Rounds.Count) of $($_.Of): $($_.Rounds -join ', ')$broken | $message |"
         }
     }
     $lines | ForEach-Object { Write-Host $_ }
     if ($env:GITHUB_STEP_SUMMARY) { $lines + '' | Add-Content $env:GITHUB_STEP_SUMMARY -Encoding utf8 }
 }
 
-if ($Logs) {
-    $failures = Get-ChildItem $Logs -Filter *.log | ForEach-Object {
-        $round, $job = $_.BaseName -split ' ', 2
-        Get-JobFailure ([int]$round) $job @(Get-Content $_.FullName)
-    }
-}
-else {
+$inRound = '^Round (\d+) / '
+$failing = 'failure', 'timed_out', 'cancelled'
+if (-not $Logs) {
     if (-not $Repo) { $Repo = Invoke-Gh repo view --json nameWithOwner --jq .nameWithOwner }
     $auth = @{ Authorization = "Bearer $(if ($env:GH_TOKEN) { $env:GH_TOKEN } else { Invoke-Gh auth token })" }
-    $pages = Invoke-Gh api "repos/$Repo/actions/runs/$Run/jobs?per_page=100&filter=latest" --paginate --slurp | ConvertFrom-Json
-    $jobs = @($pages | ForEach-Object { $_.jobs } | Where-Object name -match '^Round (\d+) / ')
-    if (-not $jobs) { throw "Run $Run has no round's job: is it a Stress run?" }
-    $Rounds = @($jobs | ForEach-Object { [int]($_.name -replace '^Round (\d+) / .*', '$1') } | Sort-Object -Unique).Count
-    $failures = foreach ($job in $jobs | Where-Object conclusion -in 'failure', 'timed_out', 'cancelled') {
-        # GitHub answers with a redirect to its storage, which refuses the token gh sends on along; PowerShell drops it there.
-        $log = try {
-            (Invoke-WebRequest "https://api.github.com/repos/$Repo/actions/jobs/$($job.id)/logs" -Headers $auth).Content -split "`n"
-        }
-        catch {
-            Write-Warning "The log of job $($job.id) could not be read: $($_.Exception.Response.StatusCode ?? $_.Exception.Message)"
-            $null
-        }
-        Get-JobFailure ([int]($job.name -replace '^Round (\d+) / .*', '$1')) ($job.name -replace '^Round \d+ / ', '') $log
-    }
 }
-$flaky = Get-Flaky @($failures) $Rounds
-Write-Report $flaky $Rounds
+$read = if ($Logs) { Get-Content (Join-Path $Logs 'jobs.json') -Raw | ConvertFrom-Json } else { Read-Jobs }
+if (-not $read) { throw "Run $Run has no round's job: is it a Stress run?" }
+$jobs = @($read | Where-Object conclusion -ne 'skipped' | ForEach-Object {
+        [pscustomobject]@{
+            Id = $_.id
+            Round = [int]($_.name -replace "$inRound.*", '$1')
+            Job = $_.name -replace $inRound, ''
+            Failed = $_.conclusion -in $failing
+            NoRunner = Test-NoRunner $_ $_.annotations
+        }
+    })
+$met = @($jobs | Where-Object { -not $_.NoRunner } | ForEach-Object Job | Sort-Object -Unique)
+$lost, $ran = $jobs.Where({ $_.NoRunner -and $_.Job -in $met }, 'Split')
+$failures = foreach ($job in $ran | Where-Object Failed) {
+    if ($job.NoRunner) { [pscustomobject]@{ Test = "$($job.Job) (no round found a runner)"; Message = ''; Round = $job.Round; Job = $job.Job } }
+    else { Get-JobFailure $job.Round $job.Job (Read-Log $job.Id) }
+}
+$flaky = Get-Flaky @($failures) $ran
+Write-Report $flaky $lost @($jobs.Round | Sort-Object -Unique).Count
 if ($Out) { ConvertTo-Json @($flaky) -Depth 3 | Set-Content $Out -Encoding utf8 }
 if ($flaky) { exit 1 }
