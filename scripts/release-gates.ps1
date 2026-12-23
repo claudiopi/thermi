@@ -9,7 +9,7 @@ A platform publishes when THERMI_CHANNELS lists it, as windows,mac,linux or any 
 set: the Mac the channel, THERMI_UPDATES_FROM and its two public keys; Windows those, THERMI_UPDATES_SIGNERS and
 THERMI_SIGNING_CERT, as it takes only versions Certum's certificate signed; Linux THERMI_UPDATES_FROM and
 THERMI_REPOSITORY_PUB. So the list alone turns each on or off, as Windows' variables hold the Mac's. A platform off is
-said in the run's summary, and the others go on. Only variables are read, which a job reads with no approval; the secrets
+said in the run's summary, and the others go on. Only variables are read, which any job reads; the secrets
 each platform needs are checked by its own job, as Linux's repository key and the AUR's SSH key are by
 scripts/linux-ready.ps1. A platform listed with its variables missing, or a variable set with
 what it needs missing, fails the run, as a build would then never update, or take any version, and a monthly signing

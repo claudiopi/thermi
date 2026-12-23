@@ -6,9 +6,8 @@ name: "🚀 Release · signed installers and updates"
 # v<major>.<minor>.<patch> calls this from .github/workflows/preview.yml, to publish its own files to stable; the owner
 # releases Directory.Build.props' version for some platforms, and pulls the other levers, by hand; each month every
 # channel is signed again before its manifests expire. The Linux packages go to the same channel of thermi's apt and dnf
-# repositories, and a release to the AUR, the levers acting on them too (docs/adr/0019-linux.md). The jobs on Living
-# sign with no approval, in the signing environment; publishing, the Linux packages and the levers wait for the owner's
-# approval in the release environment.
+# repositories, and a release to the AUR, the levers acting on them too (docs/adr/0019-linux.md). No job waits for
+# an approval: only main and tags v* deploy to the signing and release environments, and their rulesets guard both.
 on:
   schedule:
     # The monthly signing, which scripts/release-plan.ps1 tells from the daily beta by its day of the month.
@@ -76,7 +75,7 @@ env:
 
 jobs:
   # Which platforms this run acts on, the lever, the channel and the version (scripts/release-plan.ps1). Each platform's
-  # gate is read from the repository's public variables, which a job with no approval reads (scripts/release-gates.ps1);
+  # gate is read from the repository's public variables, which any job reads (scripts/release-gates.ps1);
   # the secrets live in the release environment, out of its sight, and the signing key on Living. A platform off is
   # skipped with a notice and the others go on; a run by hand that reaches none fails, as do variables set with what they
   # need missing.
@@ -140,8 +139,7 @@ jobs:
           PICK_MAC: ${{ inputs.mac }}
           PICK_LINUX: ${{ inputs.linux }}
         run: ./scripts/release-plan.ps1
-      # What a person checks on the installed build before it goes out, in the summary the owner reads while the run waits
-      # for approval.
+      # What a person checks on the installed build of a release, in the run's summary.
       - if: steps.check.outputs.publishes == 'true' && steps.check.outputs.any == 'true'
         shell: pwsh
         run: pwsh -NoProfile -File scripts/release-checks.ps1 | Add-Content $env:GITHUB_STEP_SUMMARY -Encoding utf8
