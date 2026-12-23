@@ -69,4 +69,5 @@ jobs:
         with:
           name: ${{ inputs.out }}
           path: signed
+          retention-days: 3
           if-no-files-found: error
