@@ -402,6 +402,7 @@ jobs:
           THERMI_UPDATES_RELEASE_PUB: ${{ vars.THERMI_UPDATES_RELEASE_PUB }}
           THERMI_UPDATES_BACKUP_PUB: ${{ vars.THERMI_UPDATES_BACKUP_PUB }}
           VERSION: ${{ needs.ready.outputs.version }}
+          LEVER: ${{ needs.ready.outputs.lever }}
           CHANNEL: ${{ needs.ready.outputs.channel }}
           ROLLOUT: ${{ needs.ready.outputs.rollout }}
           FROM: ${{ vars.THERMI_UPDATES_FROM }}
@@ -411,7 +412,9 @@ jobs:
           $publish = 'publish', '--channel', $env:CHANNEL, '--version', $env:VERSION, '--rollout', $env:ROLLOUT
           if ($env:WINDOWS -eq 'true') {
             # A release's machine MSIs go in its manifest, for a per-user install's "install for everyone" (docs/adr/0016-admin-on-demand.md).
-            $msis = @('x64', 'arm64') | Where-Object { Test-Path "out/thermi-$env:VERSION-$_.msi" } | ForEach-Object { "$_=out/thermi-$env:VERSION-$_.msi" }
+            $msis = @(@('x64', 'arm64') | Where-Object { Test-Path "out/thermi-$env:VERSION-$_.msi" } | ForEach-Object { "$_=out/thermi-$env:VERSION-$_.msi" })
+            # They go from GitHub days before the run's last rerun, and a download by pattern says nothing of it.
+            if ($env:LEVER -eq 'release' -and $msis.Count -ne 2) { throw "The run no longer has both of $env:VERSION's MSIs: release a new version." }
             $msi = if ($msis) { @('--msi') + $msis } else { @() }
             pwsh scripts/updates.ps1 @publish --folder channels --base-url $env:FROM @msi `
               --zip "x64=out/thermi-$env:VERSION-x64.zip" "arm64=out/thermi-$env:VERSION-arm64.zip"

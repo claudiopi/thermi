@@ -79,21 +79,19 @@ public sealed partial class RepoRulesTests
         Regex.Match(code, "public const string Name = \"(?<name>[^\"]+)\";", RegexOptions.None, TimeSpan.FromMilliseconds(Linear)).Groups["name"].Value;
 
     // GitHub keeps an artifact 90 days unless told, and once they fill the account's storage every repository's uploads fail.
-    // Most only pass from a job to the next, or show a person what a run made: 3 days are enough for both, and for a rerun.
+    // Most only pass from a job to the next, or show a person what a run made: 3 days are enough for both. 0 is GitHub's
+    // default again.
     [Fact]
     public void ArtifactsGoWithinDays()
     {
         const int Enough = 3;
-        var kept = Directory.EnumerateFiles(Path.Combine(Root, ".github", "workflows"))
-            .Select(path => (Path: Relative(path), Lines: File.ReadAllLines(path)))
-            .SelectMany(file => file.Lines.Index()
-                .Where(line => line.Item.Contains("actions/upload-artifact@", StringComparison.Ordinal))
-                .Where(line => !file.Lines.Skip(line.Index + 1)
-                    .TakeWhile(next => next.Trim() is { Length: > 0 } said && !said.StartsWith("- ", StringComparison.Ordinal))
-                    .Select(next => Regex.Match(next, @"^ +retention-days: (?<days>\d+)(?<why> # .+)?$", RegexOptions.None, TimeSpan.FromMilliseconds(Linear)))
-                    .Any(days => days.Success
-                        && (days.Groups["why"].Success || int.Parse(days.Groups["days"].Value, CultureInfo.InvariantCulture) <= Enough)))
-                .Select(line => $"{file.Path}:{line.Index + 1} keeps its artifact too long"));
+        var linear = TimeSpan.FromMilliseconds(Linear);
+        var kept = Directory.EnumerateFiles(Path.Combine(Root, ".github"), "*.yml", SearchOption.AllDirectories)
+            .SelectMany(path => Regex.Split(File.ReadAllText(path).ReplaceLineEndings("\n"), "^(?= *- )", RegexOptions.Multiline, linear)
+                .Where(step => step.Contains("actions/upload-artifact", StringComparison.Ordinal))
+                .Where(step => Regex.Match(step, @"^ +retention-days: (?<days>[1-9]\d*)(?<why> # .+)?$", RegexOptions.Multiline, linear) is var days
+                    && !(days.Success && (days.Groups["why"].Success || int.Parse(days.Groups["days"].Value, CultureInfo.InvariantCulture) <= Enough)))
+                .Select(step => $"{Relative(path)} keeps an artifact too long:\n{step}"));
 
         AssertNone(kept, $"set retention-days to {Enough} at most, or to more with why, as the run that reads it later, in a comment on its line");
     }
