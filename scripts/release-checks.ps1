@@ -3,8 +3,7 @@
 .SYNOPSIS
     Prints, in Markdown, the checks a person runs on a release's installed build before it goes out, from
     docs/RELEASES.md's tables under "Before each release", each with the requirements of the specs that name it on a
-    "Release check: <check>." line. The Release workflow shows it in its run's summary, which the owner reads while the
-    run waits for approval.
+    "Release check: <check>." line. The Release workflow shows it in its run's summary.
 #>
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
