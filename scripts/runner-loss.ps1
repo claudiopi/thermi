@@ -9,8 +9,8 @@
 .PARAMETER Run
     The run's id.
 .PARAMETER Recorded
-    A run as the script reads it, for the tests: its id, attempt and event, the id of the newest run that stands for it,
-    and its first attempt's jobs and each failed job's annotations as the GitHub API answered them. Nothing is asked of
+    A run as the script reads it, for the tests: its id, attempt and event, the ids of its branch's last runs, itself among
+    them, and its first attempt's jobs and each failed job's annotations as the GitHub API answered them. Nothing is asked of
     GitHub, and nothing rerun: the summary says what would be.
 #>
 param(
@@ -23,7 +23,7 @@ $ErrorActionPreference = 'Stop'
 
 # The jobs that wait for every other and fail when one did, which a rerun of the failed jobs runs again.
 $derived = 'CI gate', '📊 Stats dashboard'
-$lost = 'The job was not acquired by Runner of type hosted even after multiple attempts'
+. (Join-Path $PSScriptRoot 'no-runner.ps1')
 
 function Invoke-Gh {
     $said = gh @args
@@ -31,13 +31,13 @@ function Invoke-Gh {
     $said | ConvertFrom-Json -AsHashtable
 }
 
-# The run's attempt and event, a pull request's newest CI run of its branch, its first attempt's jobs, and the annotations
+# The run's attempt and event, the last CI runs of a pull request's branch, its first attempt's jobs, and the annotations
 # of each that failed, as the API answers them.
 function Read-Run([string]$Repo, [string]$Id) {
     $run = Invoke-Gh api "repos/$Repo/actions/runs/$Id"
-    $newest = @(if ($run.event -eq 'pull_request' -and $run.head_branch) {
+    $runs = @(if ($run.event -eq 'pull_request' -and $run.head_branch) {
         $branch = [uri]::EscapeDataString($run.head_branch)
-        (Invoke-Gh api "repos/$Repo/actions/workflows/$($run.workflow_id)/runs?branch=$branch&event=pull_request&per_page=1").workflow_runs
+        (Invoke-Gh api "repos/$Repo/actions/workflows/$($run.workflow_id)/runs?branch=$branch&event=pull_request&per_page=10").workflow_runs
     })
     $jobs = @((Invoke-Gh api "repos/$Repo/actions/runs/$Id/attempts/1/jobs?per_page=100").jobs)
     $annotations = @{}
@@ -45,7 +45,7 @@ function Read-Run([string]$Repo, [string]$Id) {
         $annotations["$($job.id)"] = @(Invoke-Gh api "repos/$Repo/check-runs/$($job.id)/annotations")
     }
     @{
-        id = $run.id; run_attempt = $run.run_attempt; event = $run.event; newest = $newest.Count ? $newest[0].id : $run.id
+        id = $run.id; run_attempt = $run.run_attempt; event = $run.event; runs = @($runs.id) + $run.id
         jobs = $jobs; annotations = $annotations
     }
 }
@@ -55,9 +55,7 @@ function Read-Run([string]$Repo, [string]$Id) {
 function Get-LostJobs($Run) {
     $failed = @($Run.jobs | Where-Object { $_.conclusion -notin 'success', 'skipped' -and $_.name -notin $derived })
     $lostJobs = @($failed | Where-Object {
-            -not @($_.steps | Where-Object { $_.conclusion -notin $null, 'skipped' }).Count -and
-            @($Run.annotations["$($_.id)"] | Where-Object { $_.message -eq $lost }).Count
-        })
+            Test-NoRunner $_ $Run.annotations["$($_.id)"] })
     if ($lostJobs.Count -and $lostJobs.Count -eq $failed.Count) { @($lostJobs | ForEach-Object name) }
 }
 
@@ -73,7 +71,8 @@ if ($Explain) {
     exit 0
 }
 # A pull request's runs share one concurrency group, so its older run's rerun would cancel the newer, which checks its head.
-$superseded = $read.event -eq 'pull_request' -and $read.newest -ne $read.id
+# The newest is the highest id: GitHub lists two runs of one second, as a push and an edit of the pull request start, in any order.
+$superseded = $read.event -eq 'pull_request' -and ($read.runs | Measure-Object -Maximum).Maximum -gt $read.id
 if (-not $jobs -or $read.run_attempt -ne 1 -or $superseded) {
     Write-Host 'Nothing to rerun: a job failed that had a runner, none was lost, the run was rerun already, or a newer one stands.'
     exit 0
