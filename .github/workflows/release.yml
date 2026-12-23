@@ -22,9 +22,6 @@ on:
         description: 'The stable tag, v<version>, whose files the calling run built and released on GitHub.'
         type: string
         required: true
-      rollout:
-        type: string
-        default: '10'
       # The platforms the tag's run built for their channels, which alone it publishes.
       windows:
         type: boolean
@@ -48,8 +45,7 @@ on:
         options: [stable, beta]
         default: stable
       rollout:
-        description: 'The percent of PCs a release or a promotion reaches.'
-        default: '10'
+        description: 'The percent of PCs a release or a promotion reaches: blank for every PC.'
       windows:
         type: boolean
         default: true

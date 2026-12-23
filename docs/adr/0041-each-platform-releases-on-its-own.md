@@ -24,7 +24,7 @@ A stable version goes out today from a tag, through `.github/workflows/preview.y
 
 **How the owner picks.**
 
-- **Every platform: a tag.** A tag `v<major>.<minor>.<patch>` builds every platform in `preview.yml`, each listed and set up as its channel's build, signed, and makes GitHub's latest release of them. Then it calls `release.yml` with the platforms it built so, which publishes those same files to the stable channel of each platform on, at a 10 % rollout, Windows and the Mac alike. The release is out before any manifest offers it.
+- **Every platform: a tag.** A tag `v<major>.<minor>.<patch>` builds every platform in `preview.yml`, each listed and set up as its channel's build, signed, and makes GitHub's latest release of them. Then it calls `release.yml` with the platforms it built so, which publishes those same files to the stable channel of each platform on, at a 10 % rollout, and since 2026-12-23 to every PC and Mac at once (the note of that day in `docs/adr/0008-updates.md`), Windows and the Mac alike. The release is out before any manifest offers it.
 - **One platform, or some: by hand.** `release.yml` run by hand has a box per platform, all checked: `release` and each lever act on the platforms checked and on. `release` builds `Directory.Build.props`' version anew for them and puts their files on that version's GitHub release, which it never marks latest, as only a tag carries every platform's files.
 - **The day's beta** of main's head goes to each platform's beta, and **the monthly signing** signs each platform's channels.
 

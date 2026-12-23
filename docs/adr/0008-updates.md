@@ -92,3 +92,9 @@ A program that sends data to a system the person did not choose must let them tu
 "The window changes neither" still holds for the policy and the channel. Where the install turned updates off, About offers "Turn on updates", and only that way: in a machine install it is the third fix of the `thermi-elevated` service, `thermi elevated updates-on`, behind one UAC prompt, which writes the machine's value on and nothing else. A per-user switch cannot steer the LocalSystem service, whose key only administrators write, and a value the user could write for the service to read would let any user turn the PC's updates off; the per-user install's own value is the user's, written with no prompt. Turning updates off again is the installer's, or the policy's: a switch in About would need the same prompt for a choice the person already made once.
 
 On Linux, the system's package manager updates thermi from the repository its package added, and nothing of thermi's checks a server, so the installer has no such box; where thermi's repository was added, the welcome says so in one line, the only other place that speaks of updates.
+
+## Note, 2026-12-23
+
+A stable release now reaches every PC and Mac at once. Until now a tag's went out at a 10 % rollout, for the owner to raise by hand, and nobody raised 0.11.0's or 0.12.0's, so most PCs and Macs stayed a version behind. A step that only works when someone remembers it protects less than it holds back, and the day's betas already try each change before a tag.
+
+The gradual rollout stays, with each PC's number and `promote`, for a change risky enough to watch: a release by hand takes a smaller rollout. What a release from a tag gives up is the time a small percentage bought: a bad one that serves, which the watchdog does not catch, now reaches every PC that checks before `rollback` or `disable` is pulled.
