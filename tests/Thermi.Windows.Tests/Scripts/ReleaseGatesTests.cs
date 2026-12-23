@@ -1,4 +1,5 @@
 using System.Text;
+using System.Xml.Linq;
 using Thermi.Tests.Shared.Updates;
 using Thermi.Windows.Tests.Processes;
 
@@ -26,7 +27,7 @@ public sealed class ReleaseGatesTests : IDisposable
     private static readonly string[] Inputs =
     [
         "EVENT", "SCHEDULE", "HEAD", "PUBLISHED", "PUBLISHED_ON", "NOW", "RUN", "TAG", "LEVER", "CHANNEL", "ROLLOUT", "WINDOWS", "MAC", "LINUX",
-        "PICK_WINDOWS", "PICK_MAC", "PICK_LINUX",
+        "PICK_WINDOWS", "PICK_MAC", "PICK_LINUX", "RELEASED",
     ];
 
     private readonly string _folder = Path.Combine(AppContext.BaseDirectory, "release-gates", Guid.NewGuid().ToString("N"));
@@ -68,7 +69,9 @@ public sealed class ReleaseGatesTests : IDisposable
     // The day's beta of main's head, on every platform on, and none when a beta published that head already, or a run
     // published anything that UTC day, as the day's second schedule finds where GitHub ran the first; the monthly
     // signing; a tag's call, on the platforms it built for their channels alone, to every PC; a beta by hand; a release by
-    // hand, to stable whichever channel it was given, at the rollout given; and a run by hand that reaches none.
+    // hand, to stable whichever channel it was given, at the rollout given; and, which fail, a release by hand of a commit
+    // whose version GitHub has no release of, or has from another commit, as main's after its tag, and a run by hand that
+    // reaches none.
     [Theory]
     [InlineData(
         "EVENT=schedule;SCHEDULE=41 6 * * *;RUN=7;HEAD=b2;PUBLISHED=a1;PUBLISHED_ON=2026-12-09;NOW=2026-12-10T06:41:00Z;WINDOWS=false;MAC=true;LINUX=true",
@@ -86,15 +89,22 @@ public sealed class ReleaseGatesTests : IDisposable
         "EVENT=push;TAG=v0.9.9;WINDOWS=true;MAC=true;LINUX=true;PICK_WINDOWS=false;PICK_MAC=true;PICK_LINUX=true",
         "windows=false mac=true linux=true version=0.9.9 lever=release channel=stable rollout=100 tag=true builds=false publishes=true")]
     [InlineData(
-        "EVENT=workflow_dispatch;LEVER=release;CHANNEL=beta;ROLLOUT=10;WINDOWS=true;MAC=true;LINUX=true;PICK_WINDOWS=false;PICK_MAC=true;PICK_LINUX=false",
+        "EVENT=workflow_dispatch;LEVER=release;CHANNEL=beta;ROLLOUT=10;WINDOWS=true;MAC=true;LINUX=true;PICK_WINDOWS=false;PICK_MAC=true;PICK_LINUX=false;" +
+        "HEAD=a1;RELEASED=v0.0.1@b2 v{version}@a1",
         "windows=false mac=true linux=false lever=release channel=stable rollout=10 builds=true")]
     [InlineData(
         "EVENT=workflow_dispatch;LEVER=beta;RUN=9;WINDOWS=true;MAC=true;LINUX=true;PICK_WINDOWS=true;PICK_MAC=false;PICK_LINUX=false",
         "windows=true mac=false linux=false lever=beta channel=beta builds=true")]
+    [InlineData(
+        "EVENT=workflow_dispatch;LEVER=release;WINDOWS=true;MAC=true;LINUX=true;PICK_WINDOWS=true;PICK_MAC=true;PICK_LINUX=true;" +
+        "HEAD=b2;RELEASED=v0.0.1@b2 v{version}@a1",
+        null)]
     [InlineData("EVENT=workflow_dispatch;LEVER=rollback;CHANNEL=stable;WINDOWS=false;MAC=true;LINUX=false;PICK_WINDOWS=true;PICK_MAC=false", null)]
     public async Task ARunActsOnThePlatformsItPicksWhoseGateIsOn(string run, string? plan)
     {
-        var given = run.Split(';').Select(pair => pair.Split('=', 2)).ToDictionary(pair => pair[0], pair => pair[1], StringComparer.Ordinal);
+        var version = XDocument.Load(Path.Combine(TestRecordings.RepoRoot(), "Directory.Build.props")).Descendants("Version").Single().Value;
+        var given = run.Replace("{version}", version, StringComparison.Ordinal).Split(';').Select(pair => pair.Split('=', 2))
+            .ToDictionary(pair => pair[0], pair => pair[1], StringComparer.Ordinal);
         var (code, planned) = await RunAsync("release-plan.ps1", Inputs.ToDictionary(
             name => name, name => given.GetValueOrDefault(name, ""), StringComparer.Ordinal));
 

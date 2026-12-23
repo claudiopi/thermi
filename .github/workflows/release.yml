@@ -4,7 +4,7 @@ name: "🚀 Release · signed installers and updates"
 # (docs/adr/0041-each-platform-releases-on-its-own.md). Once a day main's head, when it changed, goes to beta as
 # <version>-beta.<run>, as each beta spends Certum's signatures; a tag
 # v<major>.<minor>.<patch> calls this from .github/workflows/preview.yml, to publish its own files to stable; the owner
-# releases Directory.Build.props' version for some platforms, and pulls the other levers, by hand; each month every
+# releases a version a tag released already on a platform it missed, and pulls the other levers, by hand; each month every
 # channel is signed again before its manifests expire. The Linux packages go to the same channel of thermi's apt and dnf
 # repositories, and a release to the AUR, the levers acting on them too (docs/adr/0019-linux.md). No job waits for
 # an approval: only main and tags v* deploy to the signing and release environments, and their rulesets guard both.
@@ -34,7 +34,7 @@ on:
   workflow_dispatch:
     inputs:
       lever:
-        description: 'release: Directory.Build.props'' version to stable, with its files. beta: main''s head to beta now. The others: a channel''s lever.'
+        description: 'release: Directory.Build.props'' version, which a tag released already, to stable on a platform it missed. beta: main''s head to beta now. The others: a channel''s lever.'
         type: choice
         options: [release, beta, promote, rollback, disable, refresh]
         required: true
@@ -73,8 +73,8 @@ jobs:
   # Which platforms this run acts on, the lever, the channel and the version (scripts/release-plan.ps1). Each platform's
   # gate is read from the repository's public variables, which any job reads (scripts/release-gates.ps1);
   # the secrets live in the release environment, out of its sight, and the signing key on Living. A platform off is
-  # skipped with a notice and the others go on; a run by hand that reaches none fails, as do variables set with what they
-  # need missing.
+  # skipped with a notice and the others go on; a run by hand that reaches none fails, as do a release by hand of a
+  # commit no tag released and variables set with what they need missing.
   ready:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -115,6 +115,20 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: ./scripts/last-published.ps1
+      - id: released
+        if: github.event_name == 'workflow_dispatch' && inputs.lever == 'release'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OWNER: ${{ github.repository_owner }}
+          NAME: ${{ github.event.repository.name }}
+        run: |
+          $query = 'query($owner: String!, $name: String!) { repository(owner: $owner, name: $name) {
+            releases(first: 100, orderBy: { field: CREATED_AT, direction: DESC }) { nodes { tagName isDraft tagCommit { oid } } } } }'
+          $each = '[.data.repository.releases.nodes[] | select(.isDraft | not) | "\(.tagName)@\(.tagCommit.oid)"] | join(" ")'
+          $releases = gh api graphql -f owner=$env:OWNER -f name=$env:NAME -f query=$query --jq $each
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          "releases=$releases" >> $env:GITHUB_OUTPUT
       - id: check
         shell: pwsh
         env:
@@ -134,6 +148,7 @@ jobs:
           PICK_WINDOWS: ${{ inputs.windows }}
           PICK_MAC: ${{ inputs.mac }}
           PICK_LINUX: ${{ inputs.linux }}
+          RELEASED: ${{ steps.released.outputs.releases }}
         run: ./scripts/release-plan.ps1
       # What a person checks on the installed build of a release, in the run's summary.
       - if: steps.check.outputs.publishes == 'true' && steps.check.outputs.any == 'true'
@@ -226,7 +241,8 @@ jobs:
           path: zips
           retention-days: 3
 
-  # The release's MSIs, built from the signed files, then signed on Living themselves, for people to install by hand.
+  # A release by hand's machine MSIs, built from the signed files, then signed on Living themselves, for the channel: a
+  # per-user install runs one to install for everyone.
   msi:
     needs: [ready, sign]
     if: needs.ready.outputs.lever == 'release'
@@ -257,7 +273,6 @@ jobs:
           # A release names its channel, so its MSIs ask whether to check for updates (spec 004, R36).
           if (-not (Test-Metadata $folder 'ThermiUpdatesFrom')) { throw 'The signed build names no update channel.' }
           Build-Msi $folder $env:PROCESSOR $env:VERSION "msi/thermi-$env:VERSION-$env:PROCESSOR.msi"
-          Build-Msi $folder $env:PROCESSOR $env:VERSION "msi/thermi-$env:VERSION-$env:PROCESSOR-user.msi" -PerUser
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: msi-${{ matrix.processor }}
@@ -273,7 +288,7 @@ jobs:
       out: signed-msi
 
   # The Mac's app of the same version, signed with thermi's Developer ID and notarized from the repository's secrets
-  # (scripts/macos-app.ps1): its zip goes to the Mac's channel, for the levers, and a release's .dmg on its GitHub release.
+  # (scripts/macos-app.ps1): its zip goes to the Mac's channel, for the levers.
   # Built pointed at the Mac's channel, under the server's macos/, trusting its two public keys and only apps of the
   # Developer ID's team, so a Mac's service swaps the app as soon as a version passes and each thermi hands over to it
   # at a quiet moment (docs/adr/0036-mac-updates-that-go-back.md).
@@ -319,7 +334,6 @@ jobs:
         with:
           name: mac
           path: |
-            out/*.dmg
             out/*.zip
           retention-days: 3
           if-no-files-found: error
@@ -339,7 +353,7 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 30
     permissions:
-      contents: write
+      contents: read
       id-token: write
       attestations: write
     steps:
@@ -387,8 +401,7 @@ jobs:
         env:
           VERSION: ${{ needs.ready.outputs.version }}
         run: |
-          pwsh -NoProfile -File scripts/lgpl-sources.ps1 -Out "channels/zips/$env:VERSION" -Repository $env:GITHUB_REPOSITORY |
-            Set-Content "$env:RUNNER_TEMP/sources.md"
+          pwsh -NoProfile -File scripts/lgpl-sources.ps1 -Out "channels/zips/$env:VERSION" -Repository $env:GITHUB_REPOSITORY
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - shell: pwsh
         env:
@@ -418,29 +431,6 @@ jobs:
             pwsh scripts/updates.ps1 @publish --folder channels/macos --base-url "$($env:FROM)macos/" --app "out/thermi-$env:VERSION-macos-arm64.zip"
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }
-      # A release by hand puts its MSIs, the Mac's .dmg and the LGPL sources on its GitHub release before the manifests
-      # that offer it, so no PC runs a version with no release. It is never GitHub's latest, which a tag's release is, with
-      # every platform's files under names /releases/latest/download/ finds.
-      - if: needs.ready.outputs.lever == 'release' && needs.ready.outputs.tag != 'true'
-        shell: pwsh
-        env:
-          GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ needs.ready.outputs.version }}
-        run: |
-          # Once made, a run again after a refused upload only puts its files back.
-          $files = @(Get-ChildItem out/*.msi, out/*.dmg, "channels/zips/$env:VERSION/*-source.tar.gz" -ErrorAction SilentlyContinue).FullName
-          gh release view "v$env:VERSION" 2>$null | Out-Null
-          if ($LASTEXITCODE -eq 0) { gh release upload "v$env:VERSION" @files --clobber }
-          else {
-            # The signing policy on every download page, and the source of each LGPL library inside, as that license asks;
-            # GitHub's own notes follow them.
-            $link = "https://github.com/$env:GITHUB_REPOSITORY#code-signing-policy"
-            $policy = "What thermi connects to, and how its releases are signed: the [code signing policy]($link)."
-            $sources = @(Get-Content "$env:RUNNER_TEMP/sources.md" -ErrorAction SilentlyContinue)
-            $notes = (@($policy) + $sources) -join "`n`n"
-            gh release create "v$env:VERSION" @files --title "thermi $env:VERSION" --notes $notes --generate-notes --latest=false
-          }
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - if: needs.ready.outputs.windows == 'true'
         shell: pwsh
         run: ./scripts/channel-sync.ps1 up

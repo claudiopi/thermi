@@ -414,7 +414,7 @@ jobs:
       ${{ !cancelled() && needs.publish.result == 'success' && needs.version.outputs.stable == 'true' &&
       (needs.version.outputs.windows == 'true' || needs.version.outputs.mac == 'true' || needs.version.outputs.linux == 'true') }}
     permissions:
-      contents: write
+      contents: read
       id-token: write
       attestations: write
       # release.yml's ready job reads which commit was published last.
