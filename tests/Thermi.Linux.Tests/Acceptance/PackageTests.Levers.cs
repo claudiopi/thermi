@@ -48,6 +48,29 @@ public sealed partial class PackageTests
         /// </summary>
         public void Unfetched(string version) => Directory.Delete(Path.Combine(channel, "tarballs", version), recursive: true);
 
+        /// <summary>
+        /// The build's packages with tarballs as before the .deb had a pre-install, which a rollback packs again as they shipped.
+        /// </summary>
+        public async Task<string> PackedEarlierAsync(CancellationToken cancel)
+        {
+            var earlier = Path.Combine(session.Home, "earlier");
+            Built.Copy(Built.Packages, earlier);
+            const string Repack = """
+                set -e
+                for tarball in "$1"/*.tar.gz; do
+                    files=$(mktemp -d "$2/packed-XXXXXX")
+                    tar -xzf "$tarball" -C "$files"
+                    packaging=$(echo "$files"/*/packaging/Thermi.Linux)
+                    rm -f "$packaging/preinstall.sh"
+                    sed -i '/^    scripts:$/d; /^      preinstall:/d' "$packaging/nfpm.yaml"
+                    tar -czf "$tarball" -C "$files" "$(ls "$files")"
+                done
+                """;
+            var repacked = await session.RunAsync("sh", ["-c", Repack.ReplaceLineEndings("\n"), "sh", earlier, session.Home], cancel: cancel);
+            Assert.True(repacked.Exit == 0, repacked.Error);
+            return earlier;
+        }
+
         // A copy of the channel's indexes as served now, as a mirror that stops following it keeps.
         private string Copy => Path.Combine(session.Home, "snapshot");
 

@@ -68,6 +68,8 @@ scripts:
 # --allowerasing.
 overrides:
   deb:
+    scripts:
+      preinstall: ${THERMI_STAGE}/scripts/thermi/preinstall.sh
     depends:
       # thermi-sensors' overrides.deb.depends
       - libgtk-4-1
