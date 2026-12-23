@@ -118,7 +118,7 @@ public static class Levers
 
     /// <summary>
     /// <paramref name="from"/>'s version, files and all, to <paramref name="to"/>, without a rebuild; a channel to itself
-    /// only reaches more PCs, so a run left at its default rollout never lowers a release's reach or turns it on again.
+    /// only reaches more PCs, so a small rollout given by mistake never lowers a release's reach or turns it on again.
     /// </summary>
     public static LeverResult Promote(
         IReadOnlyDictionary<string, ChannelHistory> channels, string from, string to, int rollout, bool? urgent, DateTimeOffset now)

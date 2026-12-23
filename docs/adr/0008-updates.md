@@ -100,3 +100,9 @@ Publishing no longer waits for the owner's approval. This ADR first had each pub
 What limits who publishes is what comes before: only `main` and tags `v*` deploy to either environment, and the rulesets of `main` and of the tags say who changes those.
 
 The risk that stays is the owner's GitHub account. Whoever holds it can merge, tag and change the rulesets, and so publish a signed version to every PC that updates, with no second step. The gradual rollout only slows it. The owner can still revoke the manifest key with the backup one, which GitHub never holds, but that stops the next manifests on Windows and the Mac, not a version a PC already took.
+
+## Note, 2026-12-23
+
+A stable release now reaches every PC and Mac at once. Until now a tag's went out at a 10 % rollout, for the owner to raise by hand, and nobody raised 0.11.0's or 0.12.0's, so most PCs and Macs stayed a version behind. A step that only works when someone remembers it protects less than it holds back. The betas try most of a release before its tag, though nothing makes a tag wait for a beta of its last commits.
+
+The gradual rollout stays, with each PC's number and `promote`, for a change risky enough to watch: Windows' and the Mac's beta promoted to stable at a small rollout, before its tag. Linux's repositories have none. What a release from a tag gives up is the time a small percentage bought: a bad one that serves, which the watchdog does not catch, now reaches every PC that checks before `rollback` or `disable` is pulled. The same goes for a version published from a stolen GitHub account, which the note above counted on the rollout to slow.

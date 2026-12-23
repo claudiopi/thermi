@@ -21,11 +21,13 @@ $props = @(([xml](Get-Content (Join-Path $PSScriptRoot '..' 'Directory.Build.pro
 $today = ($env:NOW ? [DateTimeOffset]$env:NOW : [DateTimeOffset]::UtcNow).UtcDateTime.ToString('yyyy-MM-dd')
 # A tag's call first: its event is the tag's push.
 $byHand = -not $env:TAG -and $env:EVENT -eq 'workflow_dispatch'
-$lever, $channel, $rollout, $version = if ($env:TAG) { 'release', 'stable', $env:ROLLOUT, $env:TAG.Substring(1) }
-elseif ($env:EVENT -eq 'schedule' -and ($env:SCHEDULE -split ' ')[2] -ne '*') { 'refresh', '', '', $props }
-elseif ($env:EVENT -eq 'schedule' -and ($env:HEAD -eq $env:PUBLISHED -or $env:PUBLISHED_ON -eq $today)) { 'none', '', '', $props }
-elseif ($env:EVENT -eq 'schedule' -or $env:LEVER -eq 'beta') { 'beta', 'beta', '100', "$props-beta.$env:RUN" }
-else { $env:LEVER, ($env:LEVER -eq 'release' ? 'stable' : $env:CHANNEL), $env:ROLLOUT, $props }
+$lever, $channel, $version = if ($env:TAG) { 'release', 'stable', $env:TAG.Substring(1) }
+elseif ($env:EVENT -eq 'schedule' -and ($env:SCHEDULE -split ' ')[2] -ne '*') { 'refresh', '', $props }
+elseif ($env:EVENT -eq 'schedule' -and ($env:HEAD -eq $env:PUBLISHED -or $env:PUBLISHED_ON -eq $today)) { 'none', '', $props }
+elseif ($env:EVENT -eq 'schedule' -or $env:LEVER -eq 'beta') { 'beta', 'beta', "$props-beta.$env:RUN" }
+else { $env:LEVER, ($env:LEVER -eq 'release' ? 'stable' : $env:CHANNEL), $props }
+# Every PC unless a run by hand gives a smaller rollout, as nobody raises one afterwards (docs/adr/0008-updates.md).
+$rollout = $lever -ne 'beta' -and $env:ROLLOUT ? $env:ROLLOUT : '100'
 
 $on = [ordered]@{}
 foreach ($platform in 'windows', 'mac', 'linux') {
