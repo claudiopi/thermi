@@ -95,6 +95,6 @@ On Linux, the system's package manager updates thermi from the repository its pa
 
 ## Note, 2026-12-23
 
-A stable release now reaches every PC and Mac at once. Until now a tag's went out at a 10 % rollout, for the owner to raise by hand, and nobody raised 0.11.0's or 0.12.0's, so most PCs and Macs stayed a version behind. A step that only works when someone remembers it protects less than it holds back, and the day's betas already try each change before a tag.
+A stable release now reaches every PC and Mac at once. Until now a tag's went out at a 10 % rollout, for the owner to raise by hand, and nobody raised 0.11.0's or 0.12.0's, so most PCs and Macs stayed a version behind. A step that only works when someone remembers it protects less than it holds back. The betas try most of a release before its tag, though nothing makes a tag wait for a beta of its last commits.
 
-The gradual rollout stays, with each PC's number and `promote`, for a change risky enough to watch: a release by hand takes a smaller rollout. What a release from a tag gives up is the time a small percentage bought: a bad one that serves, which the watchdog does not catch, now reaches every PC that checks before `rollback` or `disable` is pulled.
+The gradual rollout stays, with each PC's number and `promote`, for a change risky enough to watch: Windows' and the Mac's beta promoted to stable at a small rollout, before its tag. Linux's repositories have none. What a release from a tag gives up is the time a small percentage bought: a bad one that serves, which the watchdog does not catch, now reaches every PC that checks before `rollback` or `disable` is pulled.
