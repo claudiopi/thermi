@@ -751,5 +751,47 @@
       "count": 1,
       "uniques": 1
     }
+  ],
+  "2026-12-24": [
+    {
+      "referrer": "thermi.app",
+      "count": 24,
+      "uniques": 14
+    },
+    {
+      "referrer": "Google",
+      "count": 7,
+      "uniques": 7
+    },
+    {
+      "referrer": "github.com",
+      "count": 7,
+      "uniques": 5
+    },
+    {
+      "referrer": "chatgpt.com",
+      "count": 2,
+      "uniques": 2
+    },
+    {
+      "referrer": "linkedin.com",
+      "count": 2,
+      "uniques": 2
+    },
+    {
+      "referrer": "reddit.com",
+      "count": 1,
+      "uniques": 1
+    },
+    {
+      "referrer": "search.brave.com",
+      "count": 1,
+      "uniques": 1
+    },
+    {
+      "referrer": "thermi.pages.dev",
+      "count": 1,
+      "uniques": 1
+    }
   ]
 }
