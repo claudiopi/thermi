@@ -884,5 +884,37 @@
       "count": 2,
       "uniques": 2
     }
+  ],
+  "2026-12-28": [
+    {
+      "referrer": "thermi.app",
+      "count": 19,
+      "uniques": 14
+    },
+    {
+      "referrer": "Google",
+      "count": 5,
+      "uniques": 5
+    },
+    {
+      "referrer": "github.com",
+      "count": 4,
+      "uniques": 2
+    },
+    {
+      "referrer": "chatgpt.com",
+      "count": 2,
+      "uniques": 2
+    },
+    {
+      "referrer": "linkedin.com",
+      "count": 2,
+      "uniques": 2
+    },
+    {
+      "referrer": "search.brave.com",
+      "count": 2,
+      "uniques": 1
+    }
   ]
 }
