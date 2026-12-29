@@ -20,7 +20,7 @@ public sealed class HandOverTests
         var session = desktop.Session;
         // The packed build in a folder of the session's, as a package puts it in /usr/lib/thermi.
         var installed = Path.Combine(session.Home, "installed");
-        await InstallAsync(session, Built.Packages, installed, replace: false, cancel);
+        await InstallAsync(session, Built.Packages, installed, cancel);
         var config = ThermiConfig.New with { Overlays = [Scene.Overlay with { Position = Scene.OnWindow }] };
         await desktop.WriteSettingsAsync(config, cancel);
         var units = await UserUnits.StartAsync(session, cancel, Path.Combine(installed, "thermi"));
@@ -34,7 +34,7 @@ public sealed class HandOverTests
         // The new window is the old one's successor, and writes where it did.
         var overlay = Traced.NextAsync(units.Trace, Traced.Shown, cancel);
         var successor = Traced.NextAsync(window.Error, Traced.WindowShown, cancel);
-        await InstallAsync(session, Built.Newer, installed, replace: true, cancel);
+        await InstallAsync(session, Built.Newer, installed, cancel);
 
         // Every overlay hidden is a quiet moment, as the person cannot see them change; the idle time's is Core's rule's.
         var rows = Menus.OfOverlay(config, 0, MenuStates.Reading(SensorFeed.Snapshots(SensorFeed.Desktop)), config.Overlays[0].Items[0].Id);
@@ -68,7 +68,7 @@ public sealed class HandOverTests
         await using var desktop = await TestDesktop.StartAsync(DesktopKind.Gnome, [new TestMonitor(1920, 1080)], cancel);
         var session = desktop.Session;
         var installed = Path.Combine(session.Home, "installed");
-        await InstallAsync(session, Built.Packages, installed, replace: false, cancel);
+        await InstallAsync(session, Built.Packages, installed, cancel);
         // The window as a launcher's action starts it, in no unit the removal stops.
         var window = await session.StartAsync(Path.Combine(installed, "thermi"), ["settings", "--trace"], cancel: cancel);
         await Traced.FirstAsync(window.Error, Traced.WindowShown, cancel);
@@ -89,8 +89,8 @@ public sealed class HandOverTests
             await units.SystemctlAsync(["show", "-p", property, "--value", "thermi.service"], cancel), CultureInfo.InvariantCulture));
 
     // Both packages' program files from the packed tarball in <paramref name="packages"/>, as they install them in
-    // /usr/lib/thermi, put in <paramref name="to"/>; replacing what is there, each renamed over its old one, as dpkg does.
-    private static async Task InstallAsync(OwnSession session, string packages, string to, bool replace, CancellationToken cancel)
+    // /usr/lib/thermi, put in <paramref name="to"/>: tar writes them (see OwnPrograms), each renamed over its old one, as dpkg does.
+    private static async Task InstallAsync(OwnSession session, string packages, string to, CancellationToken cancel)
     {
         var tarball = Directory.GetFiles(packages, "thermi-*-linux-x64.tar.gz").Single();
         var unpacked = Directory.CreateDirectory(Path.Combine(session.Home, Path.GetFileName(tarball) + ".d")).FullName;
@@ -99,7 +99,13 @@ public sealed class HandOverTests
         var tree = Directory.GetDirectories(unpacked).Single();
         foreach (var package in new[] { "thermi-sensors", "thermi" })
         {
-            Built.Copy(Path.Combine(tree, package, "usr", "lib", "thermi"), to, replace);
+            var from = Path.Combine(tree, package, "usr", "lib", "thermi");
+            foreach (var file in Directory.EnumerateFiles(from, "*", SearchOption.AllDirectories))
+            {
+                var target = Path.Combine(to, Path.GetRelativePath(from, file));
+                Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+                File.Move(file, target, overwrite: true);
+            }
         }
     }
 }

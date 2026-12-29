@@ -108,7 +108,11 @@ public sealed partial class RepoRulesTests
                 .Where(test => !test.Groups["args"].Value.Contains("Timeout = Bound.Test", StringComparison.Ordinal))
                 .Select(test => $"{file.Path}: {test.Groups["name"].Value} has no Timeout = Bound.Test, so a wait of its could hang the run"));
 
-        AssertNone(starting.Concat(showing).Concat(shared).Concat(unbounded));
+        var written = tests.Where(file => file.Path.StartsWith(bounded[0] + Path.DirectorySeparatorChar, StringComparison.Ordinal))
+            .Where(file => WritesProgram().IsMatch(file.Text))
+            .Select(file => $"{file.Path} writes a program it runs, which Linux may refuse as busy: make it with OwnPrograms");
+
+        AssertNone(starting.Concat(showing).Concat(shared).Concat(unbounded).Concat(written));
     }
 
     private static IEnumerable<string> MacPlainSessionFindings()
@@ -192,6 +196,10 @@ public sealed partial class RepoRulesTests
             .Concat(tests.Where(file => PageTrait().Count(file.Text) != file.Text.Split(NoPage).Length - 1)
                 .Select(file => $"{file.Path} marks a test's page other than {NoPage}, which scripts/check.ps1 -PageOnly filters on")));
     }
+
+    // Copying a library is fine: no process execs it.
+    [GeneratedRegex(@"#!/|\bCopy\(Built\.Program\(""(?![^""]*\.so"")", RegexOptions.None, matchTimeoutMilliseconds: Linear)]
+    private static partial Regex WritesProgram();
 
     // What starts the settings window, or waits for it: thermi's settings command, the menus' Settings, the Mac's page
     // reader, the lines only the window traces, and the Mac's app opened again, which opens it. A helper of another class

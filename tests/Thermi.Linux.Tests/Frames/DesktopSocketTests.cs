@@ -6,6 +6,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using Thermi.Linux.Frames;
 using Thermi.Linux.Hyprland;
+using Thermi.Linux.Tests.Processes;
 
 namespace Thermi.Linux.Tests.Frames;
 
@@ -171,9 +172,7 @@ public sealed partial class DesktopSocketTests
     // A script runs under the name it is given, as the compositor would, and says it runs once it does.
     internal static async Task<SessionProcess> RunningAsAsync(OwnSession session, string name, CancellationToken cancel)
     {
-        var program = Path.Combine(session.RuntimeFolder, name);
-        await File.WriteAllTextAsync(program, "#!/bin/sh\necho running\nsleep 999 &\nwait\n", cancel);
-        File.SetUnixFileMode(program, UnixFileMode.UserRead | UnixFileMode.UserExecute);
+        var program = OwnPrograms.Script(Path.Combine(session.RuntimeFolder, name), "echo running\nsleep 999 &\nwait");
         var running = await session.StartAsync(program, [], cancel: cancel);
         await running.ReadyAsync(cancel);
         return running;

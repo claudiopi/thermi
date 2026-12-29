@@ -26,9 +26,9 @@ internal static class Built
     public static string Tree(string name) => Path.Combine(Root, "tests", "Thermi.Tests", "Recordings", "Trees", name);
 
     /// <summary>
-    /// Every file of the folder <paramref name="from"/> copied to <paramref name="to"/>. Asked to replace what is there,
-    /// each file is copied beside its old one and renamed over it, as a package manager does: a program running from the
-    /// old file keeps it, where writing over it would fail or crash the program.
+    /// Every file of the folder <paramref name="from"/> copied to <paramref name="to"/>, for files no test runs, which
+    /// <see cref="Processes.OwnPrograms"/> makes. Asked to replace what is there, each file is copied beside its old one and
+    /// renamed over it, so what reads the old one, as a channel's index being served, never reads half of the new.
     /// </summary>
     public static void Copy(string from, string to, bool replace = false)
     {

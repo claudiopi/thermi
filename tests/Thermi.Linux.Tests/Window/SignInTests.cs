@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using Thermi.Linux.Agents;
+using Thermi.Linux.Tests.Processes;
 
 namespace Thermi.Linux.Tests.Window;
 
@@ -69,12 +70,5 @@ public sealed class SignInTests
     }
 
     // A systemctl of the test's own that runs the shell's lines given.
-    private static string Stub(DirectoryInfo folder, string lines)
-    {
-        var systemctl = Path.Combine(folder.FullName, "systemctl");
-        // The kernel reads the first line whole, so a checkout's own line ends never reach it.
-        File.WriteAllText(systemctl, "#!/bin/sh\n" + lines.ReplaceLineEndings("\n") + "\n");
-        File.SetUnixFileMode(systemctl, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
-        return systemctl;
-    }
+    private static string Stub(DirectoryInfo folder, string lines) => OwnPrograms.Script(Path.Combine(folder.FullName, "systemctl"), lines);
 }

@@ -99,9 +99,7 @@ public sealed class BusiestTests
         var pipe = Path.Combine(session.Home, "monitor-said");
         var made = await session.RunAsync("mkfifo", [pipe], cancel: cancel);
         Assert.True(made.Exit == 0, made.Error);
-        var program = Path.Combine(folder, name);
-        await File.WriteAllTextAsync(program, $"#!/bin/sh\n{{ echo \"$0\"; env; }} > '{pipe}'\n", cancel);
-        File.SetUnixFileMode(program, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        OwnPrograms.Script(Path.Combine(folder, name), $"{{ echo \"$0\"; env; }} > '{pipe}'");
         return (folder, await session.StartAsync("cat", [pipe], cancel: cancel));
     }
 

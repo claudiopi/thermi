@@ -1,3 +1,5 @@
+using Thermi.Linux.Tests.Processes;
+
 namespace Thermi.Linux.Tests.Scripts;
 
 /// <summary>
@@ -39,9 +41,7 @@ public sealed class ChannelSyncTests
     private static string FakeAws(string home)
     {
         var bin = Directory.CreateDirectory(Path.Combine(home, "bin")).FullName;
-        var aws = Path.Combine(bin, "aws");
-        File.WriteAllText(aws, """
-            #!/bin/sh
+        OwnPrograms.Script(Path.Combine(bin, "aws"), """
             if [ "$1" = --version ]; then echo 'aws-cli/2.30.0 Python/3.13 Linux/6'; exit 0; fi
             command="$1 $2"
             shift 2
@@ -55,8 +55,7 @@ public sealed class ChannelSyncTests
                 esac
             done
             echo "$command$condition" >> "$THERMI_TEST_SENT"
-            """.ReplaceLineEndings("\n"));
-        File.SetUnixFileMode(aws, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+            """);
         return bin;
     }
 }

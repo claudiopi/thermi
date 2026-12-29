@@ -2,6 +2,7 @@ using System.Text.RegularExpressions;
 using Microsoft.Extensions.Logging.Abstractions;
 using Thermi.Core.Bridge;
 using Thermi.Core.Updates.Choice;
+using Thermi.Linux.Tests.Processes;
 using Thermi.Linux.Updates;
 using Thermi.Sensors.Linux.Serving;
 using Thermi.Sensors.Linux.Updates;
@@ -146,10 +147,7 @@ public sealed partial class UpdatesSwitchTests
         Directory.CreateDirectory(root + Path.GetDirectoryName(RepositoryFile.DropInPath));
         File.WriteAllText(root + RepositoryFile.AptPath, Sources);
         File.WriteAllText(root + RepositoryFile.DropInPath, RepositoryFile.DropIn);
-        var pkexec = Path.Combine(root, "pkexec");
-        // The kernel reads the first line whole, so a checkout's own line ends never reach it.
-        File.WriteAllText(pkexec, $"#!/bin/sh\n[ {exit} -eq 0 ] && echo \"$*\" >> \"$0.ran\"\necho '{said}' >&2\nexit {exit}\n");
-        File.SetUnixFileMode(pkexec, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
-        return pkexec;
+        return OwnPrograms.Script(
+            Path.Combine(root, "pkexec"), $"[ {exit} -eq 0 ] && echo \"$*\" >> \"$0.ran\"\necho '{said}' >&2\nexit {exit}");
     }
 }

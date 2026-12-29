@@ -4,6 +4,7 @@ using System.Text.RegularExpressions;
 using Thermi.Linux.Gnome;
 using Thermi.Linux.Sensors;
 using Thermi.Linux.Tests.Coverage;
+using Thermi.Linux.Tests.Processes;
 
 namespace Thermi.Linux.Tests;
 
@@ -79,8 +80,7 @@ internal sealed partial class OwnSession : IAsyncDisposable
         _standIns = _folder.CreateSubdirectory("stand-ins").FullName;
         foreach (var program in StandIns)
         {
-            File.WriteAllText(Path.Combine(_standIns, program), "#!/bin/sh\nexit 0\n");
-            File.SetUnixFileMode(Path.Combine(_standIns, program), OwnerOnly);
+            OwnPrograms.Script(Path.Combine(_standIns, program), "exit 0");
         }
 
         _dataDirs = DataWithoutExtensions(_folder.CreateSubdirectory("data").FullName);

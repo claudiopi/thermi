@@ -16,7 +16,7 @@ They never touch the person's desktop: each compositor and process a test starts
 | `Frames` | thermi's Vulkan layer in a game of the tests' own, `presenter.c`, on Mesa's software driver, clients of the frames' socket that are no layer, and the game in front that the overlay and `thermi-cli` read on each compositor of the tests' own, or from what a real compositor's socket answered, served again. |
 | `Gnome` | What thermi's GNOME Shell extension takes from the session's bus and the pointer, with a stand-in for thermi. |
 | `Hotkeys` | That every key a hotkey takes has its name on the Linux desktops, what a desktop off GNOME gives of them, and that a portal's answer goes on on the GLib main loop. |
-| `Processes` | The busiest processes' page's reads and ends on the real kernel, of a process of the test's own, and the start on Linux of `tests/Shared/Spinner.cs`, a program of the test's own that spins a core. |
+| `Processes` | The busiest processes' page's reads and ends on the real kernel, of a process of the test's own, and the start on Linux of `tests/Shared/Spinner.cs`, a program of the test's own that spins a core; and `OwnPrograms.cs`, which makes the scripts and the copies of programs that tests run. |
 | `Readers` | The service's readers over trees made for hardware the recorded PCs lack. |
 | `Scripts` | The CI's plan, and what `channel-sync.ps1` sends up, on Linux, where their jobs run them. |
 | `Tray` | What thermi's tray icons take from the session's bus, with a tray of the test's own. |
@@ -30,5 +30,7 @@ Entry points worth knowing:
 - The contract's schema check is `tests/Thermi.Tests/Contract/SchemaCheck.cs`, shared rather than copied.
 
 Every test waits for what it waits on to say so, a line, a bus name or a traced event, never for a time: it arms the wait before what makes it happen. A wait that never ends would hang the run, so each is bounded (`tests/Shared/Bound.cs`): a helper's wait runs out first and says what it waited for and the program's last lines on stderr, and each test's `Timeout` ends the rest.
+
+A test never runs a file it wrote itself: Linux runs none that is open to write, and a process another test starts at that moment holds it open a little longer. `Processes/OwnPrograms.cs` makes a script as a link to `Processes/stand-in.sh`, and has `cp` copy a program; what a package holds, `tar` writes. A repo rule holds it for scripts and the build's programs copied, and review for the rest.
 
 A session's bus starts only the D-Bus services a test needs, the settings' store and the accessibility bus, and what a desktop asks with `OwnSession.Activates`, never the file monitors, calendars, accounts and portals a desktop's own starts: each holds inotify instances, of which a user has 128 by default, most taken by their own desktop, and several sessions run at once. For the same reason the Shell's `ibus-daemon` is a stand-in that ends at once.
