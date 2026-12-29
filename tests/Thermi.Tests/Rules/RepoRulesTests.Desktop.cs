@@ -70,8 +70,6 @@ public sealed partial class RepoRulesTests
     // DesktopProcess, on a desktop of the tests' own, or on Linux, a compositor among them, and on macOS, through OwnSession,
     // in a session of the test's own, which on the Mac shows thermi only in a session made for tests; each async Linux and
     // macOS test is bounded; and every test file that makes a window makes it on one too.
-    // On Linux, what a test makes and then runs is made by OwnPrograms, as a file this process wrote may still be open to
-    // write in a process another test starts, and Linux then refuses to run it.
     // The SDK's public constructors start thermi-cli as the process that calls them, so a test reads through them only from
     // a process of the session's; the internal one, which takes how to find and run it, starts nothing of its own.
     [Fact]
@@ -199,7 +197,7 @@ public sealed partial class RepoRulesTests
                 .Select(file => $"{file.Path} marks a test's page other than {NoPage}, which scripts/check.ps1 -PageOnly filters on")));
     }
 
-    // A script's first line, or one of the build's programs copied, but for a library, which no process runs.
+    // Copying a library is fine: no process execs it.
     [GeneratedRegex(@"#!/|File\.Copy\(Built\.Program\(""(?![^""]*\.so"")", RegexOptions.None, matchTimeoutMilliseconds: Linear)]
     private static partial Regex WritesProgram();
 

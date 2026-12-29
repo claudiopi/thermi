@@ -89,8 +89,7 @@ public sealed class HandOverTests
             await units.SystemctlAsync(["show", "-p", property, "--value", "thermi.service"], cancel), CultureInfo.InvariantCulture));
 
     // Both packages' program files from the packed tarball in <paramref name="packages"/>, as they install them in
-    // /usr/lib/thermi, put in <paramref name="to"/>: each as tar wrote it, as OwnPrograms asks of what a test runs, renamed
-    // over its old one if there is one, as dpkg does.
+    // /usr/lib/thermi, put in <paramref name="to"/>: tar writes them (see OwnPrograms), each renamed over its old one, as dpkg does.
     private static async Task InstallAsync(OwnSession session, string packages, string to, CancellationToken cancel)
     {
         var tarball = Directory.GetFiles(packages, "thermi-*-linux-x64.tar.gz").Single();
