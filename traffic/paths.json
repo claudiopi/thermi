@@ -1486,5 +1486,67 @@
       "count": 2,
       "uniques": 2
     }
+  ],
+  "2026-12-29": [
+    {
+      "path": "/claudiopi/thermi",
+      "title": "Overview",
+      "count": 63,
+      "uniques": 21
+    },
+    {
+      "path": "/claudiopi/thermi/releases/tag/v0.12.0",
+      "title": "/releases/tag/v0.12.0",
+      "count": 14,
+      "uniques": 11
+    },
+    {
+      "path": "/claudiopi/thermi/pulls",
+      "title": "/pulls",
+      "count": 8,
+      "uniques": 6
+    },
+    {
+      "path": "/claudiopi/thermi/releases",
+      "title": "/releases",
+      "count": 6,
+      "uniques": 4
+    },
+    {
+      "path": "/claudiopi/thermi/issues",
+      "title": "/issues",
+      "count": 3,
+      "uniques": 3
+    },
+    {
+      "path": "/claudiopi/thermi/blob/main/docs/how-this-was-built.md",
+      "title": "/blob/main/docs/how-this-was-built.md",
+      "count": 2,
+      "uniques": 2
+    },
+    {
+      "path": "/claudiopi/thermi/discussions",
+      "title": "/discussions",
+      "count": 2,
+      "uniques": 2
+    },
+    {
+      "path": "/claudiopi/thermi/releases/tag/v0.11.0",
+      "title": "/releases/tag/v0.11.0",
+      "count": 2,
+      "uniques": 2
+    },
+    {
+      "path": "/claudiopi/thermi/commits",
+      "title": "/commits",
+      "count": 2,
+      "uniques": 1
+    },
+    {
+      "path": "/claudiopi/thermi/stargazers",
+      "title": "/stargazers",
+      "count": 2,
+      "uniques": 1
+    }
   ]
 }
