@@ -1,5 +1,6 @@
 using System.Globalization;
 using Thermi.Core.Frames;
+using Thermi.Linux.Tests.Processes;
 using Thermi.Sensors.Linux.Frames;
 
 namespace Thermi.Linux.Tests.Frames;
@@ -118,7 +119,8 @@ public sealed class FramesTests
         }
 
         var seconds = SecondsOf(meets);
-        var (game, process) = await layer.PresentAsync(Rate, seconds, cancel, OptionsOf(meets), environment, ProgramOf(meets, layer), ThroughOf(meets, other));
+        var program = await ProgramOfAsync(meets, layer, cancel);
+        var (game, process) = await layer.PresentAsync(Rate, seconds, cancel, OptionsOf(meets), environment, program, ThroughOf(meets, other));
         var counts = serves && meets != Meets.DroppedMidGame;
         if (meets == Meets.DroppedMidGame)
         {
@@ -241,10 +243,13 @@ public sealed class FramesTests
     private static double SecondsOf(Meets meets) => meets == Meets.StoppedReading ? 25 : meets == Meets.DroppedMidGame ? 16 : 8;
 
     // Rows: a copy of the presenter where the layer stays out, in thermi's own folder or named as a compositor.
-    private static string? ProgramOf(Meets meets, LayerRun layer) =>
-        meets == Meets.OwnFolder ? Copy(Built.Program("presenter"), layer.Folder, "presenter")
-            : meets == Meets.Compositor ? Copy(Built.Program("presenter"), layer.Session.Home, "gamescope")
+    private static async Task<string?> ProgramOfAsync(Meets meets, LayerRun layer, CancellationToken cancel)
+    {
+        var copy = meets == Meets.OwnFolder ? Path.Combine(layer.Folder, "presenter")
+            : meets == Meets.Compositor ? Path.Combine(layer.Session.Home, "gamescope")
             : null;
+        return copy is null ? null : await OwnPrograms.CopyAsync(layer.Session, Built.Program("presenter"), copy, cancel);
+    }
 
     private static readonly Dictionary<Meets, string[]> Options = new()
     {
@@ -260,11 +265,4 @@ public sealed class FramesTests
         meets == Meets.UserNamespace ? [.. LayerRun.Contained(), "--"]
             : meets == Meets.Squatter ? LayerRun.Into(other!.Id)
             : null;
-
-    private static string Copy(string program, string folder, string name)
-    {
-        var copy = Path.Combine(folder, name);
-        File.Copy(program, copy);
-        return copy;
-    }
 }

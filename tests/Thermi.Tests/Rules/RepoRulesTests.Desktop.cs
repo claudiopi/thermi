@@ -70,6 +70,8 @@ public sealed partial class RepoRulesTests
     // DesktopProcess, on a desktop of the tests' own, or on Linux, a compositor among them, and on macOS, through OwnSession,
     // in a session of the test's own, which on the Mac shows thermi only in a session made for tests; each async Linux and
     // macOS test is bounded; and every test file that makes a window makes it on one too.
+    // On Linux, what a test makes and then runs is made by OwnPrograms, as a file this process wrote may still be open to
+    // write in a process another test starts, and Linux then refuses to run it.
     // The SDK's public constructors start thermi-cli as the process that calls them, so a test reads through them only from
     // a process of the session's; the internal one, which takes how to find and run it, starts nothing of its own.
     [Fact]
@@ -108,7 +110,11 @@ public sealed partial class RepoRulesTests
                 .Where(test => !test.Groups["args"].Value.Contains("Timeout = Bound.Test", StringComparison.Ordinal))
                 .Select(test => $"{file.Path}: {test.Groups["name"].Value} has no Timeout = Bound.Test, so a wait of its could hang the run"));
 
-        AssertNone(starting.Concat(showing).Concat(shared).Concat(unbounded));
+        var written = tests.Where(file => file.Path.StartsWith(bounded[0] + Path.DirectorySeparatorChar, StringComparison.Ordinal))
+            .Where(file => WritesProgram().IsMatch(file.Text))
+            .Select(file => $"{file.Path} writes a program it runs, which Linux may refuse as busy: make it with OwnPrograms");
+
+        AssertNone(starting.Concat(showing).Concat(shared).Concat(unbounded).Concat(written));
     }
 
     private static IEnumerable<string> MacPlainSessionFindings()
@@ -192,6 +198,10 @@ public sealed partial class RepoRulesTests
             .Concat(tests.Where(file => PageTrait().Count(file.Text) != file.Text.Split(NoPage).Length - 1)
                 .Select(file => $"{file.Path} marks a test's page other than {NoPage}, which scripts/check.ps1 -PageOnly filters on")));
     }
+
+    // A script's first line, or one of the build's programs copied, but for a library, which no process runs.
+    [GeneratedRegex(@"#!/|File\.Copy\(Built\.Program\(""(?![^""]*\.so"")", RegexOptions.None, matchTimeoutMilliseconds: Linear)]
+    private static partial Regex WritesProgram();
 
     // What starts the settings window, or waits for it: thermi's settings command, the menus' Settings, the Mac's page
     // reader, the lines only the window traces, and the Mac's app opened again, which opens it. A helper of another class

@@ -2,6 +2,7 @@ using Thermi.Core.Messages;
 using Thermi.Linux.Agents;
 using Thermi.Linux.Gnome;
 using Thermi.Linux.Tests.Desktops;
+using Thermi.Linux.Tests.Processes;
 using Thermi.Linux.Window;
 
 namespace Thermi.Linux.Tests.Window;
@@ -88,9 +89,7 @@ public sealed class OverlayLinkTests
         await using var session = new OwnSession();
         var script = Path.Combine(session.Home, "overlay.py");
         await File.WriteAllTextAsync(script, Overlay, cancel);
-        var overlay = Path.Combine(session.Home, "overlay");
-        await File.WriteAllTextAsync(overlay, $"#!/bin/sh\nexec python3 {script} {ShellLink.Name}\n", cancel);
-        File.SetUnixFileMode(overlay, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        var overlay = OwnPrograms.Script(Path.Combine(session.Home, "overlay"), $"exec python3 {script} {ShellLink.Name}");
         var units = await UserUnits.StartAsync(session, cancel, overlay);
         if (!graphical)
         {
