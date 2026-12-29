@@ -198,7 +198,7 @@ public sealed partial class RepoRulesTests
     }
 
     // Copying a library is fine: no process execs it.
-    [GeneratedRegex(@"#!/|File\.Copy\(Built\.Program\(""(?![^""]*\.so"")", RegexOptions.None, matchTimeoutMilliseconds: Linear)]
+    [GeneratedRegex(@"#!/|\bCopy\(Built\.Program\(""(?![^""]*\.so"")", RegexOptions.None, matchTimeoutMilliseconds: Linear)]
     private static partial Regex WritesProgram();
 
     // What starts the settings window, or waits for it: thermi's settings command, the menus' Settings, the Mac's page
