@@ -307,11 +307,13 @@ function Measure-DotNet {
 }
 
 # On CI, the last run's costs come from the newest artifact the gate kept: a cache of the repository's was evicted
-# within a day. An artifact whose run was deleted names no run. A share that could not read them would split the files
-# apart from the others, so it stops.
+# within a day. An artifact whose run was deleted names no run. Only an earlier run's count: a share run again reads what
+# the shares that passed read, not the costs its own run's gate kept since, by which it would split the files apart from
+# them. One that could not read them would too, so it stops.
 function Receive-Costs {
     if (-not $env:GITHUB_REPOSITORY) { return }
-    $query = '[.artifacts[] | select((.expired | not) and .workflow_run.id != null)][0].workflow_run.id'
+    $earlier = ".workflow_run.id != null and .workflow_run.id < $env:GITHUB_RUN_ID"
+    $query = "[.artifacts[] | select((.expired | not) and $earlier)][0].workflow_run.id"
     $last = gh api "repos/$env:GITHUB_REPOSITORY/actions/artifacts?name=bughunt-seconds&per_page=20" --jq $query
     if ($LASTEXITCODE) { throw 'mutation: the last costs could not be listed' }
     if ($last) {
