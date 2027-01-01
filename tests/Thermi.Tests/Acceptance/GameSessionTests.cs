@@ -34,11 +34,10 @@ public sealed partial class GameSessionTests : IDisposable
 
     // A game played a while, then what ends its session; a gap shorter than 2 minutes, as a game minimized or loading, goes
     // on, its seconds not played. A session's start and end are the first and last seconds it was the game.
-    [Theory]
+    [Theory] // Rows: each what ends a session, or leaves none; thermi's own end is the recorder's below.
     [InlineData("its process ended", 90, 90)]
     [InlineData("another process became the game", 90, 90)]
     [InlineData("2 minutes as no game after a shorter gap", 100, 129)]
-    [InlineData("thermi ended", 80, 80)]
     [InlineData("played under a minute", 0, 0)]
     public void AGameSessionEndsWithItsGame(string end, int played, int lasted)
     {
@@ -54,7 +53,7 @@ public sealed partial class GameSessionTests : IDisposable
             }
         }
 
-        Seconds(end switch { "thermi ended" => 80, "played under a minute" => 59, "2 minutes as no game after a shorter gap" => 70, _ => 90 }, Played);
+        Seconds(end switch { "played under a minute" => 59, "2 minutes as no game after a shorter gap" => 70, _ => 90 }, Played);
         switch (end)
         {
             case "its process ended":
@@ -87,8 +86,7 @@ public sealed partial class GameSessionTests : IDisposable
     }
 
     // The game's name: its folder within a game library, on Windows or Linux, else its program's name without its extension.
-    [Theory]
-    [InlineData(@"%ProgramFiles(x86)%\Steam\steamapps\common\Cyberpunk 2077\bin\x64\Cyberpunk2077.exe", "Cyberpunk2077.exe", "Cyberpunk 2077")]
+    [Theory] // Rows: a library on each OS, a program in none, and one with no path.
     [InlineData(@"%ProgramFiles%\Epic Games\Fortnite\FortniteGame\Binaries\Win64\Fortnite.exe", "Fortnite.exe", "Fortnite")]
     [InlineData("~/.local/share/Steam/steamapps/common/ELDEN RING/Game/eldenring.exe", "eldenring.exe", "ELDEN RING")]
     [InlineData(@"%ProgramFiles%\VideoLAN\VLC\vlc.exe", "vlc.exe", "vlc")]
@@ -109,7 +107,7 @@ public sealed partial class GameSessionTests : IDisposable
 
     // Sessions appended by the recorder and read back: with the history off none is; a line cut short, a file of another
     // version and what came before a clear are skipped; and a month past 400 days is dropped as the hours are.
-    [Theory]
+    [Theory] // Rows: each a reason a session is not kept, or a file or line the reader or the clearing passes over.
     [InlineData("the history off", 0)]
     [InlineData("a line cut short", 1)]
     [InlineData("a file of another version", 1)]

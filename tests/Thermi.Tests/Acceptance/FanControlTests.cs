@@ -29,7 +29,7 @@ public sealed partial class FanControlTests
     // Each row fans held on a calibrated board, whose fan starts from 25 % and so has a floor of 35 %, as the CPU's
     // temperature goes through its seconds; each fan's duty is checked at the seconds given, null for the card's own mode.
     // The Intel CPU's limit is 100 °C, so its ramp runs from 85 to 100 °C; the Ryzen 9 9950X's is 95 °C.
-    [Theory]
+    [Theory] // Rows: each a limit that holds a fan's duty.
     [InlineData("curve-under-floor")]
     [InlineData("balanced-pump")]
     [InlineData("ramp-on-gigabyte")]

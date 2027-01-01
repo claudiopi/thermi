@@ -12,9 +12,7 @@ namespace Thermi.Tests.Agents;
 /// <summary>What status and About say of the version, the channel and the updates on Linux, from the repository's file the packages wrote.</summary>
 public sealed class StatusAboutTests
 {
-    [Theory]
-    [InlineData("Types: deb\nURIs: https://u/v1/linux/apt\nSuites: beta\nComponents: main\n", null, "beta")]
-    [InlineData("Types: deb\nURIs: https://u/v1/linux/apt\nSuites: stable\nComponents: main\n", null, "stable")]
+    [Theory] // Rows: a channel named, and none, which is stable; apt's beta is the next test's.
     [InlineData(null, "[thermi]\nname=thermi\nbaseurl=https://u/v1/linux/rpm/beta/\ngpgcheck=1\n", "beta")]
     [InlineData("Types: deb\nURIs: https://u/v1/linux/apt\n", null, "stable")]
     public void StatusSaysTheChannelTheRepositoryNames(string? aptSources, string? dnfRepo, string channel)

@@ -23,7 +23,7 @@ public sealed class AgentGamesTests : IDisposable
     // Sessions of two games over two months, one of them 40 days old and one written twice, as a power cut may leave it: the
     // last 30 days by default, newest first, each once; a game by part of its name, with the history turned off since; by part
     // of its program's, in any case; a span asked; a span that is none; and a Mac, which reads no frames. The MCP tool answers the same.
-    [Theory]
+    [Theory] // Rows: the default, a part of each name, a span that is none, and an OS with no frames.
     [InlineData(0, "Zwift,Cyberpunk 2077,Zwift")]
     [InlineData(0, "Cyberpunk 2077", "punk 2", "--history", "off")]
     [InlineData(0, "Zwift,Zwift,Zwift", "ZWIFTAPP", "--last", "60d")]

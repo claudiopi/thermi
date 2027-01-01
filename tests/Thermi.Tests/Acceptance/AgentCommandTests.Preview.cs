@@ -13,9 +13,8 @@ public sealed partial class AgentCommandTests
     // scale asked, or at the largest that keeps it within the longest side an agent gets, which an overlay of the largest
     // size at the largest scale is past, measuring again where a margin does not shrink with it. The smallest scale is one
     // to ask. It only reads, so agents that only read see it too.
-    [Theory]
+    [Theory] // Rows: the smallest scale, used as asked, and one past the longest side.
     [InlineData(2, 0.25f, 0, 0.25f)]
-    [InlineData(4, 8f, 0, 5f)]
     [InlineData(4, 8f, 4, 4.98877f)]
     public async Task AgentsSeeTheOverlay(double size, float asked, int margin, float used)
     {

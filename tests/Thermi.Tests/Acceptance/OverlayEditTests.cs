@@ -241,7 +241,7 @@ public sealed partial class OverlayEditTests
     // then starts; an overlay left empty goes, each move is one undo step, and one that moves
     // nothing, past an end or onto its own place, is refused, so the page that waits to say it lets go. Where it
     // starts, the move, then each overlay's items in order, an item that starts a pill of its own marked *, or the refusal.
-    [Theory]
+    [Theory] // Rows: each a place a row may be dropped, or a reason it does not move.
     [InlineData("one", "pill gpu.load -1", "gpu.load cpu.temperature fan.cpu cpu.load cpu.power ram.used")]
     [InlineData("one", "pill ram.used 1", nameof(Refusal.NotMoved))]
     [InlineData("one", "pill gpu.load 2147483647", "cpu.temperature fan.cpu cpu.load cpu.power ram.used gpu.load")]

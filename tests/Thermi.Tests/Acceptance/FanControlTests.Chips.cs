@@ -20,7 +20,7 @@ public sealed partial class FanControlTests
 
     // Each row what Core decides for some chips, or messages, as each name and what it gives: whether it is offered, with
     // its chip's headers held together, or why not. Linux's chips are its service's of a Ryzen 9 5900X desktop's tree.
-    [Theory]
+    [Theory] // Rows: each a chip's own rule, or a message's.
     [InlineData("windows")]
     [InlineData("linux")]
     [InlineData("gigabyte-ite")]

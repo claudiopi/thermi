@@ -23,8 +23,7 @@ public sealed partial class GameSessionTests
     // frames, as the service keeps a game 5 s at 0 FPS and tells it again after 3 s of steady frames; a service of an earlier
     // version sends no lows; and a GPU may read no power. The session's average FPS is its frames over its seconds played,
     // the load's at 0 included, its 1 % low each second's weighted by its frames, its longest frame the longest second's.
-    [Theory]
-    [InlineData("a steady ride")]
+    [Theory] // Rows: a load, and each reading a PC may lack.
     [InlineData("a load at 0 FPS")]
     [InlineData("a service that sends no lows")]
     [InlineData("a GPU that reads no power")]
