@@ -1734,5 +1734,67 @@
       "count": 1,
       "uniques": 1
     }
+  ],
+  "2027-01-02": [
+    {
+      "path": "/claudiopi/thermi",
+      "title": "Overview",
+      "count": 47,
+      "uniques": 17
+    },
+    {
+      "path": "/claudiopi/thermi/releases/tag/v0.12.0",
+      "title": "/releases/tag/v0.12.0",
+      "count": 12,
+      "uniques": 9
+    },
+    {
+      "path": "/claudiopi/thermi/pulls",
+      "title": "/pulls",
+      "count": 4,
+      "uniques": 4
+    },
+    {
+      "path": "/claudiopi/thermi/issues",
+      "title": "/issues",
+      "count": 3,
+      "uniques": 3
+    },
+    {
+      "path": "/claudiopi/thermi/releases",
+      "title": "/releases",
+      "count": 3,
+      "uniques": 2
+    },
+    {
+      "path": "/claudiopi/thermi/discussions",
+      "title": "/discussions",
+      "count": 2,
+      "uniques": 2
+    },
+    {
+      "path": "/claudiopi/thermi/commits",
+      "title": "/commits",
+      "count": 2,
+      "uniques": 1
+    },
+    {
+      "path": "/claudiopi/thermi/blob/main/docs/RELEASES.md",
+      "title": "/blob/main/docs/RELEASES.md",
+      "count": 1,
+      "uniques": 1
+    },
+    {
+      "path": "/claudiopi/thermi/blob/main/docs/how-this-was-built.md",
+      "title": "/blob/main/docs/how-this-was-built.md",
+      "count": 1,
+      "uniques": 1
+    },
+    {
+      "path": "/claudiopi/thermi/blob/main/docs/images/gestures-settin",
+      "title": "/blob/main/docs/images/gestures-settin",
+      "count": 1,
+      "uniques": 1
+    }
   ]
 }
