@@ -158,7 +158,7 @@ public sealed class AgentSettingsTests : IDisposable
     }
 
     // The Intel desktop's board fan answers its load; the Ryzen's, its fans held where they were before it, answers nothing.
-    [Theory]
+    [Theory] // Rows: a fan that answers the load, and none that does.
     [InlineData(TestRecordings.IntelCpuLoad, true)]
     [InlineData(TestRecordings.CpuLoad, false)]
     public async Task AgentsFindTheCpuFan(string recording, bool answers)

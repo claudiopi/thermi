@@ -151,7 +151,7 @@ public sealed class AgentSwitchTests : IDisposable
     // An edit of each kind of value, a choice, a reading's number, a count, a switch and the name of an item that had none, by
     // its metric or its sensor, says in the window's language what it changed, as the Undo button names that step, and a
     // switch says where it went, but for hiding an overlay, which is the button's act.
-    [Theory]
+    [Theory] // Rows: each a kind of value the log keeps and the window words.
     [InlineData("""{"kind":"thermi","field":"history","value":"off"}""", false)]
     [InlineData("""{"kind":"threshold","item":"cpu.temperature","warning":80}""", false)]
     [InlineData("""{"kind":"item","item":"cpu.temperature","field":"smooth","value":3}""", false)]
@@ -190,7 +190,7 @@ public sealed class AgentSwitchTests : IDisposable
 
     // A line the window cannot word says what it logged: a change of another kind, as a look's name, or one the file's reader
     // edited past reading; an edit an earlier thermi-cli logged without its step says no more than its kind.
-    [Theory]
+    [Theory] // Rows: words that are no edit, an edit cut short, and one logged before its step was.
     [InlineData("Dark", "Dark")]
     [InlineData("""{"step":{"field":"Size",""", """{"step":{"field":"Size",""")]
     [InlineData("""{"kind":"thermi","field":"history","value":"off"}""", "")]

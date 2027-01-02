@@ -29,7 +29,7 @@ public sealed class AgentHistoryTests : IDisposable
 
     public void Dispose() => _rig.Dispose();
 
-    [Theory]
+    [Theory] // Rows: each a span asked by other words, at a step the archive keeps or not, or a reason to refuse one.
     [InlineData(0, false, false)]
     [InlineData(0, true, false, "cpu.temperature", "item:cpu.temperature", "--step", "5m")]
     [InlineData(0, false, true, "cpu.load", "--last", "7d", "--to", "2026-11-22T15:30Z", "--step", "1m")]

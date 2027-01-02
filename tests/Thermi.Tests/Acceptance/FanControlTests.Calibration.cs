@@ -39,7 +39,7 @@ public sealed partial class FanControlTests
     // The CPU is at 50 °C, 50 under its limit. Each row gives, for each case it names, what a calibration ended with:
     // its outcome, the fan paired, the duties it stopped at and started from, the duty it leaves set and the pump's mark;
     // or why it cannot start.
-    [Theory]
+    [Theory] // Rows: each a way a fan answers its duties, or a reason a calibration does not start or stops.
     [InlineData("follows")]
     [InlineData("follows-never-stopping")]
     [InlineData("follows-starting-late")]
